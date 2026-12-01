@@ -23,7 +23,7 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.4.0f";
+const BUILD_VERSION = "18.4.0g";
 const BUILD_LABEL = "Discography, file duplicate cleanup and admin playlist promotion";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
@@ -981,9 +981,33 @@ const SPOTIFY_IMPORT_SCHEMA = [
 const spotifyImportReady=new WeakSet();
 async function ensureSpotifyImportSchema(DB){
   if(spotifyImportReady.has(DB))return;
-  await (async()=>{for(const sql of SPOTIFY_IMPORT_SCHEMA)await DB.prepare(sql).run(); for(const col of ['missing_json TEXT','source_total INTEGER','completed_partial INTEGER NOT NULL DEFAULT 0','user_supplied_count INTEGER NOT NULL DEFAULT 0']){try{await DB.prepare('ALTER TABLE spotify_user_imports ADD COLUMN '+col).run();}catch(e){if(!/duplicate column/i.test(String(e.message)))throw e;}}})()
+  await (async()=>{for(const sql of SPOTIFY_IMPORT_SCHEMA)await DB.prepare(sql).run(); for(const col of ['missing_json TEXT','source_total INTEGER','completed_partial INTEGER NOT NULL DEFAULT 0','user_supplied_count INTEGER NOT NULL DEFAULT 0',"manual_matches_json TEXT NOT NULL DEFAULT '{}'"]){try{await DB.prepare('ALTER TABLE spotify_user_imports ADD COLUMN '+col).run();}catch(e){if(!/duplicate column/i.test(String(e.message)))throw e;}}})()
     ;
   spotifyImportReady.add(DB);
+}
+// A reviewed Spotify import choice belongs to the source *position*, not a
+// title: Spotify playlists may contain the same song twice. Never trust a
+// client-supplied track reference without finding it in the current catalogue.
+function spotifyImportManualChoices(imp){
+  let value;try{value=JSON.parse(imp?.manual_matches_json||'{}');}catch{return {};}
+  if(!value||typeof value!=='object'||Array.isArray(value))return {};
+  const out={};for(const [index,choice] of Object.entries(value)){
+    if(!/^(0|[1-9]\d{0,3})$/.test(index)||!choice||typeof choice!=='object')continue;
+    if(typeof choice.id!=='string'||!choice.id||choice.id.length>110||typeof choice.origin!=='string'||choice.origin.length>300)continue;
+    out[index]={id:choice.id,origin:choice.origin};
+  }
+  return out;
+}
+function spotifyImportMissingPositions(imp){
+  let all=[],missing=[];try{all=JSON.parse(imp.tracks_json||'[]');missing=JSON.parse(imp.missing_json||'[]');}catch{return [];}
+  const occupied=new Set();const found=[];
+  for(const song of missing){
+    let at=Number(song?.request_index);
+    if(!Number.isSafeInteger(at)||at<0||at>=all.length||occupied.has(at)||all[at]?.t!==song?.t||all[at]?.a!==song?.a)
+      at=all.findIndex((t,i)=>!occupied.has(i)&&t.t===song?.t&&t.a===song?.a);
+    if(at>=0){occupied.add(at);found.push({...song,request_index:at});}
+  }
+  return found;
 }
 // Include both admin peers and approved user-submitted peers; only saved
 // catalogue snapshots are trusted for adding peer-backed entries.
@@ -1170,10 +1194,20 @@ async function refreshSpotifyUserImport(env,imp,{fetchPeers=false,requestMissing
   const {local,remote}=await spotifyImportCatalogue(DB);
   const add=[],missing=[];let own=0,others=0;const remoteIndex=titleIndex(remote);
   const localHits=await verifiedLocalMatches(env,local,songs);
+  const manual=spotifyImportManualChoices(imp);
+  const localById=new Map(local.map(row=>[String(row.id),row]));
+  const peerById=new Map(remote.map(row=>[String(row.origin)+'\n'+String(row.remote_id),row]));
+  const selectedLocals=Object.values(manual).filter(t=>!t.origin).map(t=>localById.get(t.id)).filter(Boolean);
+  const validSelectedLocal=new Set((await verifiedLocalRows(env,selectedLocals)).map(t=>String(t.id)));
   for(const [index,target] of songs.entries()){
     const key=core(target.t);let hit=localHits[index],source='local';
-    if(!hit){hit=(remoteIndex.get(key)||[]).find(row=>sourceMatch(row,target));source='peer';}
-    if(!hit){missing.push(target);continue;}
+    const choice=manual[index];
+    if(choice){
+      hit=choice.origin?peerById.get(choice.origin+'\n'+choice.id):localById.get(choice.id);
+      if(!choice.origin&&!validSelectedLocal.has(choice.id))hit=null;
+      source=choice.origin?'peer':'local';
+    }else if(!hit){hit=(remoteIndex.get(key)||[]).find(row=>sourceMatch(row,target));source='peer';}
+    if(!hit){missing.push({...target,request_index:index});continue;}
     const reference=source==='local'?hit.id:'peer:'+await sha256(hit.origin+'\n'+hit.remote_id);
     if(source==='local')own++;else others++;
     add.push({ref:reference,hit,source,index,target});
@@ -1195,11 +1229,11 @@ async function refreshSpotifyUserImport(env,imp,{fetchPeers=false,requestMissing
   }
   await insertRowsInChunks(DB,'peer_track_refs',['ref','origin','remote_id','title','artist','album','duration','cover_url'],refs);
   if(imp.state==='draft')for(const item of add){
-    if(item.source!=='local')continue;
-    // Only replace an automatically created slot. Never alter the user's
-    // manually added records or finalized Spotify imports.
-    await DB.prepare("DELETE FROM user_playlist_tracks WHERE playlist_id=? AND added_at=? AND track_id LIKE 'peer:%'")
-      .bind(imp.playlist_id,Number(imp.created_at)+item.index).run();
+    if(!manual[item.index] && item.source!=='local')continue;
+    // A reviewed choice replaces only the matching Spotify import position.
+    // Other playlist edits, with their own added_at values, are untouched.
+    await DB.prepare("DELETE FROM user_playlist_tracks WHERE playlist_id=? AND added_at=? AND track_id<>?")
+      .bind(imp.playlist_id,Number(imp.created_at)+item.index,item.ref).run();
   }
   await insertRowsInChunks(DB,'user_playlist_tracks',['playlist_id','track_id','added_at'],links);
   const pendingMissing=remaining?missing.filter(t=>remaining.has(songKey(t))):missing;
@@ -3444,8 +3478,45 @@ async function api(req, env, url, ctx) {
       await ensureSpotifyImportSchema(DB);
       const imp=await DB.prepare('SELECT * FROM spotify_user_imports WHERE id=? AND user_id=?').bind(x[1],auth.user_id).first();
       if(!imp)return json({error:'Spotify import not found.'},404);
-      const known=imp.missing_json?JSON.parse(imp.missing_json):(await matchPlaylistHIVE(env,JSON.parse(imp.tracks_json))).missing;
+      const known=imp.missing_json?spotifyImportMissingPositions(imp):(await matchPlaylistHIVE(env,JSON.parse(imp.tracks_json))).missing;
       return json({songs:known,source_total:imp.source_total,partial:!!imp.partial});
+    }
+    // Suggest near matches from the same trusted local/peer catalogue used by
+    // playlist recreation. Suggestions are never auto-selected: wrong versions
+    // and similarly named recordings require explicit owner confirmation.
+    if((x=path.match(/^\/api\/user\/spotify-imports\/([\w-]+)\/(candidates|choose)$/))&&m==='POST'){
+      await ensureSpotifyImportSchema(DB);
+      const b=await req.json().catch(()=>({}));
+      const imp=await DB.prepare('SELECT * FROM spotify_user_imports WHERE id=? AND user_id=?').bind(x[1],auth.user_id).first();
+      if(!imp)return json({error:'Spotify import not found.'},404);
+      if(imp.state!=='draft'&&!imp.completed_partial)return json({error:'This playlist import is already finalized.'},409);
+      const index=b.index;
+      const songs=JSON.parse(imp.tracks_json||'[]');
+      if(!Number.isSafeInteger(index)||index<0||index>=songs.length)return json({error:'Invalid Spotify song position.'},400);
+      if(!spotifyImportMissingPositions(imp).some(song=>song.request_index===index))return json({error:'This position is no longer missing. Refresh the playlist.'},409);
+      const target=songs[index],cat=await spotifyImportCatalogue(DB);
+      if(x[2]==='candidates'){
+        const search=clean(b.query,100);
+        const suggested=suggestRequestCandidates(target,cat,{query:search,limit:20});
+        const checked=new Set((await verifiedLocalRows(env,suggested.filter(r=>!r.origin).map(r=>cat.local.find(t=>String(t.id)===r.id)).filter(Boolean))).map(r=>String(r.id)));
+        const candidates=suggested.filter(r=>r.origin||checked.has(r.id));
+        return json({ok:true,index,source:{title:target.t,artist:target.a},candidates:candidates.map(r=>({
+          id:r.id,origin:r.origin,title:r.title,artist:r.artist,album:r.album,score:r.score,peer:!!r.origin
+        }))});
+      }
+      if(typeof b.id!=='string'||!b.id||b.id.length>110||typeof b.origin!=='string'||b.origin.length>300)
+        return json({error:'Choose a valid catalogue entry.'},400);
+      const chosen=b.origin
+        ?cat.remote.find(t=>String(t.origin)===b.origin&&String(t.remote_id)===b.id)
+        :cat.local.find(t=>String(t.id)===b.id);
+      if(!chosen)return json({error:'The selected recording is no longer in the connected catalogue.'},409);
+      if(!b.origin&&!(await verifiedLocalRows(env,[chosen])).length)return json({error:'The local audio file is no longer available.'},409);
+      const choices=spotifyImportManualChoices(imp);
+      choices[index]={id:b.id,origin:b.origin};
+      await DB.prepare('UPDATE spotify_user_imports SET manual_matches_json=?,updated_at=? WHERE id=? AND user_id=?')
+        .bind(JSON.stringify(choices),Date.now(),imp.id,auth.user_id).run();
+      const result=await refreshSpotifyUserImport(env,{...imp,manual_matches_json:JSON.stringify(choices)},{requestMissing:false});
+      return json({ok:true,chosen:{title:chosen.title,artist:chosen.artist,peer:!!b.origin},...result});
     }
     if((x=path.match(/^\/api\/user\/spotify-imports\/([\w-]+)\/supplement$/))&&m==='POST'){
       await ensureSpotifyImportSchema(DB);const b=await req.json().catch(()=>({}));

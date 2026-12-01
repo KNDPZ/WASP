@@ -1373,3 +1373,16 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .filename-copy td:first-child b{color:var(--text)}
 #duplicateFilenameResults table{width:100%;border-collapse:collapse}
 #duplicateFilenameResults th,#duplicateFilenameResults td{padding:10px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+
+/* v18.4.0g — explicit potential-match picker for Spotify playlist imports */
+.spotify-missing-item{border-bottom:1px solid var(--line)}
+.spotify-missing-item .spotify-missing-row{border-bottom:0}
+.spotify-potential-panel{margin:0 0 12px 12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel,#191919)}
+.spotify-potential-panel[hidden]{display:none}
+.spotify-potential-heading{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.spotify-potential-heading label{display:flex;flex:1;min-width:220px;flex-direction:column;gap:6px;font-size:12px}
+.spotify-potential-heading input{width:100%;min-width:0}
+.spotify-potential-result{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.spotify-potential-result span{flex:1;min-width:0}
+.spotify-potential-result small{display:block;color:var(--muted,#a5a5a5);margin-top:3px}
+@media(max-width:650px){.spotify-potential-result{flex-wrap:wrap}}
