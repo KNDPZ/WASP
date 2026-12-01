@@ -484,9 +484,9 @@ async function loadAdminSpotifyDrafts() {
     if (!Array.isArray(imports) || !Array.isArray(owned)) throw Error('Invalid playlist data');
     const byId = new Map(owned.map(p => [p.id,p]));
     const active = imports.filter(row => row.state === 'draft');
-    if (!active.length) {box.textContent='No unfinished administrator imports. Import a Spotify playlist above to create one.';return;}
+    if (!active.length) {box.textContent='No unfinished administrator imports. Import a Spotify or Deezer playlist above to create one.';return;}
     box.innerHTML = active.map(item => {
-      const name = byId.get(item.playlist_id)?.name || 'Spotify playlist';
+      const name = byId.get(item.playlist_id)?.name || 'Playlist import';
       const busy = adminSpotifyExpanded.has(item.id);
       return `<div class="admin-spotify-draft" data-admin-import="${esc(item.id)}">
         <div class="form" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -841,17 +841,17 @@ async function loadRequests() {
     const open = openReq.has(r.id);
     return `<tr data-r="${esc(r.id)}">
     <td style="width:76px"><label class="request-pick"><input type="checkbox" data-request-select="${esc(r.id)}" aria-label="Select ${esc(r.title)}" ${selectedRequests.has(r.id)?'checked':''}>${mini(r.image, r.title)}</label></td>
-    <td>${esc(r.title)}${r.remote?' <span class="chip" title="Originating WASP retains ownership">HIVE peer</span>':''}<br><span class="muted">${KIND[r.kind]}${r.artist ? " · " + esc(r.artist) : ""}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">Open on Spotify</a>` : ""}</span>${r.remote&&r.origin_status==='offline'?'<br><span class="muted">Requestee is offline</span>':''}${r.remote&&r.origin_domain?`<br><span class="muted">Origin: ${esc(r.origin_domain)} · ${esc(r.origin_status||'unknown')}</span>`:''}${progress ? `<br><span class="muted">${esc(progress)}${r.availability_checked_at?` · Checked ${esc(new Date(r.availability_checked_at).toLocaleString())}`:""}</span>` : ""}</td>
+    <td>${esc(r.title)}${r.remote?' <span class="chip" title="Originating WASP retains ownership">HIVE peer</span>':''}<br><span class="muted">${KIND[r.kind]}${r.artist ? " · " + esc(r.artist) : ""}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">Open on ${r.url.includes("deezer.com")?"Deezer":"Spotify"}</a>` : ""}</span>${r.remote&&r.origin_status==='offline'?'<br><span class="muted">Requestee is offline</span>':''}${r.remote&&r.origin_domain?`<br><span class="muted">Origin: ${esc(r.origin_domain)} · ${esc(r.origin_status||'unknown')}</span>`:''}${progress ? `<br><span class="muted">${esc(progress)}${r.availability_checked_at?` · Checked ${esc(new Date(r.availability_checked_at).toLocaleString())}`:""}</span>` : ""}</td>
     <td style="text-align:right;white-space:nowrap">${canExpand ? `<button class="btn ghost" data-a="toggle" aria-expanded="${open}" aria-label="Show missing songs" ${small}>${open ? "▴" : "▾"}</button> ` : ""}<button class="btn ghost" data-a="${pl&&!r.remote?'refresh':'review-refresh'}" ${small}>Refresh</button> ${songReview||albumReview?`<button class="btn ghost" data-a="${albumReview?'album-scan':'song-scan'}" ${small}>Find potential match</button> `:''}${pl&&!r.remote?`<button class="btn ghost" data-a="scan-matches" ${small}>Scan potential matches</button> <button class="btn ghost" data-a="done" ${small}>Mark as done</button>`:''} ${['artist','album'].includes(r.kind)?`<button class="btn ghost" data-a="review-done" ${small}>Mark as done</button> `:''}${r.remote?`<button class="btn ghost" data-a="locate" ${small}>Locate origin</button> `:''}<button class="btn ghost" data-a="${r.remote&&r.origin_status==='offline'?'hide-offline':'remove'}" ${small} title="${r.remote?'Dismiss on this WASP only':'Cancel local request'}">${r.remote&&r.origin_status==='offline'?'Remove until online':'Remove'}</button></td></tr>
     ${has ? `<tr class="reqdetail${open ? "" : " hidden"}" data-d="${r.id}"><td></td><td colspan="2">
       ${miss ? `<ul class="missing req-missing">${r.missing.map((x) => `<li class="req-match-entry" data-req-index="${Number.isInteger(x.request_index)?x.request_index:-1}"><div class="req-miss-header"><span>${esc(x.t)}${x.a ? ` <span class="muted">· ${esc(x.a)}</span>` : ""}</span>${!r.remote?` <button class="btn ghost" data-a="match-scan" ${small}>Find potential match</button> <button class="btn ghost" data-a="match-request-track" ${small}>Request individual track</button> <button class="btn ghost" data-a="match-skip" ${small}>Remove from request</button>`:''}</div><div class="req-match-results"></div></li>`).join("")}</ul>` : `<p class="muted" style="margin:8px 0">Every song we can see is already in the library.</p>`}
       ${!r.remote?`<div class="request-manual-add"><label>Manually add a song to this request</label><input aria-label="Song title to add" data-req-song-title placeholder="Song title"><input aria-label="Artist to add" data-req-song-artist placeholder="Artist"><button type="button" class="btn ghost" data-a="match-add" ${small}>Add and find match</button></div>`:''}
       ${r.skipped?.length?`<details class="request-skipped"><summary>${r.skipped.length} removed request entries (restorable)</summary>${r.skipped.map(x=>`<div data-req-index="${x.request_index}">${esc(x.t)} · ${esc(x.a)} <button type="button" class="btn ghost" data-a="match-restore" ${small}>Undo removal</button></div>`).join('')}</details>`:''}
-      ${knownIncomplete ? `<p class="muted" style="margin:4px 0;font-size:13px">Spotify reports ${sourceCount} songs, but only ${r.total} were retrieved. Fetch the full song list before completion; known missing Spotify songs cannot be skipped.</p>` :
-        unverifiedBoundary ? `<p class="muted" style="margin:4px 0;font-size:13px">${r.total} Spotify songs retrieved; full playlist length unverified. More songs may exist beyond those retrieved.</p>` :
-        r.source_status==='verified' ? `<p class="muted" style="margin:4px 0;font-size:13px">Spotify reports ${r.total} songs; all ${r.total} were retrieved.</p>` : ""}
+      ${knownIncomplete ? `<p class="muted" style="margin:4px 0;font-size:13px">${r.url?.includes("deezer.com")?"Deezer":"Spotify"} reports ${sourceCount} songs, but only ${r.total} were retrieved. Fetch the full song list before completion; known missing songs cannot be skipped.</p>` :
+        unverifiedBoundary ? `<p class="muted" style="margin:4px 0;font-size:13px">${r.total} ${r.url?.includes("deezer.com")?"Deezer":"Spotify"} songs retrieved; full playlist length unverified. More songs may exist beyond those retrieved.</p>` :
+        r.source_status==='verified' ? `<p class="muted" style="margin:4px 0;font-size:13px">${r.url?.includes("deezer.com")?"Deezer":"Spotify"} reports ${r.total} songs; all ${r.total} were retrieved.</p>` : ""}
       ${r.remote ? `<span class="muted">Completion is managed by the originating WASP.</span>` : miss ? `<span class="muted" style="font-size:13px">Waiting for ${miss} missing song${miss===1?'':'s'} before completion.</span>` :
-        knownIncomplete ? `<span class="muted" style="font-size:13px">Cannot finish: complete Spotify song list unavailable.</span>` :
+        knownIncomplete ? `<span class="muted" style="font-size:13px">Cannot finish: complete source song list unavailable.</span>` :
         unverifiedBoundary ? `<span class="muted">Review and finish with the Mark as done button above.</span>` :
         `<span class="muted">Use Mark as done above to complete.</span>`}</td></tr>` : (songReview||albumReview) ? `<tr class="reqdetail${open ? "" : " hidden"}" data-d="${esc(r.id)}"><td></td><td colspan="2">
       <p class="muted" style="margin:4px 0">${albumReview?'Find an album group in local music and connected HIVE peer snapshots. A confirmed candidate remains pending until you review the album and click Mark as done; one song never proves a complete album.':'Find the exact recording in local music and connected HIVE peers. Reject wrong versions; an accepted match completes only this song request.'}</p>
@@ -936,8 +936,8 @@ $("#reqRows").addEventListener("click", async (e) => {
   }
   if (act === "refresh" || act === "done" || act === "done-unverified") {
     const isDone=act !== "refresh", unverified=act === "done-unverified";
-    if (unverified && !confirm(`Spotify provided ${r.total} retrieved songs for "${r.title}", but WASP cannot verify the full Spotify playlist length.\n\nFinalize ONLY these ${r.total} retrieved songs? Any additional Spotify songs will NOT be included. This moves the request to Previous requests.`)) return;
-    if (act === "done" && !confirm(`Finalize "${r.title}" with ${r.matched || 0} available songs and ${r.missing?.length||0} known missing?\n\nMissing songs will not be added now. You can add them later. This moves the request to Previous requests.${r.partial?'\n\nSpotify may have withheld additional songs not in the retrieved list.':''}`)) return;
+    if (unverified && !confirm(`${r.url?.includes("deezer.com")?"Deezer":"Spotify"} provided ${r.total} retrieved songs for "${r.title}", but WASP cannot verify the full source playlist length.\n\nFinalize ONLY these ${r.total} retrieved songs? Any additional songs will NOT be included. This moves the request to Previous requests.`)) return;
+    if (act === "done" && !confirm(`Finalize "${r.title}" with ${r.matched || 0} available songs and ${r.missing?.length||0} known missing?\n\nMissing songs will not be added now. You can add them later. This moves the request to Previous requests.${r.partial?'\n\nThe provider may have withheld additional songs not in the retrieved list.':''}`)) return;
     b.disabled = true; const label = b.textContent; b.textContent = isDone ? "Working…" : "Refreshing…";
     try {
       const res = await fetch(`/api/admin/requests/${id}/${isDone ? "complete" : "refresh"}`, {
@@ -1057,19 +1057,19 @@ async function loadCollectionDraft(data){
 async function spotifySearchCollection(){
   const kind=recreateKind(),q=$('#spotifyCollectionSearch').value.trim(),box=$('#spotifyCollectionResults'),seq=++spotifyLookupSerial;
   if(!['album','playlist'].includes(kind)||q.length<2){box.innerHTML='';return;}
-  if(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:album|playlist)\/[A-Za-z0-9]{10,40}/.test(q)&&q.includes('/'+kind+'/')){
-    spotifyLookupResults=[{kind,provider:'spotify-public-embed',url:q,title:'Use this public Spotify '+kind,artist:'From the same public link reader used by WASP users'}];
-    box.innerHTML=`<button type="button" class="spotify-result" data-spotify-index="0"><span><b>Use this Spotify ${esc(kind)}</b><small class="muted">Read its public track list without credentials (may be partial)</small></span></button>`;
+  if((/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:album|playlist)\/[A-Za-z0-9]{10,40}/.test(q)||kind==='playlist'&&/^https:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?playlist\/\d{1,15}/i.test(q))&&q.includes('/'+kind+'/')){
+    spotifyLookupResults=[{kind,provider:q.includes('deezer.com')?'deezer-public':'spotify-public-embed',url:q,title:'Use this public '+kind,artist:'From the same public link reader used by WASP users'}];
+    box.innerHTML=`<button type="button" class="spotify-result" data-spotify-index="0"><span><b>Use this public ${esc(kind)}</b><small class="muted">Read its public track list without credentials (may be partial)</small></span></button>`;
     $('#spotifyCollectionSearch').setAttribute('aria-expanded','true');return;
   }
-  if(q.length>100){spotifyCollectionStatus('Search using a name up to 100 characters, or a public Spotify playlist link.',true);return;}
+  if(q.length>100){spotifyCollectionStatus('Search using a name up to 100 characters, or a public Spotify or Deezer playlist link.',true);return;}
   box.textContent='Searching public music catalogue…';spotifyCollectionStatus();
   try{
     const response=await fetch('/api/admin/collection-guide/search?'+new URLSearchParams({type:kind,q}),{cache:'no-store'});
     const data=await response.json();if(seq!==spotifyLookupSerial)return;
     if(!response.ok)throw Error(data.error||'Catalogue search failed');
     spotifyLookupResults=data.items||[];
-    box.innerHTML=spotifyLookupResults.length?spotifyLookupResults.map((r,i)=>`<button type="button" class="spotify-result" role="option" data-spotify-index="${i}"><span class="spotify-result-art">${r.image?`<img src="${esc(r.image)}" alt="">`:''}</span><span><b>${esc(r.title)}</b><small class="muted">${esc(r.artist||'')} · ${r.total?'~'+r.total+' tracks · ':''}Public album/playlist catalogue</small></span></button>`).join(''):'<p class="muted">No matches. Try a different name or paste a Spotify playlist link.</p>';
+    box.innerHTML=spotifyLookupResults.length?spotifyLookupResults.map((r,i)=>`<button type="button" class="spotify-result" role="option" data-spotify-index="${i}"><span class="spotify-result-art">${r.image?`<img src="${esc(r.image)}" alt="">`:''}</span><span><b>${esc(r.title)}</b><small class="muted">${esc(r.artist||'')} · ${r.total?'~'+r.total+' tracks · ':''}Public album/playlist catalogue</small></span></button>`).join(''):'<p class="muted">No matches. Try a different name or paste a Spotify or Deezer playlist link.</p>';
     $('#spotifyCollectionSearch').setAttribute('aria-expanded',String(!!spotifyLookupResults.length));
   }catch(error){if(seq!==spotifyLookupSerial)return;box.textContent='';spotifyCollectionStatus(error.message,true);}
 }
@@ -1081,7 +1081,7 @@ $('#spotifyCollectionResults').onclick=async e=>{
   const selected=spotifyLookupResults[Number(button.dataset.spotifyIndex)];if(!selected)return;
   button.disabled=true;spotifyCollectionStatus('Creating a reviewable collection draft…');
   try{
-    let b={kind:recreateKind(),id:selected.id||'',url:selected.provider==='spotify-public-embed'?selected.url:''};
+    let b={kind:recreateKind(),id:selected.id||'',url:['spotify-public-embed','deezer-public'].includes(selected.provider)?selected.url:''};
     let response=await post('/api/admin/collection-drafts',b),data=await response.json();
     if(response.status===409&&data.code==='playlist_exists'&&confirm('A playlist with this name already exists. Reuse that playlist for this draft?')){
       response=await post('/api/admin/collection-drafts',{...b,reuse_existing:true});data=await response.json();

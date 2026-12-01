@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.4.0h">
+<link rel="stylesheet" href="/style.css?v=18.4.0i">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -168,9 +168,9 @@
         <p class="muted">Reconstruct an album or playlist from existing music. This does not upload audio. The Upload music tab retains Singles / Playlist / Album uploads.</p>
         <section id="spotifyCollectionTools" class="spotify-collection-tools" aria-label="Recreate playlist or album">
           <h2>Find an album or recreate a playlist</h2>
-          <p class="muted">Search as you type, just like user album requests. Select a release or paste a public Spotify playlist link. WASP checks its own songs and synced HIVE peers without uploading or downloading MP3s.</p>
+          <p class="muted">Search as you type, just like user album requests. Select a release or paste a public Spotify or Deezer playlist link. WASP checks its own songs and synced HIVE peers without uploading or downloading MP3s.</p>
           <div class="form" style="gap:8px;margin-bottom:8px"><label for="recreateKind" class="muted">Recreate</label><select id="recreateKind"><option value="album">Album</option><option value="playlist">Playlist</option></select></div>
-          <div class="form" style="gap:8px"><label class="hidden" for="spotifyCollectionSearch">Album or playlist reference search</label><input id="spotifyCollectionSearch" type="search" maxlength="220" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="spotifyCollectionResults" aria-expanded="false" placeholder="Search album / playlist name or paste Spotify playlist URL" style="flex:1;min-width:170px"><button type="button" class="btn ghost" id="spotifyCollectionSearchButton">Search</button></div>
+          <div class="form" style="gap:8px"><label class="hidden" for="spotifyCollectionSearch">Album or playlist reference search</label><input id="spotifyCollectionSearch" type="search" maxlength="220" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="spotifyCollectionResults" aria-expanded="false" placeholder="Search album / playlist name or paste Spotify or Deezer playlist URL" style="flex:1;min-width:170px"><button type="button" class="btn ghost" id="spotifyCollectionSearchButton">Search</button></div>
           <p class="msg" id="spotifyCollectionStatus" role="status" aria-live="polite"></p>
           <div id="spotifyCollectionResults" class="spotify-collection-results" role="listbox" aria-label="Matching album or playlist references"></div>
           <div id="spotifyCollectionSelected" class="hidden">
@@ -199,7 +199,7 @@
       <h1>Playlists</h1>
       <div class="tabs sub" role="tablist" aria-label="Playlist administration">
         <button class="tab" type="button" id="plTabServer" aria-controls="plServerPanel" aria-selected="true">Server playlists</button>
-        <button class="tab" type="button" id="plTabRecreate" aria-controls="plSpotifyPanel" aria-selected="false">Recreate a Spotify playlist</button>
+        <button class="tab" type="button" id="plTabRecreate" aria-controls="plSpotifyPanel" aria-selected="false">Recreate a Spotify or Deezer playlist</button>
       </div>
       <div id="plServerPanel">
       <div class="card">
@@ -215,11 +215,11 @@
       </div>
       <div id="plSpotifyPanel" class="hidden">
         <div class="card">
-          <h2>Recreate a Spotify playlist</h2>
-          <p class="muted">Import a public Spotify playlist to an administrator-owned private draft. Local playable songs are used first, then peers. You can keep any number of unfinished drafts while songs are added to the HIVE. <strong>Only Mark as done publishes the draft as a server playlist.</strong></p>
+          <h2>Recreate a Spotify or Deezer playlist</h2>
+          <p class="muted">Import a public Spotify or Deezer playlist to an administrator-owned private draft. Local playable songs are used first, then peers. You can keep any number of unfinished drafts while songs are added to the HIVE. <strong>Only Mark as done publishes the draft as a server playlist.</strong></p>
           <form id="plAdminSpotifyForm" class="form" style="gap:10px;align-items:end;flex-wrap:wrap">
-            <label for="plAdminSpotifyUrl" style="display:block;flex:1;min-width:250px">Spotify playlist URL
-              <input type="url" required maxlength="300" id="plAdminSpotifyUrl" placeholder="https://open.spotify.com/playlist/..." style="display:block;width:100%;margin-top:6px"></label>
+            <label for="plAdminSpotifyUrl" style="display:block;flex:1;min-width:250px">Spotify or Deezer playlist URL
+              <input type="url" required maxlength="300" id="plAdminSpotifyUrl" placeholder="https://www.deezer.com/playlist/... or Spotify URL" style="display:block;width:100%;margin-top:6px"></label>
             <button type="submit" class="btn" id="plAdminSpotifySubmit">Import as admin draft</button>
           </form>
           <p id="plAdminSpotifyMessage" class="msg" role="status" aria-live="polite"></p>
@@ -801,6 +801,6 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.4.0h"></script>
+<script type="module" src="/admin.js?v=18.4.0i"></script>
 </body>
 </html>

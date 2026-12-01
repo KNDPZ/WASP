@@ -143,7 +143,18 @@ const noOrigin=()=>({origin_domain:null,origin_status:'unknown',origin_checked_a
 function originDetails(hit){if(!hit)return noOrigin();const status=hit.last_error?(/^Offline:/.test(hit.last_error)?'offline':'unknown'):(Date.now()-Number(hit.synced_at)<20*60*1000?'online':'unknown');return {origin_domain:hit.url,origin_status:status,origin_checked_at:hit.synced_at||null};}
 export async function originStatus(env,origin){return originDetails((await originRecords(env,origin))[0]);}
 function publicRequestImage(value){try{const u=new URL(value);return u.protocol==='https:'&&(/(^|\.)dzcdn\.net$|(^|\.)scdn\.co$|(^|\.)spotifycdn\.com$|(^|\.)wikimedia\.org$/.test(u.hostname))?u.href:'';}catch{return '';}}
-function publicRequestLink(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='open.spotify.com'&&/^\/playlist\/[A-Za-z0-9]{10,40}$/.test(u.pathname)?u.origin+u.pathname:'';}catch{return '';}}
+function publicRequestLink(value){
+  try{
+    const u=new URL(value);
+    if(u.protocol!=='https:')return '';
+    if(u.hostname==='open.spotify.com'&&/^\/playlist\/[A-Za-z0-9]{10,40}$/.test(u.pathname))return u.origin+u.pathname;
+    if(['deezer.com','www.deezer.com','open.deezer.com'].includes(u.hostname)){
+      const match=u.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?playlist\/(\d{1,15})\/?$/i);
+      if(match)return 'https://www.deezer.com/playlist/'+match[1];
+    }
+    return '';
+  }catch{return '';}
+}
 export async function hiveRequestsForDisplay(env,{history=false,admin=false}={}){
   await ensureHiveRequests(env);
   const db=env.DB,local=(await db.prepare("SELECT value FROM settings WHERE key='telemetry_instance_id'").first())?.value||'';

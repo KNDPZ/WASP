@@ -14,7 +14,7 @@
 
 WASP is a **peer-to-peer music streaming web application** built around the idea that different people can host their own music libraries and connect their servers into a shared **HIVE**. A host remains in control of its own files and sharing settings; listeners can discover and play eligible tracks from connected WASP peers without having to copy each peer's entire music collection to one central server.
 
-WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
+WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
 **Current source version: v18.3.0f — 10-Minute Announcement Expiration Hotfix.** See the [hotfix guide](docs/V18-3-0F-ANNOUNCEMENT-EXPIRATION.md) or the [feature documentation links below](#feature-documentation).
 
@@ -120,7 +120,7 @@ docker compose up -d --build
 
 - **Federated music:** connect eligible servers, discover local/peer tracks, handle duplicate sources, and keep playback available using HIVE Smart Routing/failover.
 - **Public and user playlists:** browse, copy, customize, heart and manage playlists; owner-controlled Undo/Save and reviewable duplicate suggestions do not delete original audio.
-- **Requests and Spotify playlist reconstruction:** request individual songs, artists, albums and playlists; refresh HIVE matches, check origin availability, and recover missing playlist songs later.
+- **Requests and public playlist reconstruction:** search and request Spotify playlists with optional Spotify Web API credentials, or search public Deezer playlists without API keys/ARL. Paste either provider’s public playlist URL to recreate a playlist using local-first/peer matching, review missing songs, and refresh HIVE matches. Private Deezer playlists and unavailable metadata are not imported.
 - **HIVE Radio (`/#radio`):** any visitor can generate a temporary queue by artist, genre, decade or all-time top songs; select 20, 30, 50 or a custom 1–100 tracks. Signed-in users may save it as a personal playlist.
 - **HIVE Telemetry:** listening history, music-by-decade, artist origin, genres, top tracks/albums/artists, and individual Week/Month/Year/All time filters.
 - **Metadata intelligence:** incremental embedded-tag scanning, trusted peer metadata, historical telemetry reclassification, and optional offline MusicBrainz matching on Docker.

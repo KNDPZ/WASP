@@ -2,7 +2,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0h";
+import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
 import { renderSidebarBBCode, legacySidebarToBBCode } from "/sidebar-bbcode.js";
@@ -895,16 +895,16 @@ function renderPage() {
     $("#subbar").innerHTML=`<a href="#user/private" ${section==="private"?'aria-current="page"':""}>Private playlists</a><a href="#user/public" ${section==="public"?'aria-current="page"':""}>Public playlists</a>`;
     $("#list").innerHTML='<h1>My playlists</h1>'+
       (section==='private'?`<form id="spotifyImportForm" class="spotify-import-form" autocomplete="off">
-        <h3>Recreate a Spotify playlist</h3>
-        <p class="muted">Paste a public Spotify playlist link. WASP prioritizes playable songs stored locally, then checks your connected peers for songs unavailable locally. Missing songs are requested individually across the HIVE.</p>
-        <label for="spotifyImportUrl">Spotify playlist URL</label>
-        <div class="spotify-import-controls"><input id="spotifyImportUrl" type="url" placeholder="https://open.spotify.com/playlist/..." required maxlength="300"><button class="btn" type="submit">Import to My Playlists</button></div>
+        <h3>Recreate a Spotify or Deezer playlist</h3>
+        <p class="muted">Paste a public Spotify or Deezer playlist link. WASP prioritizes playable songs stored locally, then checks your connected peers for songs unavailable locally. Missing songs are requested individually across the HIVE.</p>
+        <label for="spotifyImportUrl">Spotify or Deezer playlist URL</label>
+        <div class="spotify-import-controls"><input id="spotifyImportUrl" type="url" placeholder="https://www.deezer.com/playlist/... or a Spotify link" required maxlength="300"><button class="btn" type="submit">Import to My Playlists</button></div>
         <p id="spotifyImportMsg" class="muted" role="status" aria-live="polite"></p>
       </form>`:'')+'<div id="myLists">Loading…</div>';
     const importForm=$('#spotifyImportForm');
     if(importForm)importForm.onsubmit=async event=>{
       event.preventDefault();const btn=importForm.querySelector('button'),msg=$('#spotifyImportMsg');
-      btn.disabled=true;msg.textContent='Reading Spotify songs and checking your WASP peers…';
+      btn.disabled=true;msg.textContent='Reading playlist songs and checking your WASP peers…';
       try{
         const r=await fetch('/api/user/spotify-import',{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({url:$('#spotifyImportUrl').value.trim()})});
@@ -2289,7 +2289,7 @@ async function requestQueue(el) {
   if (cur.a !== "request" || cur.arg.split("/")[0] !== "") return;
   const note = flash ? `<p class="msg" role="status">${esc(flash)}</p>` : ""; flash = "";
   const sub = (r) => r.kind === "song" ? [r.artist, r.album].filter(Boolean).join(" · ") : r.kind === "album" ? r.artist
-    : r.kind === "artist" && r.matched_local!=null ? `${r.matched_local} local · ${r.matched_peer||0} on peers` : r.kind === "playlist" ? (r.total ? `Spotify playlist · ${r.total}${r.partial ? "+" : ""} songs${r.matched != null ? ` · ${r.matched_local??r.matched} already here${r.matched_peer?` · ${r.matched_peer} found in peer servers`:''}` : ""}` : "Spotify playlist") : "";
+    : r.kind === "artist" && r.matched_local!=null ? `${r.matched_local} local · ${r.matched_peer||0} on peers` : r.kind === "playlist" ? (r.total ? `${r.url?.includes("deezer.com")?"Deezer":"Spotify"} playlist · ${r.total}${r.partial ? "+" : ""} songs${r.matched != null ? ` · ${r.matched_local??r.matched} already here${r.matched_peer?` · ${r.matched_peer} found in peer servers`:''}` : ""}` : `${r.url?.includes("deezer.com")?"Deezer":"Spotify"} playlist`) : "";
   el.innerHTML = note + (list.length ? list.map((r, i) =>
     `<div class="qline"><span class="n muted">${i + 1}</span>${art(r.image, r.title, "lg")}<span class="t">${esc(r.title)}<small>${esc(sub(r))}${r.remote?' · <span title="Requested on a connected WASP server">HIVE peer</span>':''}</small></span><span class="chip">${KIND[r.kind]}</span></div>`).join("")
     : empty(`The queue is empty. <a href="#request/new">Request something</a>.`));
@@ -2325,23 +2325,24 @@ async function requestPrevious(el, third) {
 }
 
 // Spotify's official search requires optional server-side API credentials.
-let spotifySearchTimer=0,spotifySearchSeq=0,spotifySearchHits=[];
+let spotifySearchTimer=0,spotifySearchSeq=0,spotifySearchHits=[],playlistSearchProvider='deezer';
 async function searchSpotifyPlaylists() {
   const input=$("#spotifyPlaylistSearch"), area=$("#spotifyPlaylistResults");
   if(!input||!area)return;
   const q=input.value.trim(),token=++spotifySearchSeq;
   if(q.length<2){area.innerHTML="";return;}
-  area.innerHTML='<p class="muted">Searching Spotify…</p>';
+  area.innerHTML='<p class="muted">Searching '+(playlistSearchProvider==='deezer'?'Deezer':'Spotify')+'…</p>';
   try {
-    const r=await fetch("/api/spotify/search-playlists?q="+enc(q));
+    const provider=playlistSearchProvider;
+    const r=await fetch("/api/"+provider+"/search-playlists?q="+enc(q));
     const j=await r.json();
-    if(token!==spotifySearchSeq||!$("#spotifyPlaylistResults"))return;
-    if(!r.ok){area.innerHTML=`<p class="muted spotify-error">${esc(j.error||"Spotify search is unavailable.")}</p>`;return;}
+    if(token!==spotifySearchSeq||provider!==playlistSearchProvider||!$("#spotifyPlaylistResults"))return;
+    if(!r.ok){area.innerHTML=`<p class="muted spotify-error">${esc(j.error||"Playlist search is unavailable.")}</p>`;return;}
     spotifySearchHits=Array.isArray(j)?j:[];
     area.innerHTML=spotifySearchHits.length?spotifySearchHits.map((p,i)=>
-      `<button type="button" class="spotify-result" data-spotify-choice="${i}">${art(p.image,p.title)}<span class="t"><b>${esc(p.title)}</b><small>${esc(p.sub||"Spotify playlist")}</small></span></button>`).join("")
+      `<button type="button" class="spotify-result" data-spotify-choice="${i}">${art(p.image,p.title)}<span class="t"><b>${esc(p.title)}</b><small>${esc(p.sub||(provider==='deezer'?"Deezer playlist":"Spotify playlist"))}</small></span></button>`).join("")
       :'<p class="muted">No matching playlists. You can still paste a link.</p>';
-  } catch {if(token===spotifySearchSeq&&$("#spotifyPlaylistResults"))area.innerHTML='<p class="muted">Spotify search could not connect. Paste a link instead.</p>';}
+  } catch {if(token===spotifySearchSeq&&$("#spotifyPlaylistResults"))area.innerHTML='<p class="muted">Playlist search could not connect. Paste a link instead.</p>';}
 }
 $("#list").addEventListener("input",e=>{
   if(e.target.id!=="spotifyPlaylistSearch")return;
@@ -2352,25 +2353,34 @@ $("#list").addEventListener("click",e=>{
   const choice=e.target.closest("[data-spotify-choice]");
   if(!choice)return;
   const p=spotifySearchHits[Number(choice.dataset.spotifyChoice)];
-  if(!p||!/^https:\/\/open\.spotify\.com\/playlist\/[A-Za-z0-9]+$/.test(p.url))return;
+  if(!p||!(/^https:\/\/open\.spotify\.com\/playlist\/[A-Za-z0-9]+$/.test(p.url)||/^https:\/\/www\.deezer\.com\/playlist\/\d+$/.test(p.url)))return;
   $("#rq").value=p.url;onType();
   $("#spotifyPlaylistResults").innerHTML=`<p class="muted">Selected: ${esc(p.title)}</p>`;
 });
 
+$('#list').addEventListener('click',e=>{
+  const provider=e.target.closest('[data-playlist-provider]');if(!provider)return;
+  playlistSearchProvider=provider.dataset.playlistProvider;
+  spotifySearchSeq++;spotifySearchHits=[];clearTimeout(spotifySearchTimer);
+  $('#list').querySelectorAll('[data-playlist-provider]').forEach(b=>b.setAttribute('aria-pressed',String(b===provider)));
+  const results=$('#spotifyPlaylistResults'),input=$('#spotifyPlaylistSearch');if(results)results.innerHTML='';
+  if(input?.value.trim().length>=2)void searchSpotifyPlaylists();
+});
 function requestForm(el) {
   noView();
   const pl = reqKind === "playlist";
   el.innerHTML = `<form class="reqform" id="reqForm" autocomplete="off">
-    <p class="muted" style="margin-top:0">Ask for a song, artist, album or a Spotify playlist. Requests wait in the queue until they are added.</p>
+    <p class="muted" style="margin-top:0">Ask for a song, artist, album or a Spotify/Deezer playlist. Requests wait in the queue until they are added.</p>
     <div class="tabs" role="group" aria-label="What are you requesting?">${Object.entries(KIND).map(([k, v]) =>
       `<button type="button" class="tab" data-kind="${k}" aria-pressed="${k === reqKind}">${v}</button>`).join("")}</div>
-    ${pl ? `<div class="spotify-search-block"><label class="muted" for="spotifyPlaylistSearch">Search Spotify playlists</label>
+    ${pl ? `<div class="spotify-search-block"><label class="muted" for="spotifyPlaylistSearch">Search public playlists</label>
+      <div class="tabs" role="group" aria-label="Playlist source"><button type="button" class="tab" data-playlist-provider="deezer" aria-pressed="${playlistSearchProvider==='deezer'}">Deezer · No key</button><button type="button" class="tab" data-playlist-provider="spotify" aria-pressed="${playlistSearchProvider==='spotify'}">Spotify</button></div>
       <input id="spotifyPlaylistSearch" type="search" autocomplete="off" placeholder="Search by playlist name or artist" maxlength="80" aria-describedby="spotifySearchHelp">
       <p id="spotifySearchHelp" class="muted">Choose a result to fill the playlist link below.</p>
       <div id="spotifyPlaylistResults" class="spotify-results" role="status" aria-live="polite"></div></div>` : ""}
     <div class="combo">
-      <label for="rq" class="muted">${pl ? "Spotify playlist link" : `Search for a ${KIND[reqKind].toLowerCase()}`}</label>
-      <input id="rq" type="text" ${pl ? "" : 'role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rqList"'} placeholder="${pl ? "https://open.spotify.com/playlist/…" : "Start typing a name"}" maxlength="200" style="width:100%;margin-top:6px">
+      <label for="rq" class="muted">${pl ? "Spotify or Deezer playlist link" : `Search for a ${KIND[reqKind].toLowerCase()}`}</label>
+      <input id="rq" type="text" ${pl ? "" : 'role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rqList"'} placeholder="${pl ? "Paste a public Spotify or Deezer playlist URL" : "Start typing a name"}" maxlength="200" style="width:100%;margin-top:6px">
       <ul id="rqList" class="sugg hidden" role="listbox" aria-label="Suggestions"></ul>
     </div>
     <div id="rqPick"></div>

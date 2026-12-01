@@ -1,4 +1,5 @@
 import {localInteractionExport} from './peer-interaction-export.js';
+import {deezerPlaylist,deezerPlaylistId,deezerSearchPlaylists} from './deezer-playlists.js';
 import {ensureAdminOperations, startAdminOperation, finishAdminOperation, clearAdminLog, readAdminLog, parseAdminCursor, readAdminProcesses} from './admin-operations.js';
 import {metadataAdmin, metadataFeed, runMetadata, rememberFileFacts, rememberPicardFacts} from './hive-metadata.js';
 import {metadataBankApi} from './metadata-bank.js';
@@ -23,8 +24,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.4.0g";
-const BUILD_LABEL = "Discography, file duplicate cleanup and admin playlist promotion";
+const BUILD_VERSION = "18.4.0i";
+const BUILD_LABEL = "Deezer public playlist search, requests and imports";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -949,6 +950,9 @@ function playlistMeta(tracks, sourceTotal = null) {
   const partial = source_status === 'incomplete' || (source_status === 'unverified' && tracks.length >= 50);
   return { total: tracks.length, partial, source_total: reported, source_status, tracks };
 }
+async function playlistFromUrl(raw) {
+  return deezerPlaylistId(raw) || /deezer\.com/i.test(String(raw||'')) ? deezerPlaylist(raw) : spotifyPlaylist(raw);
+}
 async function spotifyPlaylist(raw) {
   const m = raw.trim().match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?playlist\/([A-Za-z0-9]{10,40})(?:[/?#].*)?$/);
   if (!m) return { error: "Paste the full Spotify playlist link, like https://open.spotify.com/playlist/…" };
@@ -963,7 +967,7 @@ async function spotifyPlaylist(raw) {
   const image = safeImage(ov.thumbnail_url) || (ev && ev.image) || null;
   return { kind: "playlist", title, artist: "", album: "", image, url: link, dedupe: `playlist|${m[1]}`, meta: ev && ev.tracks.length ? playlistMeta(ev.tracks, ev.sourceTotal) : null };
 }
-// v17.0.2: Spotify playlist recreation is an authenticated PRIVATE user
+// v17.0.2: Spotify/Deezer playlist recreation is an authenticated PRIVATE user
 // workflow. Missing songs enter the ordinary federated request queue one by
 // one, not as a public request for the whole playlist. Imported audio is never
 // downloaded or duplicated; remote tracks retain their trusted peer origin.
@@ -1253,6 +1257,15 @@ async function refreshSpotifyUserImport(env,imp,{fetchPeers=false,requestMissing
     missing:pendingMissing.length,missing_songs:pendingMissing,total:imp.total,source_total:imp.source_total??null,partial:!!imp.partial,state:imp.state};
 }
 async function extendSpotifyImport(env,imp){
+  if(deezerPlaylistId(imp.spotify_url)){
+    try{
+      const item=await deezerPlaylist(imp.spotify_url),m=item.meta,old=JSON.parse(imp.tracks_json||'[]');
+      if(!m?.tracks?.length || m.tracks.length<old.length || !old.every((v,i)=>core(v.t)===core(m.tracks[i].t)&&norm(v.a)===norm(m.tracks[i].a)))return imp;
+      const next={...imp,tracks_json:JSON.stringify(m.tracks),total:m.total,partial:m.partial?1:0,source_total:m.source_total,newly_discovered:m.tracks.slice(old.length)};
+      let missing=JSON.parse(imp.missing_json||'[]');if(imp.state==='complete')missing.push(...next.newly_discovered);next.missing_json=JSON.stringify(missing);
+      await env.DB.prepare('UPDATE spotify_user_imports SET tracks_json=?,total=?,partial=?,source_total=?,missing_json=? WHERE id=?').bind(next.tracks_json,next.total,next.partial,next.source_total,next.missing_json,imp.id).run();return next;
+    }catch{return imp;}
+  }
   const id=String(imp.spotify_url).match(/^https:\/\/open\.spotify\.com\/playlist\/([A-Za-z0-9]{10,40})$/)?.[1];
   if(!id)return imp;
   try{const e=await spotifyEmbed(id);const m=playlistMeta(e.tracks,e.sourceTotal??imp.source_total);const old=JSON.parse(imp.tracks_json||'[]');
@@ -1464,13 +1477,13 @@ async function spotifyPublicAlbum(url){
 async function publicCollectionResolve(kind,{id='',url=''}={}){
   if(kind==='album'&&url)return spotifyPublicAlbum(url);
   if(kind==='playlist'&&url){
-    const pl=await spotifyPlaylist(url);
+    const pl=await playlistFromUrl(url);
     if(pl.error)throw new Error(pl.error);
-    if(!pl.meta?.tracks?.length)throw new Error('Spotify did not expose a track list for this public playlist. Cannot create a verified draft.');
-    return {kind,provider:'spotify-public-embed',title:pl.title,artist:'',url:pl.url,image:pl.image||'',
+    if(!pl.meta?.tracks?.length)throw new Error('The playlist provider did not expose any track list.');
+    return {kind,provider:pl.provider==='deezer'?'deezer':'spotify-public-embed',title:pl.title,artist:'',url:pl.url,image:pl.image||'',
       tracks:pl.meta.tracks.map((t,i)=>({title:clean(t.t,200),artists:splitArtists(t.a),track_no:i+1,duration:0})),
       source_total:pl.meta.source_total??null,complete:pl.meta.source_status==='verified'&&!pl.meta.partial,
-      warning:pl.meta.partial||pl.meta.source_status!=='verified'?'Only the publicly exposed Spotify playlist entries could be retrieved. This draft stays pending until manually reviewed.':''};
+      warning:pl.meta.partial||pl.meta.source_status!=='verified'?'Only the publicly exposed playlist entries could be retrieved. This draft stays pending until manually reviewed.':''};
   }
   if(!['album','playlist'].includes(kind)||!/^\d{1,15}$/.test(String(id)))throw new Error('Select an album or playlist from search.');
   const r=await fetch(`${DZ}/${kind}/${id}`,{headers:UA,signal:AbortSignal.timeout(11000)});
@@ -3027,6 +3040,12 @@ async function api(req, env, url, ctx) {
     let members; try { members = await enrichMembers(env, name, row); } catch { try { members = JSON.parse(row.members); } catch { members = []; } }
     return json({ members }, 200, { "cache-control": "no-cache" });
   }
+  if (path === "/api/deezer/search-playlists" && m === "GET") {
+    const q=clean(url.searchParams.get('q'),80);
+    if(q.length<2)return json([]);
+    try{return json(await deezerSearchPlaylists(q));}
+    catch{return json({error:'Deezer playlist search is unavailable right now. Paste a public Deezer link instead.'},502);}
+  }
   if (path === "/api/spotify/search-playlists" && m === "GET") {
     const q=clean(url.searchParams.get("q"),80);
     if(q.length<2)return json([]);
@@ -3089,7 +3108,7 @@ async function api(req, env, url, ctx) {
       if (lim.n >= 500) return json({ error: "The queue is full right now. Please try again later." }, 429);
     }
     let item;
-    try { item = b.kind === "playlist" ? await spotifyPlaylist(String(b.url ?? "")) : await deezerItem(b.kind, String(b.id ?? "")); }
+    try { item = b.kind === "playlist" ? await playlistFromUrl(String(b.url ?? "")) : await deezerItem(b.kind, String(b.id ?? "")); }
     catch { return json({ error: "Couldn't reach the search service. Try again in a moment." }, 502); }
     if (!item) return json({ error: "We couldn't find that. Try searching again." }, 404);
     if (item.error) return json({ error: item.error }, 400);
@@ -3452,13 +3471,13 @@ async function api(req, env, url, ctx) {
     if(path==='/api/user/spotify-import' && m==='POST'){
       await ensureSpotifyImportSchema(DB);
       const b=await req.json().catch(()=>({}));
-      let item;try{item=await spotifyPlaylist(String(b.url||''));}catch{return json({error:'Spotify metadata is unavailable right now.'},502);}
+      let item;try{item=await playlistFromUrl(String(b.url||''));}catch{return json({error:'Playlist metadata is unavailable right now. Try again later.'},502);}
       if(item.error)return json({error:item.error},400);
-      if(!item.meta?.tracks?.length)return json({error:'Spotify did not expose the playlist songs. Try another public playlist or reconnect later; no empty playlist was created.'},422);
+      if(!item.meta?.tracks?.length)return json({error:'The provider did not expose any playlist songs. No empty playlist was created.'},422);
       const active=(await DB.prepare("SELECT COUNT(*) AS count FROM spotify_user_imports WHERE user_id=? AND state='draft'").bind(auth.user_id).first())?.count||0;
       if(!auth.wasp_admin && active>=10)return json({error:'Finish an existing Spotify import before creating more (maximum 10).'},429);
       if(await DB.prepare('SELECT id FROM spotify_user_imports WHERE user_id=? AND spotify_url=?').bind(auth.user_id,item.url).first())
-        return json({error:'You already imported this Spotify playlist.'},409);
+        return json({error:'You already imported this playlist.'},409);
       const name=clean(item.title,80),now=Date.now(),playlistId=crypto.randomUUID(),importId=crypto.randomUUID();
       // Unique per user; never overwrite an existing playlist with same name.
       let unique=name;for(let n=2;n<100;n++){
@@ -4487,10 +4506,10 @@ async function api(req, env, url, ctx) {
         const own=new Set(catalogue.local.filter(match).map(key)),other=new Set(catalogue.remote.filter(match).map(key));
         stats={matched_local:own.size,matched_peer:other.size,availability_checked_at:Date.now(),...(row.kind==='album'?{confirmed_album:meta.confirmed_album||null}:{})};
       }else if(row.kind==='playlist'){
-        const sid=String(row.url||'').match(/^https:\/\/open\.spotify\.com\/playlist\/([A-Za-z0-9]{10,40})$/)?.[1];
-        if(sid)try{const embed=await spotifyEmbed(sid);if(embed.tracks.length>=(meta.tracks||[]).length){const replacement=playlistMeta(embed.tracks,embed.sourceTotal);
+        const url=String(row.url||'');
+        if(url)try{const source=await playlistFromUrl(url);if(source.meta?.tracks?.length>=(meta.tracks||[]).length){const replacement=source.meta;
           if(stableRequestSelections(meta,replacement.tracks))Object.assign(replacement,{manual_matches:meta.manual_matches,rejected_candidates:meta.rejected_candidates,skipped_indices:meta.skipped_indices});meta=replacement;}}catch{}
-        if(!meta.tracks?.length){result.push({id,error:'Spotify song list unavailable.'});continue;}
+        if(!meta.tracks?.length){result.push({id,error:'Playlist song list unavailable.'});continue;}
         const found=await matchPlaylistHIVE(env,requestActiveTracks(meta),{catalogue,manual_matches:safeManualMatches(meta),rejected_candidates:meta.rejected_candidates||{}});stats={total:meta.total,partial:!!meta.partial,source_total:meta.source_total??null,source_status:meta.source_status,matched:found.matched.length,matched_local:found.local_count,matched_peer:found.peer_count,missing:found.missing,availability_checked_at:Date.now()};
         Object.assign(meta,{matched:stats.matched,matched_local:stats.matched_local,matched_peer:stats.matched_peer,matched_missing:stats.missing,availability_checked_at:stats.availability_checked_at});
       }
@@ -4509,11 +4528,11 @@ async function api(req, env, url, ctx) {
     if (x[2] === "refresh") { // refresh bounded peer snapshots, then compare Spotify source list
       await refreshSpotifyPeerCatalogue(env,{max:4});
       try {
-        const e = await spotifyEmbed(String(r.dedupe).split("|")[1]);
-        if (!e.tracks.length) throw new Error("empty");
-        if(!meta?.tracks||e.tracks.length>=meta.tracks.length)meta = playlistMeta(e.tracks, e.sourceTotal??meta?.source_total);
-        if (!r.image && e.image) r.image = e.image;
-      } catch { if (!meta) return json({ error: "Couldn't read the playlist from Spotify right now." }, 502); }
+        const source=await playlistFromUrl(r.url);
+        if (!source.meta?.tracks?.length) throw new Error('empty');
+        if(!meta?.tracks || source.meta.tracks.length>=meta.tracks.length)meta=source.meta;
+        if (!r.image && source.image) r.image=source.image;
+      } catch { if (!meta) return json({ error: "Couldn't read the playlist from its provider right now." }, 502); }
     }
     if (!meta || !meta.tracks || !meta.tracks.length) return json({ error: "The song list of this playlist isn't available." }, 400);
     const isCompletion=x[2]==='complete';
@@ -4531,11 +4550,11 @@ async function api(req, env, url, ctx) {
       meta.completed_at=Date.now();
     }
     await DB.prepare("UPDATE requests SET meta = ?, image = COALESCE(image, ?) WHERE id = ?").bind(JSON.stringify(meta), r.image || null, r.id).run();
-    if(isCompletion && missing.length && requestBody.confirm_missing!==true)return json({error:`${missing.length} Spotify songs are still missing. Confirm explicitly to finish with only available songs.`,code:'missing_confirmation',matched:matched.length,missing,requires_confirmation:true},409);
+    if(isCompletion && missing.length && requestBody.confirm_missing!==true)return json({error:`${missing.length} ${r.url?.includes('deezer.com')?'Deezer':'Spotify'} songs are still missing. Confirm explicitly to finish with only available songs.`,code:'missing_confirmation',matched:matched.length,missing,requires_confirmation:true},409);
     if(isCompletion && !matched.length)return json({error:'None of the songs are available yet.'},409);
-    if(isCompletion && confirmedIncomplete && requestBody.confirm_incomplete!==true)return json({error:`Spotify reports ${reportedTotal} songs, but only ${meta.tracks.length} were retrieved. Explicitly confirm completing this incomplete list.`,code:'spotify_list_incomplete',source_total:reportedTotal,requires_confirmation:true},409);
+    if(isCompletion && confirmedIncomplete && requestBody.confirm_incomplete!==true)return json({error:`The source reports ${reportedTotal} songs, but only ${meta.tracks.length} were retrieved. Explicitly confirm completing this incomplete list.`,code:'spotify_list_incomplete',source_total:reportedTotal,requires_confirmation:true},409);
     if(isCompletion && meta.partial && !acceptedUnverified && !confirmedIncomplete)return json({
-      error:`Spotify exposed ${meta.tracks.length} songs, but its complete playlist length cannot be verified. Explicitly finalize only the retrieved songs to continue.`,
+      error:`The provider exposed ${meta.tracks.length} songs, but its complete playlist length cannot be verified. Explicitly finalize only the retrieved songs to continue.`,
       code:'spotify_list_unverified',requires_confirmation:true,retrieved:meta.tracks.length
     },409);
     if(isCompletion){
