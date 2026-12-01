@@ -81,6 +81,7 @@ function showPane() {
   if (k === 'collection') void showCollectionTab(route.split('/')[1]==='music-folders'?'music-folders':'songs');
   if (k === "settings") showSettingsSubtab(['release-updates','rss'].includes(route.split('/')[1]) ? route.split('/')[1] : 'general');
   if (k === 'add') showAddSubtab(route.split('/')[1]==='recreate'?'recreate':'upload');
+  if (k === 'playlists') showPlaylistSubtab(route.split('/')[1]==='recreate'?'recreate':'server');
   if (k === 'danger') showDangerTab(route.split('/')[1]==='clean'?'clean':'delists');
   if (k === "duplicates") loadDuplicates();
   if (k === "processes") showOperationsTab(route.split("/")[1] === "logs" ? "logs" : "running");
@@ -462,6 +463,139 @@ $("#rows").addEventListener("click", async (e) => {
   }
 });
 
+// ---------- administrator Spotify imports / server-playlist promotion ----------
+// The existing authenticated import APIs already assign the admin an isolated
+// draft owner. Do not expose these routes as public user playlists.
+let adminSpotifyExpanded = new Set();
+const adminSpotifyMessage = (message) => { $('#plAdminSpotifyMessage').textContent = message; };
+async function adminSpotifyApi(url, body) {
+  const response = body === undefined ? await fetch(url, {cache:'no-store'}) : await post(url, body);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(data.error || ('HTTP '+response.status));
+  return data;
+}
+async function loadAdminSpotifyDrafts() {
+  const box = $('#plAdminSpotifyDrafts');
+  box.textContent = 'Loading administrator drafts…';
+  try {
+    const [imports, owned] = await Promise.all([
+      adminSpotifyApi('/api/user/spotify-imports'),adminSpotifyApi('/api/user/playlists')
+    ]);
+    if (!Array.isArray(imports) || !Array.isArray(owned)) throw Error('Invalid playlist data');
+    const byId = new Map(owned.map(p => [p.id,p]));
+    const active = imports.filter(row => row.state === 'draft');
+    if (!active.length) {box.textContent='No unfinished administrator imports. Import a Spotify playlist above to create one.';return;}
+    box.innerHTML = active.map(item => {
+      const name = byId.get(item.playlist_id)?.name || 'Spotify playlist';
+      const busy = adminSpotifyExpanded.has(item.id);
+      return `<div class="admin-spotify-draft" data-admin-import="${esc(item.id)}">
+        <div class="form" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <strong>${esc(name)}</strong><span class="muted">${Number(item.matched||0)} / ${Number(item.total||0)} matched · ${Number(item.local||0)} local · ${Number(item.peer||0)} peers · ${Number(item.missing||0)} missing</span>
+        </div>
+        <div class="form" style="flex-wrap:wrap;gap:8px;margin-top:12px">
+          <button type="button" class="btn ghost" data-admin-spotify-action="refresh">Refresh matches</button>
+          <button type="button" class="btn ghost" data-admin-spotify-action="missing" aria-expanded="${busy}">${busy?'Hide missing songs':'Review missing songs'}</button>
+          <button type="button" class="btn" data-admin-spotify-action="done">${item.missing||item.partial?'Mark as done ANYWAYS':'Mark as done'}</button>
+        </div>
+        <p class="muted">Draft saved on this server. You can return later. Completing moves it to Server playlists.</p>
+        <div data-admin-missing="${esc(item.id)}" ${busy?'':'hidden'}><p class="muted">Loading missing songs…</p></div>
+      </div>`;
+    }).join('');
+    for (const id of adminSpotifyExpanded) if (active.some(row => row.id === id)) await loadAdminSpotifyMissing(id);
+  } catch (error) { box.textContent = 'Could not load administrator drafts: '+error.message; }
+}
+async function loadAdminSpotifyMissing(id) {
+  const box = [...document.querySelectorAll('[data-admin-missing]')].find(e => e.dataset.adminMissing===id);
+  if (!box) return;
+  box.hidden = false;
+  try {
+    const data = await adminSpotifyApi('/api/user/spotify-imports/'+encodeURIComponent(id)+'/missing');
+    const songs = Array.isArray(data.songs) ? data.songs : [];
+    if (!songs.length) { box.textContent='All currently known songs have matches.';return; }
+    box.innerHTML = `<p class="muted">Check local and peer results, request the original song, or choose a different version. Selection is saved to this draft.</p>`+
+      songs.map(t => `<div class="admin-spotify-missing-row" data-admin-song-index="${Number(t.request_index)}" style="border-top:1px solid var(--line);padding:12px 0">
+        <div class="form" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span><strong>${esc(t.t)}</strong> <span class="muted">· ${esc(t.a)}</span></span>
+          <span class="form" style="gap:8px"><button class="btn ghost" type="button" data-admin-spotify-action="potential">Potential matches</button><button class="btn ghost" type="button" data-admin-spotify-action="request">Request song</button></span>
+        </div>
+        <div class="admin-spotify-candidates" hidden></div>
+      </div>`).join('');
+  } catch (error) { box.textContent=error.message; }
+}
+function showPlaylistSubtab(view='server') {
+  const recreate = view === 'recreate';
+  $('#plTabServer').setAttribute('aria-selected',String(!recreate));
+  $('#plTabRecreate').setAttribute('aria-selected',String(recreate));
+  $('#plServerPanel').classList.toggle('hidden',recreate);
+  $('#plSpotifyPanel').classList.toggle('hidden',!recreate);
+  if (recreate) void loadAdminSpotifyDrafts();
+}
+$('#plTabServer').onclick = () => {location.hash='playlists';};
+$('#plTabRecreate').onclick = () => {location.hash='playlists/recreate';};
+$('#plAdminSpotifyReload').onclick=()=>loadAdminSpotifyDrafts();
+$('#plAdminSpotifyForm').onsubmit=async event=>{
+  event.preventDefault();
+  const btn=$('#plAdminSpotifySubmit');btn.disabled=true;
+  adminSpotifyMessage('Checking Spotify and matching available local and peer songs…');
+  try{
+    const data=await adminSpotifyApi('/api/user/spotify-import',{url:$('#plAdminSpotifyUrl').value.trim()});
+    $('#plAdminSpotifyUrl').value='';
+    adminSpotifyMessage(`Draft created: ${Number(data.local||0)} local · ${Number(data.peer||0)} peer · ${Number(data.missing||0)} missing. It remains private until you mark it done.`);
+    await loadAdminSpotifyDrafts();
+  }catch(error){adminSpotifyMessage(error.message);}finally{btn.disabled=false;}
+};
+$('#plAdminSpotifyDrafts').addEventListener('click',async event=>{
+  const button=event.target.closest('button[data-admin-spotify-action]');if(!button)return;
+  const row=button.closest('[data-admin-import]');if(!row)return;
+  const id=row.dataset.adminImport,act=button.dataset.adminSpotifyAction;
+  const song=button.closest('[data-admin-song-index]');
+  if(act==='missing'){
+    if(adminSpotifyExpanded.has(id)){adminSpotifyExpanded.delete(id);row.querySelector('[data-admin-missing]').hidden=true;button.textContent='Review missing songs';}
+    else{adminSpotifyExpanded.add(id);button.textContent='Hide missing songs';await loadAdminSpotifyMissing(id);}
+    return;
+  }
+  if(act==='done'){
+    const missing=Number((row.querySelector('.muted')?.textContent||'').match(/(\d+) missing/)?.[1]||0);
+    if(!confirm(missing?`Mark this administrator playlist done with ${missing} missing songs? It will be published to Server playlists; missing songs can be added later.`:'Publish this administrator draft to Server playlists?'))return;
+  }
+  button.disabled=true;
+  try{
+    if(act==='refresh'){
+      const data=await adminSpotifyApi('/api/user/spotify-imports/'+encodeURIComponent(id)+'/refresh',{});
+      adminSpotifyMessage(`Refresh complete. ${data.matched||0} matched, ${data.missing||0} still missing.`);
+      await loadAdminSpotifyDrafts();
+    }else if(act==='done'){
+      const data=await adminSpotifyApi('/api/user/spotify-imports/'+encodeURIComponent(id)+'/complete',{confirm_partial:true});
+      adminSpotifyExpanded.delete(id);
+      adminSpotifyMessage('Published to Server playlists: '+(data.server_name||'Completed playlist')+'. Manage it under Server playlists.');
+      await Promise.all([loadAdminSpotifyDrafts(),loadPlaylists()]);
+    }else if(act==='request'&&song){
+      const title=song.querySelector('strong')?.textContent||'',artist=song.querySelector('.muted')?.textContent?.replace(/^\s*·\s*/,'')||'';
+      const result=await adminSpotifyApi('/api/user/spotify-imports/'+encodeURIComponent(id)+'/request',{title,artist});
+      adminSpotifyMessage(result.in_library?'That recording is already available. Review Potential matches.':result.already_requested?'Already requested in HIVE.':'Song request submitted.');
+    }else if(act==='potential'&&song){
+      const results=song.querySelector('.admin-spotify-candidates'),index=Number(song.dataset.adminSongIndex);
+      results.hidden=false;
+      results.innerHTML=`<div class="form" style="gap:8px"><input aria-label="Search potential matches" class="admin-spotify-query" placeholder="Search title, artist or album" style="flex:1;min-width:170px"><button type="button" class="btn ghost" data-admin-spotify-action="search-candidates">Search</button></div><div class="admin-spotify-candidate-list" role="status">Searching local songs and peers…</div>`;
+      await adminSpotifyCandidates(id,index,'',results);
+    }else if(act==='search-candidates'&&song){
+      const results=song.querySelector('.admin-spotify-candidates');
+      await adminSpotifyCandidates(id,Number(song.dataset.adminSongIndex),results.querySelector('input')?.value||'',results);
+    }else if(act==='choose'&&song){
+      const selection={index:Number(song.dataset.adminSongIndex),id:button.dataset.trackId,origin:button.dataset.origin||''};
+      const result=await adminSpotifyApi('/api/user/spotify-imports/'+encodeURIComponent(id)+'/choose',selection);
+      adminSpotifyMessage(`Matched to ${result.chosen?.title||'selected song'}. Draft saved.`);
+      await loadAdminSpotifyDrafts();
+    }
+  }catch(error){adminSpotifyMessage(error.message);}finally{button.disabled=false;}
+});
+async function adminSpotifyCandidates(id,index,query,box){
+  const list=box.querySelector('.admin-spotify-candidate-list');list.textContent='Searching…';
+  try{
+    const data=await adminSpotifyApi('/api/user/spotify-imports/'+encodeURIComponent(id)+'/candidates',{index,query});
+    list.innerHTML=data.candidates?.length?data.candidates.map(t=>`<div class="form" style="justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(t.title)} <span class="muted">· ${esc(t.artist)} · ${esc(t.album||'')} · ${t.peer?'Peer':'Local'}</span></span><button class="btn ghost" type="button" data-admin-spotify-action="choose" data-track-id="${esc(t.id)}" data-origin="${esc(t.origin||'')}">Use this song</button></div>`).join(''):'No candidate found. Try a shorter title or artist search.';
+  }catch(error){list.textContent=error.message;}
+}
 // ---------- playlists: 15 per page, search, view / add / remove songs ----------
 const PL_PAGE = 15;
 let plPage = 1, plQ = "";

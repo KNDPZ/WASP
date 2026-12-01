@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.4.0g">
+<link rel="stylesheet" href="/style.css?v=18.4.0h">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -197,6 +197,11 @@
     <!-- Playlists -->
     <section class="pane hidden" id="s-playlists">
       <h1>Playlists</h1>
+      <div class="tabs sub" role="tablist" aria-label="Playlist administration">
+        <button class="tab" type="button" id="plTabServer" aria-controls="plServerPanel" aria-selected="true">Server playlists</button>
+        <button class="tab" type="button" id="plTabRecreate" aria-controls="plSpotifyPanel" aria-selected="false">Recreate a Spotify playlist</button>
+      </div>
+      <div id="plServerPanel">
       <div class="card">
         <p class="muted" style="margin-top:0">By default a playlist shows a grid of its album covers. <b>View</b> lists its songs (click one to play it, remove it, or add more); <b>Change image</b> sets your own cover.</p>
         <label for="plQ" class="hidden">Search playlists</label>
@@ -206,6 +211,23 @@
         <nav class="pager" id="plPager" aria-label="Playlist pages"></nav>
         <input id="plImg" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
         <p class="msg" id="plMsg" role="status"></p>
+      </div>
+      </div>
+      <div id="plSpotifyPanel" class="hidden">
+        <div class="card">
+          <h2>Recreate a Spotify playlist</h2>
+          <p class="muted">Import a public Spotify playlist to an administrator-owned private draft. Local playable songs are used first, then peers. You can keep any number of unfinished drafts while songs are added to the HIVE. <strong>Only Mark as done publishes the draft as a server playlist.</strong></p>
+          <form id="plAdminSpotifyForm" class="form" style="gap:10px;align-items:end;flex-wrap:wrap">
+            <label for="plAdminSpotifyUrl" style="display:block;flex:1;min-width:250px">Spotify playlist URL
+              <input type="url" required maxlength="300" id="plAdminSpotifyUrl" placeholder="https://open.spotify.com/playlist/..." style="display:block;width:100%;margin-top:6px"></label>
+            <button type="submit" class="btn" id="plAdminSpotifySubmit">Import as admin draft</button>
+          </form>
+          <p id="plAdminSpotifyMessage" class="msg" role="status" aria-live="polite"></p>
+        </div>
+        <div class="card">
+          <div class="form" style="justify-content:space-between;align-items:center"><h2>Unfinished administrator imports</h2><button type="button" class="btn ghost" id="plAdminSpotifyReload">Refresh drafts</button></div>
+          <div id="plAdminSpotifyDrafts" aria-live="polite">Open to load drafts…</div>
+        </div>
       </div>
     </section>
 
@@ -779,6 +801,6 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.4.0g"></script>
+<script type="module" src="/admin.js?v=18.4.0h"></script>
 </body>
 </html>

@@ -1110,8 +1110,14 @@ function sourceMatch(song,want){
 async function createMissingSongRequests(env,requests,ownerId,{limit=4}={}){
   const DB=env.DB;let requested=0;
   const voter=await sha256('spotify-import:'+ownerId);
-  const quota=await DB.prepare("SELECT SUM(CASE WHEN voter=? AND created_at>? THEN 1 ELSE 0 END) AS daily,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM requests").bind(voter,Date.now()-86400000).first();
-  limit=Math.max(0,Math.min(limit,10-Number(quota?.daily||0),500-Number(quota?.active||0)));
+  if(ownerId==='__wasp_admin__'){
+    // Admin imports are allowed to remain unfinished and request any number
+    // of missing songs. Uniqueness is still enforced for every request.
+    limit=requests.length;
+  }else{
+    const quota=await DB.prepare("SELECT SUM(CASE WHEN voter=? AND created_at>? THEN 1 ELSE 0 END) AS daily,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM requests").bind(voter,Date.now()-86400000).first();
+    limit=Math.max(0,Math.min(limit,10-Number(quota?.daily||0),500-Number(quota?.active||0)));
+  }
   for(const item of requests.slice(0,limit)){
     const title=clean(item.t,200),artist=clean(item.a,160);
     if(!title||!artist)continue;
@@ -1134,8 +1140,10 @@ async function requestStoredSong(env,song,userId){
   const db=env.DB,voter=await sha256('spotify-import:'+userId);
   const key='song|'+core(song.t)+'|'+norm(song.a);
   if(await db.prepare("SELECT 1 FROM requests WHERE dedupe=? AND status='active'").bind(key).first())return {ok:true,requested:0,already_requested:true};
-  const count=await db.prepare("SELECT SUM(CASE WHEN voter=? AND created_at>? THEN 1 ELSE 0 END) AS daily,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM requests").bind(voter,Date.now()-86400000).first();
-  if(Number(count?.daily||0)>=10||Number(count?.active||0)>=500)return {error:'Request limit reached. Try again later.'};
+  if(userId!=='__wasp_admin__'){
+    const count=await db.prepare("SELECT SUM(CASE WHEN voter=? AND created_at>? THEN 1 ELSE 0 END) AS daily,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM requests").bind(voter,Date.now()-86400000).first();
+    if(Number(count?.daily||0)>=10||Number(count?.active||0)>=500)return {error:'Request limit reached. Try again later.'};
+  }
   const cat=await spotifyImportCatalogue(db);if([...cat.local,...cat.remote].some(t=>sourceMatch(t,song)))return {ok:true,requested:0,in_library:true};
   const requested=await createMissingSongRequests(env,[song],userId,{limit:1});return {ok:true,requested,already_requested:!requested};
 }
@@ -3070,11 +3078,16 @@ async function api(req, env, url, ctx) {
     const vid = req.headers.get("X-Visitor") || "";
     if (!/^[\w-]{8,64}$/.test(vid) || !["song", "artist", "album", "playlist"].includes(b.kind)) return json({ error: "Bad request." }, 400);
     const voter = await sha256(vid), ipH = await sha256(req.headers.get("CF-Connecting-IP") || "unknown");
-    const lim = await DB.prepare(
-      `SELECT COALESCE(SUM(created_at > ?1 AND voter = ?2), 0) AS v, COALESCE(SUM(created_at > ?1 AND ip = ?3), 0) AS i, COALESCE(SUM(status = 'active'), 0) AS n FROM requests`)
-      .bind(Date.now() - 86400000, voter, ipH).first();
-    if (lim.v >= 10 || lim.i >= 20) return json({ error: "You've made a lot of requests today. Please try again tomorrow." }, 429);
-    if (lim.n >= 500) return json({ error: "The queue is full right now. Please try again later." }, 429);
+    // Only an authenticated administrator bypasses the public request quotas.
+    // Visitor headers and the admin-looking username alone never grant access.
+    const isAdminRequest = (await sessionInfo(req,env))?.role === 'admin';
+    if (!isAdminRequest) {
+      const lim = await DB.prepare(
+        `SELECT COALESCE(SUM(created_at > ?1 AND voter = ?2), 0) AS v, COALESCE(SUM(created_at > ?1 AND ip = ?3), 0) AS i, COALESCE(SUM(status = 'active'), 0) AS n FROM requests`)
+        .bind(Date.now() - 86400000, voter, ipH).first();
+      if (lim.v >= 10 || lim.i >= 20) return json({ error: "You've made a lot of requests today. Please try again tomorrow." }, 429);
+      if (lim.n >= 500) return json({ error: "The queue is full right now. Please try again later." }, 429);
+    }
     let item;
     try { item = b.kind === "playlist" ? await spotifyPlaylist(String(b.url ?? "")) : await deezerItem(b.kind, String(b.id ?? "")); }
     catch { return json({ error: "Couldn't reach the search service. Try again in a moment." }, 502); }
@@ -3443,7 +3456,7 @@ async function api(req, env, url, ctx) {
       if(item.error)return json({error:item.error},400);
       if(!item.meta?.tracks?.length)return json({error:'Spotify did not expose the playlist songs. Try another public playlist or reconnect later; no empty playlist was created.'},422);
       const active=(await DB.prepare("SELECT COUNT(*) AS count FROM spotify_user_imports WHERE user_id=? AND state='draft'").bind(auth.user_id).first())?.count||0;
-      if(active>=10)return json({error:'Finish an existing Spotify import before creating more (maximum 10).'},429);
+      if(!auth.wasp_admin && active>=10)return json({error:'Finish an existing Spotify import before creating more (maximum 10).'},429);
       if(await DB.prepare('SELECT id FROM spotify_user_imports WHERE user_id=? AND spotify_url=?').bind(auth.user_id,item.url).first())
         return json({error:'You already imported this Spotify playlist.'},409);
       const name=clean(item.title,80),now=Date.now(),playlistId=crypto.randomUUID(),importId=crypto.randomUUID();
@@ -3471,7 +3484,7 @@ async function api(req, env, url, ctx) {
       await ensureSpotifyImportSchema(DB);
       const items=(await DB.prepare(`SELECT id,playlist_id,spotify_url,total,partial,matched,
         local_count AS local,peer_count AS peer,missing,state,updated_at,source_total,completed_partial,user_supplied_count FROM spotify_user_imports
-        WHERE user_id=? ORDER BY created_at DESC LIMIT 50`).bind(auth.user_id).all()).results;
+        WHERE user_id=? ORDER BY created_at DESC ${auth.wasp_admin?'':'LIMIT 50'}`).bind(auth.user_id).all()).results;
       return json(items);
     }
     if((x=path.match(/^\/api\/user\/spotify-imports\/([\w-]+)\/missing$/))&&m==='GET'){

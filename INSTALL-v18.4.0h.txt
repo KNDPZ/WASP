@@ -1,0 +1,13 @@
+WASP v18.4.0h | Update-only source patch over exactly v18.4.0g
+
+src/index.js
+public/admin.js
+public/admin.html
+public/index.html
+public/app.js
+public/style.css
+package.json
+tests/v18_4_0e_artist_all_releases.test.mjs
+tests/v18_4_0h_admin_playlists.test.mjs
+
+IMPORTANT: docker-compose.yml is intentionally omitted to protect existing Portainer/ZimaOS mount customizations. Edit the existing repo docker-compose.yml in GitHub: change ONLY `container_name: wasp-v16-staging` (or your existing value) to `container_name: WASP-18.4.0h`. Do not replace your current compose volume/ports/env settings with the full-source example.
