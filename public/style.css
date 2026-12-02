@@ -1399,3 +1399,9 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .admin-spotify-candidate-list .form{gap:8px}
 .admin-spotify-candidate-list .form span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:650px){.admin-spotify-draft{padding:12px}.admin-spotify-candidate-list .form{align-items:flex-start}.admin-spotify-candidate-list .form button{flex-shrink:0}}
+
+/* v18.4.0k: compact browse navigation and progressive recent items */
+.browse-page-nav{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin:24px auto 32px;}
+.browse-page-nav button:disabled{opacity:.4;cursor:not-allowed;}
+.browse-page-info{font-size:13px;text-align:center;}
+.browse-recent-more{margin:22px auto 30px;text-align:center;}

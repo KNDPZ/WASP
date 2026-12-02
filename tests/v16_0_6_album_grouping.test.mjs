@@ -8,7 +8,7 @@ const sandbox={
   normalizeRecording:s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
   albumName:t=>t.album||'',artistsOf:t=>t.artists?.length?t.artists:[t.artist],primaryArtist:t=>t.artists?.[0]||t.artist,
   tracks:[],query:'',match:t=>true,latest:ts=>Math.max(...ts.map(t=>t.created_at||0)),
-  noView:()=>{}, art:()=>'<img>',albumArt:()=>'',esc:s=>String(s),enc:encodeURIComponent,
+  noView:()=>{}, renderRecentBatches:(el,entries,card,message)=>{el.innerHTML=entries.length?entries.slice(0,20).map(card).join(''):message;}, art:()=>'<img>',albumArt:()=>'',esc:s=>String(s),enc:encodeURIComponent,
   albumReactionKey:(name,artist)=>`album:v1:${JSON.stringify([name,artist])}`,reactCircles:()=>'<span class="reactions"></span>',
   empty:x=>x,byTrack:(a,b)=>(a.track_no||0)-(b.track_no||0),actions:()=>'',
   plural:(n,w)=>`${n} ${w}s`,numLabel:()=>'',row:t=>`<li>${t.title}</li>`,view:null

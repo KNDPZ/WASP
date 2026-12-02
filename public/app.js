@@ -887,6 +887,7 @@ function render() {
 }
 function renderPage() {
   releaseArtistGridObserver();
+  releaseBrowseGridObserver();
   const { a, arg } = parse();
   if (a === "user") {
     renderNav("user");renderSub("",null);
@@ -994,9 +995,9 @@ function renderPage() {
   else if (tab === "artists") artistGrid(el, false);
   else if (tab === "playlists") {
     if(sub==="users") {
-      noView();el.innerHTML=userPublicPlaylists.length?`<div class="grid s">${userPublicPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)).map(p=>playlistTile(p,`by ${p.username || 'Unknown user'} · ${plural(arr(p.tracks).length, 'song')}`)).join("")}</div>`:empty("No public user playlists yet.");
+      noView();renderPlaylistPages(el,userPublicPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)),p=>playlistTile(p,`by ${p.username || 'Unknown user'} · ${plural(arr(p.tracks).length, 'song')}`),"No public user playlists yet.");
     }else if(sub==="peer") {
-      noView();el.innerHTML=peerPlaylists.length?`<div class="grid s">${peerPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)).map(p=>playlistTile(p,`from ${new URL(p.origin).hostname}`)).join("")}</div>`:empty("No peer playlists yet.");
+      noView();renderPlaylistPages(el,peerPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)),p=>playlistTile(p,`from ${new URL(p.origin).hostname}`),"No peer playlists yet.");
     }else playlistGrid(el,false);
   }
   else if (tab === "listened") {recentListView(el);refreshRecentListens();}
@@ -1074,11 +1075,66 @@ function landing(el) {
   view = { ids: songs.map((s) => s.t.id), label: "Home", pl: null };
 }
 
-// Recently added > Songs: every song as a tile, newest first
+// Browse-page limits control DOM creation instead of rendering entire catalogues.
+// Individual playlist/album detail views and the persistent player are unaffected.
+const PLAYLIST_PAGE_SIZE = 50;
+const RECENT_MAX_ITEMS = 100;
+const RECENT_BATCH_SIZE = 20;
+let browseGridObserver = null;
+function releaseBrowseGridObserver() {
+  if (browseGridObserver) { browseGridObserver.disconnect(); browseGridObserver=null; }
+}
+function renderPlaylistPages(el, entries, card, emptyMessage) {
+  releaseBrowseGridObserver();
+  if (!entries.length) { el.innerHTML=empty(emptyMessage); return; }
+  const total=Math.ceil(entries.length/PLAYLIST_PAGE_SIZE);
+  el.innerHTML='<div class="grid s browse-page-grid"></div><nav class="browse-page-nav" aria-label="Playlist pages"><button type="button" class="btn ghost browse-prev">Previous</button><span class="muted browse-page-info" aria-live="polite"></span><button type="button" class="btn browse-next">Next</button></nav>';
+  const grid=el.querySelector('.browse-page-grid'), previous=el.querySelector('.browse-prev'), next=el.querySelector('.browse-next'), info=el.querySelector('.browse-page-info');
+  let page=0;
+  const paint=()=>{
+    if(!grid.isConnected)return;
+    const start=page*PLAYLIST_PAGE_SIZE;
+    grid.innerHTML=entries.slice(start,start+PLAYLIST_PAGE_SIZE).map(card).join('');
+    previous.disabled=page===0;
+    next.disabled=page===total-1;
+    info.textContent=`Page ${page+1} of ${total} · ${start+1}–${Math.min(start+PLAYLIST_PAGE_SIZE,entries.length)} of ${entries.length}`;
+    markRows();
+  };
+  previous.addEventListener('click',()=>{if(page>0){page--;paint();el.scrollIntoView({block:'start'});}});
+  next.addEventListener('click',()=>{if(page<total-1){page++;paint();el.scrollIntoView({block:'start'});}});
+  paint();
+}
+function renderRecentBatches(el, entries, card, emptyMessage, options={}) {
+  releaseBrowseGridObserver();
+  entries=entries.slice(0,RECENT_MAX_ITEMS);
+  if(!entries.length){el.innerHTML=empty(emptyMessage);return;}
+  el.innerHTML='<div class="grid s browse-recent-grid"></div><div class="artist-more-holder browse-recent-more"><button type="button" class="btn browse-recent-button">Load more</button></div>';
+  const grid=el.querySelector('.browse-recent-grid'), holder=el.querySelector('.browse-recent-more'), button=holder.querySelector('button');
+  let count=0;
+  const addMore=()=>{
+    if(!grid.isConnected)return;
+    const end=Math.min(entries.length,count+RECENT_BATCH_SIZE);
+    if(end<=count)return;
+    grid.insertAdjacentHTML('beforeend',entries.slice(count,end).map(card).join(''));
+    count=end;
+    if(options.trackIds)view={ids:entries.map(t=>t.id),label:'Recently added',pl:null};
+    markRows();
+    if(count===entries.length){holder.remove();releaseBrowseGridObserver();}
+    else button.textContent=`Load more (${entries.length-count} remaining)`;
+  };
+  button.addEventListener('click',addMore);
+  addMore();
+  if(count<entries.length&&typeof IntersectionObserver!=='undefined'){
+    browseGridObserver=new IntersectionObserver(items=>{
+      if(items.some(item=>item.isIntersecting)&&holder.isConnected)addMore();
+    },{rootMargin:'240px 0px'});
+    browseGridObserver.observe(holder);
+  }
+}
+// Recently added > Songs: newest 100, initially 20, then progressively append.
 function songList(el) {
-  const l = tracks.filter(match).sort((x, y) => y.created_at - x.created_at);
-  view = { ids: l.map((t) => t.id), label: "Recently added", pl: null };
-  el.innerHTML = l.length ? songTiles(l) : empty("Nothing matches your search.");
+  const l = tracks.filter(match).sort((x, y) => y.created_at - x.created_at).slice(0,RECENT_MAX_ITEMS);
+  renderRecentBatches(el,l,t=>songTiles([t]).replace(/^<div class="grid s">|<\/div>$/g,''),"Nothing matches your search.",{trackIds:true});
 }
 
 // A persistent player lives in index.html. The separate telemetry document
@@ -1436,6 +1492,7 @@ function artistGrid(el, recent) {
   if (searchTokens.length) entries=entries.filter(e=>searchTokens.some(token=>normal(e.name).includes(token))&&
     tracks.some(t=>!t.delist_hidden&&artistsOf(t).some(a=>normDelist(a)===normDelist(e.name))));
   noView();
+  if(recent) entries=entries.slice(0,RECENT_MAX_ITEMS);
   if (!entries.length) { el.innerHTML=empty("Nothing matches your search.");return; }
   const card=(entry)=>`<a class="tile" href="#artist/${enc(entry.name)}">${art(artistArt(entry.name),entry.name)}<b>${sourceTitle(entry.name,artistSources(entry.name))}</b><span class="muted">${plural(entry.songs,"song")}</span></a>`;
   el.innerHTML='<div class="grid artist-progressive-grid"></div><div class="artist-more-holder"><button type="button" class="btn artist-more" aria-label="Load more artists">Load more artists</button></div>';
@@ -1445,7 +1502,7 @@ function artistGrid(el, recent) {
   let count=0;
   const addMore=()=>{
     if(!grid.isConnected)return;
-    const until=Math.min(entries.length,count+ARTIST_BATCH_SIZE);
+    const until=Math.min(entries.length,count+(recent?RECENT_BATCH_SIZE:ARTIST_BATCH_SIZE));
     if(until<=count)return;
     grid.insertAdjacentHTML('beforeend',entries.slice(count,until).map(card).join(''));
     count=until;
@@ -1519,9 +1576,8 @@ function albumHref(group,preferredArtist){const a=preferredArtist&&group.tracks.
 function albumGrid(el) {
   const l=buildAlbums(tracks.filter(match)).sort((x,y)=>latest(y.tracks)-latest(x.tracks)||x.name.localeCompare(y.name));
   noView();
-  el.innerHTML=l.length?`<div class="grid s">${l.map(al=>
-    `<a class="tile sq" href="#album/${enc(al.artist)}/${enc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></a>`).join('')}</div>`
-    :empty('No albums yet. Albums appear when songs have an album tag.');
+  renderRecentBatches(el,l,al=>`<a class="tile sq" href="#album/${enc(al.artist)}/${enc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></a>`,
+    'No albums yet. Albums appear when songs have an album tag.');
 }
 
 function albumPage(el, artist, album) {
@@ -2206,7 +2262,8 @@ function playlistGrid(el, recent) {
   let l = playlists.filter((p) => !query || p.name.toLowerCase().includes(query));
   if (recent) l = [...l].sort((x, y) => (y.updated_at || y.created_at) - (x.updated_at || x.created_at));
   noView();
-  el.innerHTML = l.length ? `<div class="grid s">${l.map((p) => playlistTile(p)).join("")}</div>` : empty("No playlists yet.");
+  if(recent)renderRecentBatches(el,l,p=>playlistTile(p),"No playlists yet.");
+  else renderPlaylistPages(el,l,p=>playlistTile(p),"No playlists yet.");
 }
 
 // Most hearted / liked / disliked: artists and playlists
