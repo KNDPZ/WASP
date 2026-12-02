@@ -1438,6 +1438,7 @@ function showSettingsSubtab(which='general'){
   $('#settingsTabUpdates').setAttribute('aria-selected',String(updates));
   $('#settingsTabRSS').setAttribute('aria-selected',String(rss));
   if(updates && (!lastReleaseCheck || selectedReleaseChannel()===savedReleaseChannel))void checkReleases();
+  if(updates)void refreshUbuntuUpdateStatus();
   if(rss&&!rssLoaded)void loadRSSAdmin();
 }
 $('#settingsTabGeneral').onclick=()=>{location.hash='settings';showSettingsSubtab('general');};
@@ -1544,6 +1545,34 @@ async function saveReleaseChannel(force=false){
 $('#releaseSave').onclick=()=>saveReleaseChannel();
 // Check now checks the radio selection, not a previously saved channel.
 $('#releaseCheck').onclick=()=>selectedReleaseChannel()===savedReleaseChannel?checkReleases(true):saveReleaseChannel(true);
+// Safe optional native-Ubuntu updater. Docker and Cloudflare receive 404 and
+// never render this control. The proxy-only EC2 topology has nothing to update.
+let ubuntuUpdateInterval=null;
+async function refreshUbuntuUpdateStatus(){
+ const node=$('#nativeUbuntuUpdater');if(!node)return;
+ try{
+  const response=await fetch('/api/admin/native-update',{cache:'no-store'});
+  if(response.status===404){node.classList.add('hidden');if(ubuntuUpdateInterval){clearInterval(ubuntuUpdateInterval);ubuntuUpdateInterval=null;}return;}
+  const status=await response.json();node.classList.remove('hidden');
+  $('#nativeUbuntuStatus').textContent=status.error||`${status.phase||'idle'} · ${status.message||'Ready'}${status.sha?' · '+status.sha.slice(0,8):''}`;
+  $('#nativeUbuntuApply').disabled=!response.ok||!!status.running;
+  if(status.running&&!ubuntuUpdateInterval)ubuntuUpdateInterval=setInterval(()=>{void refreshUbuntuUpdateStatus();},2500);
+  if(!status.running&&ubuntuUpdateInterval){clearInterval(ubuntuUpdateInterval);ubuntuUpdateInterval=null;}
+ }catch(e){node.classList.remove('hidden');$('#nativeUbuntuApply').disabled=true;$('#nativeUbuntuStatus').textContent='Native updater unavailable: '+e.message;}
+}
+$('#nativeUbuntuRefresh').onclick=()=>refreshUbuntuUpdateStatus();
+$('#nativeUbuntuApply').onclick=async()=>{
+ if(!confirm('Update THIS native Ubuntu WASP from KNDPZ/WASP main? WASP may briefly restart; the updater will attempt rollback if startup fails. This will NOT update your ZimaOS Docker server.'))return;
+ const button=$('#nativeUbuntuApply');button.disabled=true;
+ try{
+  const response=await post('/api/admin/native-update',{});
+  const status=await response.json();
+  $('#nativeUbuntuStatus').textContent=status.message||status.error||'Update started';
+  if(!response.ok)throw Error(status.error||'Update failed to start');
+  setTimeout(()=>{void refreshUbuntuUpdateStatus();},500);
+ }catch(e){$('#nativeUbuntuStatus').textContent=e.message;button.disabled=false;}
+};
+
 setInterval(()=>{if(!document.hidden&&!$('#panel').classList.contains('hidden')&&selectedReleaseChannel()===savedReleaseChannel)void checkReleases();},6*60*60*1000);
 
 // -------- v18.3 RSS settings and safe previews --------

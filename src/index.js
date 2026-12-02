@@ -24,8 +24,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.4.0i";
-const BUILD_LABEL = "Deezer public playlist search, requests and imports";
+const BUILD_VERSION = "18.4.0j";
+const BUILD_LABEL = "Native Ubuntu update control (opt-in) and EC2 proxy guidance";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -4020,6 +4020,28 @@ async function api(req, env, url, ctx) {
     await touchCatalogue(DB);return json({ok:true});
   }
   if(path==="/api/admin/mobile-bridge" || path==="/api/admin/mobile-bridge/secret") return manageMobileBridge(req,env,"admin",null);
+  // Only an explicitly opted-in native Ubuntu installation can control its local updater.
+  // Docker/Cloudflare remain read-only with respect to release notifications.
+  if(path==='/api/admin/native-update'){
+    if(env.WASP_RUNTIME!=='ubuntu')return json({error:'Native Ubuntu only'},404);
+    const admin=await sessionInfo(req,env);
+    if(admin?.role!=='admin')return json({error:'Administrator required'},403);
+    if(!env.WASP_NATIVE_UPDATE_SECRET||String(env.WASP_NATIVE_UPDATE_SECRET).length<32)
+      return json({error:'Native update agent has not been configured on this host'},503);
+    if(!['GET','POST'].includes(m))return json({error:'Method not allowed'},405);
+    if(m==='POST'){
+      const origin=req.headers.get('origin');
+      if(!origin||origin!==new URL(req.url).origin||!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))
+        return json({error:'Same-origin JSON request required'},403);
+    }
+    try{
+      const upstream=await fetch('http://127.0.0.1:8799/'+(m==='POST'?'apply':'status'),{
+        method:m,headers:{'x-wasp-native-secret':String(env.WASP_NATIVE_UPDATE_SECRET)},
+        signal:AbortSignal.timeout(4500),cache:'no-store'});
+      const body=await upstream.json();
+      return json(body,upstream.status,{'cache-control':'private, no-store'});
+    }catch{return json({error:'Native updater is offline; running WASP was not modified'},503);}
+  }
   if(path==="/api/admin/version" && m==="GET") return json({version:BUILD_VERSION,label:BUILD_LABEL},200,{"cache-control":"no-store"});
   // v18.1.3: release-channel preferences are local to this WASP deployment.
   // Only this fixed pair of public repositories is fetched; no arbitrary URLs,

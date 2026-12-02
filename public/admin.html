@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.4.0i">
+<link rel="stylesheet" href="/style.css?v=18.4.0j">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -382,6 +382,12 @@
             <div><span class="muted">Last checked</span><span id="releaseLastChecked">—</span></div>
           </div>
           <div class="release-update-result" id="releaseResult" role="status">Checking GitHub…</div>
+          <section id="nativeUbuntuUpdater" class="hidden" aria-label="Native Ubuntu updater" style="margin-top:16px;border-top:1px solid var(--border,#444);padding-top:14px">
+            <h3>Native Ubuntu · Install from GitHub</h3>
+            <p class="muted">Only on an explicitly installed Ubuntu WASP application. Updates this Ubuntu installation from KNDPZ/WASP main, stages dependencies, checks health, and rolls back if startup fails. This does not update a home Docker WASP behind a reverse proxy.</p>
+            <div class="form" style="gap:10px;align-items:center"><button class="btn" id="nativeUbuntuApply" type="button">Update this Ubuntu WASP from GitHub</button><button class="btn ghost" id="nativeUbuntuRefresh" type="button">Refresh status</button></div>
+            <p class="msg" id="nativeUbuntuStatus" role="status" aria-live="polite"></p>
+          </section>
           <p class="muted" style="font-size:12px">Checks are cached server-side for up to six hours. When an installed commit ID is unavailable, the first observed commit is used as a baseline; later commits generate alerts. A GitHub commit does not prove your deployment has changed. For accurate deployed-commit detection, build with a Git SHA or configure WASP_BUILD_SHA. See the release notes for limitations.</p>
         </div>
       </div>
@@ -801,6 +807,6 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.4.0i"></script>
+<script type="module" src="/admin.js?v=18.4.0j"></script>
 </body>
 </html>

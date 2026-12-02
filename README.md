@@ -243,3 +243,17 @@ All support will go toward improving the project, including infrastructure costs
     </a>
   </p>
 </div>
+
+
+## AWS native Ubuntu updater (v18.4.0j, opt-in)
+
+For a fully independent native-Ubuntu WASP install, see
+[`ubuntu/README.md`](ubuntu/README.md). The administrator-only **Update this
+Ubuntu WASP from GitHub** button is hidden on Docker and Cloudflare. It stages
+the fixed KNDPZ/WASP main branch, checks local health and attempts rollback on
+startup failure. It does not replace database backups.
+
+**For a low-cost AWS front door to an existing WASP on ZimaOS, do not install
+a second WASP**: use the Nginx-only reverse-proxy deployment documented in
+`ubuntu/README.md`. In that configuration, ZimaOS remains the only application
+and continues to receive upgrades through its existing Docker/Portainer flow.

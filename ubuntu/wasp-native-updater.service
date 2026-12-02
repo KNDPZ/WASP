@@ -1,0 +1,20 @@
+[Unit]
+Description=WASP native Ubuntu local GitHub updater (loopback only)
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=simple
+User=root
+Group=root
+EnvironmentFile=/etc/wasp/wasp.env
+WorkingDirectory=/opt/wasp/current
+ExecStart=/usr/bin/node /usr/local/lib/wasp-native-updater.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/opt/wasp /var/lib/wasp
+[Install]
+WantedBy=multi-user.target

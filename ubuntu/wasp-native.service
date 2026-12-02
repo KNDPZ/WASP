@@ -1,0 +1,19 @@
+[Unit]
+Description=WASP native Ubuntu runtime (no Docker)
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=simple
+User=wasp
+Group=wasp
+EnvironmentFile=/etc/wasp/wasp.env
+WorkingDirectory=/opt/wasp/current
+ExecStart=/usr/bin/bash /opt/wasp/current/ubuntu/start-native.sh
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/wasp /opt/wasp
+[Install]
+WantedBy=multi-user.target
