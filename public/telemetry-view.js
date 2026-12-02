@@ -191,11 +191,15 @@ function getHeatmap(force=false){
  heatmapMemo.set(key,{promise,until:Date.now()+60000});if(heatmapMemo.size>8)heatmapMemo.delete(heatmapMemo.keys().next().value);
  return promise;
 }
-// Relative intensity: compare each day against the busiest day in the selected range.
-// Log scaling keeps quieter days distinguishable if one day has an exceptionally high count.
+// Relative intensity: zero stays dark, then four quartile shades are used.
+// 1-25% of the busiest day = level 1, 26-50% = level 2, 51-75% = level 3, 76-100% = level 4.
 function heatColor(plays,maxPlays){
  if(!(plays>0)||!(maxPlays>0))return 0;
- return Math.min(4,Math.max(1,Math.ceil(4*Math.log1p(plays)/Math.log1p(maxPlays))));
+ const ratio=(plays/maxPlays)*100;
+ if(ratio<=25)return 1;
+ if(ratio<=50)return 2;
+ if(ratio<=75)return 3;
+ return 4;
 }
 function heatmapMarkup(data){
  if(!data)return `<div class="heatmap-empty" role="status">Daily play counts could not be loaded. Use Refresh telemetry to retry.</div>`;
@@ -238,7 +242,7 @@ function heatmapPanel(data){
  return `<div class="panel hive-heatmap-panel" data-heatmap-panel><div class="heatmap-head"><div><h2>Across the HIVE</h2><p class="heatmap-total">${summary}</p></div>
    <label class="heatmap-range-label"><span class="sr-only">Heatmap range</span><select id="heatmapRange" aria-label="Heatmap date range"><option value="rolling" ${range==='rolling'?'selected':''}>Last year</option><option value="year" ${range==='year'?'selected':''}>Year ${state.year}</option></select></label></div>
    ${heatmapMarkup(data)}
-   <div class="heatmap-footer"><p>Each block represents the total confirmed plays for that day.</p><div class="heatmap-legend" aria-label="Less to more daily plays"><span>Less</span>${[0,1,2,3,4].map(level=>`<i class="level-${level}" aria-hidden="true"></i>`).join('')}<span>More</span></div></div></div>`;
+   <div class="heatmap-footer"><p>Each block represents the total confirmed plays for that day. The darkest block means 0 plays; brighter blocks represent larger percentages of the busiest day in the selected range.</p><div class="heatmap-legend" aria-label="Zero plays to highest daily plays"><span>Less</span>${[0,1,2,3,4].map(level=>`<i class="level-${level}" aria-hidden="true"></i>`).join('')}<span>More</span></div></div></div>`;
 }
 async function changeHeatmapRange(range){
  if(!['rolling','year'].includes(range))return;
