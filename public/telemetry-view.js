@@ -191,12 +191,19 @@ function getHeatmap(force=false){
  heatmapMemo.set(key,{promise,until:Date.now()+60000});if(heatmapMemo.size>8)heatmapMemo.delete(heatmapMemo.keys().next().value);
  return promise;
 }
-function heatColor(plays){return plays<=0?0:plays<=2?1:plays<=5?2:plays<=10?3:4;}
+// Relative intensity: compare each day against the busiest day in the selected range.
+// Log scaling keeps quieter days distinguishable if one day has an exceptionally high count.
+function heatColor(plays,maxPlays){
+ if(!(plays>0)||!(maxPlays>0))return 0;
+ return Math.min(4,Math.max(1,Math.ceil(4*Math.log1p(plays)/Math.log1p(maxPlays))));
+}
 function heatmapMarkup(data){
  if(!data)return `<div class="heatmap-empty" role="status">Daily play counts could not be loaded. Use Refresh telemetry to retry.</div>`;
  const start=Date.parse(data.startDate+'T00:00:00Z'),end=Date.parse(data.endDate+'T00:00:00Z');
  if(!Number.isFinite(start)||!Number.isFinite(end)||end<start||end-start>367*HEAT_DAY_MS)return '<p class="message">Daily calendar range is unavailable.</p>';
- const values=new Map(data.days.map(d=>[d.day,Number(d.plays)||0]));
+ const values=new Map(data.days.map(d=>[d.day,Math.max(0,Number(d.plays)||0)]));
+ // Include only the visible calendar range, not out-of-range response rows.
+ const maxPlays=Math.max(0,...[...values].filter(([day])=>day>=data.startDate&&day<=data.endDate).map(([,plays])=>plays));
  const leading=new Date(start).getUTCDay(),first=start-leading*HEAT_DAY_MS;
  const weeks=Math.ceil((leading+(end-start)/HEAT_DAY_MS+1)/7);
  const monthLabels=[];let previous='';
@@ -218,7 +225,7 @@ function heatmapMarkup(data){
    if(stamp<start||stamp>end){cells.push('<span class="heat-day outside" aria-hidden="true"></span>');continue;}
    const day=new Date(stamp).toISOString().slice(0,10),plays=values.get(day)||0;
    const label=new Date(stamp).toLocaleDateString('en-US',{timeZone:'UTC',weekday:'long',year:'numeric',month:'long',day:'numeric'});
-   cells.push(`<span class="heat-day level-${heatColor(plays)}" tabindex="0" role="img" aria-label="${safe(label)}: ${n(plays)} confirmed plays" data-tip="${safe(label)} · ${n(plays)} confirmed play${plays===1?'':'s'}"></span>`);
+   cells.push(`<span class="heat-day level-${heatColor(plays,maxPlays)}" tabindex="0" role="img" aria-label="${safe(label)}: ${n(plays)} confirmed plays" data-tip="${safe(label)} · ${n(plays)} confirmed play${plays===1?'':'s'}"></span>`);
  }
  // Newest week is at the right. A small horizontal scrollbar preserves readable cells on phones.
  return `<div class="heatmap-scroll" tabindex="0" role="region" aria-label="Daily plays calendar; scroll horizontally on smaller screens"><div class="heatmap-chart" style="--heat-weeks:${weeks}">
