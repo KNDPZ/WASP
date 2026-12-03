@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "18.4.0m",
+  "version": "18.5.0",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",

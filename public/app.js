@@ -2,6 +2,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -130,7 +131,8 @@ async function refreshDelists({rerender=false}={}){
     const changed=JSON.stringify(localDelists)!==JSON.stringify(next);
     localDelists=next;applyDelists();
     if(changed&&cur()?.delisted){routingIntent=false;clearRouteTimer();audio.pause();audio.removeAttribute('src');audio.load();routeNotice('This track has been delisted on this server.');}
-    if(changed&&rerender){invalidateArtistIndex();render();}
+    if(changed)invalidateArtistIndex();
+    if(changed&&rerender)render();
   }catch{}
 }
 setInterval(()=>{if(!document.hidden)void refreshDelists({rerender:true});},30000);
@@ -138,10 +140,29 @@ setInterval(()=>{if(!document.hidden)void refreshDelists({rerender:true});},3000
 // Recreated only after loading a fresh catalogue (including peer snapshots).
 // Artist cards never scan the entire local/HIVE library one by one.
 let artistIndexCache = null;
-function invalidateArtistIndex() { artistIndexCache=null; }
+let searchIndexCache = null;
+let recentAlbumCache = null;
+let homeAlbumCache = null;
+let homePlaylistCache = null;
+function invalidateArtistIndex() {
+  artistIndexCache=null;
+  searchIndexCache=null;
+  recentAlbumCache=null;
+  homeAlbumCache=null;
+  homePlaylistCache=null;
+}
 function getArtistIndex() {
   if (!artistIndexCache) artistIndexCache=buildArtistIndex(tracks,peerTrackLookup.values(),artistsOf,normalizeRecording);
   return artistIndexCache;
+}
+// Index visible, searchable metadata once per catalogue/delist change. Reaction
+// history can hold remote tracks outside the main catalogue; those are indexed
+// lazily by WeakMap without changing the exact title/artist/album matching rules.
+function getSearchIndex() {
+  if (!searchIndexCache) searchIndexCache=createCatalogueSearchIndex(tracks,{
+    artistsOf,artistLine,albumName,artistKey:normDelist
+  });
+  return searchIndexCache;
 }
 
 let primaryPeerOrigin = "";
@@ -658,10 +679,15 @@ function updatePublishNoticeBadges(){
     if(visible){const d=document.createElement('span');d.className='publish-subtab-dot';d.setAttribute('aria-label','Publishing permission approved');publish.appendChild(d);}
   });
 }
+let lastNavMarkup = null;
 function renderNav(tab) {
-  hideSidebarTooltip();
-  $("#nav").innerHTML = Object.entries(TABS).filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated).map(([k, v]) =>
+  const markup = Object.entries(TABS).filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated).map(([k, v]) =>
     `<a class="nav-item" href="#${k}" aria-label="${esc(v)}" data-label="${esc(v)}"${k === tab ? ' aria-current="page"' : ""}><span class="nav-icon-frame" aria-hidden="true"><img class="nav-icon${["hearts","stars"].includes(k) ? " nav-icon-color" : ""}" src="${NAV_ICONS[k]}" alt=""></span><span class="nav-label">${esc(v)}</span></a>`).join("");
+  if(markup!==lastNavMarkup){
+    hideSidebarTooltip();
+    $("#nav").innerHTML=markup;
+    lastNavMarkup=markup;
+  }
   updatePublishNoticeBadges();
 }
 function renderSub(tab, sub) {
@@ -674,7 +700,7 @@ function renderSub(tab, sub) {
   bar.innerHTML = Object.entries(sm.items).map(([s, sv]) =>
     `<a href="#${tab}${s === sm.def ? "" : "/" + s}"${s === sub ? ' aria-current="page"' : ""}>${sv}</a>`).join("");
 }
-const match = (t) => !query || (!t.delist_hidden && `${t.title} ${artistLine(t)} ${albumName(t)}`.toLowerCase().includes(query));
+const match = (t) => getSearchIndex().matchesTrack(t,query);
 const latest = (l) => Math.max(0, ...l.map((t) => t.created_at));
 // The number from the song's own track tag, even when only one song of the album is here. Without any tags, the position.
 const numLabel = (t, i, l) => t.track_no || (l.some((x) => x.track_no) ? "–" : i + 1);
@@ -1013,20 +1039,10 @@ const shuffle = (list) => {
   return a;
 };
 function pickMix(items, newer, hotter) {
-  const used = new Set();
-  const take = (ordered, n) => {
-    const out = [];
-    for (const x of ordered) {
-      if (used.has(x.id)) continue;
-      used.add(x.id); out.push(x);
-      if (out.length === n) break;
-    }
-    return out;
-  };
-  const fresh = take([...items].sort((a, b) => newer(b) - newer(a)), 5);
-  const hot = take([...items].sort((a, b) => hotter(b) - hotter(a)), 5);
-  const rest = shuffle(items.filter((x) => !used.has(x.id)));
-  return shuffle([...fresh, ...hot, ...take(rest, 10)]);
+  // Keep the original 5 recent + 5 popular + 10 mixed layout and randomization,
+  // but select the small top-K sets in linear time instead of sorting the
+  // complete HIVE catalogue twice on every search.
+  return selectMixedItems(items,newer,hotter,shuffle);
 }
 function artistPool() {
   return getArtistIndex().alphabetical;
@@ -1034,14 +1050,30 @@ function artistPool() {
 const moreTile = (href, label) => `<a class="simtile" href="${href}"><span class="art round dots" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><b>Show more</b><span class="muted">${esc(label)}</span></a>`;
 // Feed the Home album carousel from the same cached, deduplicated catalogue
 // groups used by the Albums tab. Never synthesize a new audio/playlist item.
-function homeAlbumEntries(groups, search) {
-  const needle=String(search||'').trim().toLowerCase();
-  return groups.filter(g=>!needle || `${g.name} ${g.artist} ${g.tracks.map(t=>artistLine(t)).join(' ')}`.toLowerCase().includes(needle)).map(group=>({
+function homeAlbumEntries(groups) {
+  return groups.map(group=>({
     id:albumGroupKey(group),group,
+    // Also cache the multi-credit text instead of rebuilding every song's
+    // artist line for each character in the Home search box.
+    searchText:`${group.name} ${group.artist} ${group.tracks.map(t=>artistLine(t)).join(' ')}`.toLowerCase(),
     created:group.tracks.reduce((n,t)=>Math.max(n,Number(t.created_at)||0),0),
     plays:group.tracks.reduce((n,t)=>n+Math.max(0,Number(t.plays)||0),0),
     source:group.tracks.reduce((o,t)=>{const s=sourcesForTrack(t);return {local:o.local||s.local,peer:o.peer||s.peer};},{local:false,peer:false})
   }));
+}
+function getHomeAlbumEntries(visibleOnly=false) {
+  if(!homeAlbumCache)homeAlbumCache={};
+  const key=visibleOnly?'visible':'all';
+  if(!homeAlbumCache[key])homeAlbumCache[key]=homeAlbumEntries(visibleOnly
+    ? buildAlbums(tracks.filter(t=>!t.delist_hidden)) : reactableAlbums());
+  return homeAlbumCache[key];
+}
+function getHomePlaylistEntries() {
+  if(!homePlaylistCache)homePlaylistCache=playlists.map(p=>({
+    id:p.id,p,created:p.updated_at||p.created_at||0,
+    plays:arr(p.tracks).reduce((n,id)=>n+((byId[id]&&byId[id].plays)||0),0)
+  }));
+  return homePlaylistCache;
 }
 function landing(el) {
   noView();
@@ -1052,16 +1084,14 @@ function landing(el) {
     return;
   }
   const qOk = (s) => !query || String(s).toLowerCase().includes(query);
-  const artists = pickMix(artistPool().filter((a) => qOk(a.name)&&(!query||tracks.some(t=>!t.delist_hidden&&artistsOf(t).some(n=>normDelist(n)===normDelist(a.name))))), (a) => a.created, (a) => a.plays);
+  const searchableArtists=query ? getSearchIndex().visibleArtistKeys : null;
+  const artists = pickMix(artistPool().filter((a) => qOk(a.name)&&(!query||searchableArtists.has(normDelist(a.name)))), (a) => a.created, (a) => a.plays);
   // Use the exact same release groups as #recent/albums and the album page.
   // A compilation stays one album even when its songs have different artists.
   // The home rails mix recently added, popular and other available entries.
-  const albums = pickMix(homeAlbumEntries(query?buildAlbums(tracks.filter(t=>!t.delist_hidden)):reactableAlbums(),query), (a) => a.created, (a) => a.plays);
+  const albums = pickMix(getHomeAlbumEntries(Boolean(query)).filter(a=>!query||a.searchText.includes(query)), (a) => a.created, (a) => a.plays);
   const songs = pickMix(tracks.filter(match).map((t) => ({ id: t.id, t, created: t.created_at || 0, plays: t.plays || 0 })), (s) => s.created, (s) => s.plays);
-  const pls = pickMix(playlists.filter((p) => qOk(p.name)).map((p) => ({
-    id: p.id, p, created: p.updated_at || p.created_at || 0,
-    plays: (p.tracks || []).reduce((n, id) => n + ((byId[id] && byId[id].plays) || 0), 0),
-  })), (p) => p.created, (p) => p.plays);
+  const pls = pickMix(getHomePlaylistEntries().filter((p) => qOk(p.p.name)), (p) => p.created, (p) => p.plays);
   const ad = query ? "" : adSlot();
   const row = (title, inner) => `<section class="hsec"><h2>${title}</h2><div class="hscroll"><button class="hnav hnav-left" data-scroll="-1" aria-label="Scroll ${title} left">‹</button><div class="hrow">${inner}</div><button class="hnav hnav-right" data-scroll="1" aria-label="Scroll ${title} right">›</button></div></section>`;
   el.innerHTML =
@@ -1133,7 +1163,7 @@ function renderRecentBatches(el, entries, card, emptyMessage, options={}) {
 }
 // Recently added > Songs: newest 100, initially 20, then progressively append.
 function songList(el) {
-  const l = tracks.filter(match).sort((x, y) => y.created_at - x.created_at).slice(0,RECENT_MAX_ITEMS);
+  const l = getSearchIndex().recentMatches(query,RECENT_MAX_ITEMS);
   renderRecentBatches(el,l,t=>songTiles([t]).replace(/^<div class="grid s">|<\/div>$/g,''),"Nothing matches your search.",{trackIds:true});
 }
 
@@ -1489,8 +1519,10 @@ function artistGrid(el, recent) {
     const subset=buildArtistIndex(tracks.filter(match),[],artistsOf,normalizeRecording);
     entries=subset.newest;
   } else entries=recent?index.newest:index.alphabetical;
-  if (searchTokens.length) entries=entries.filter(e=>searchTokens.some(token=>normal(e.name).includes(token))&&
-    tracks.some(t=>!t.delist_hidden&&artistsOf(t).some(a=>normDelist(a)===normDelist(e.name))));
+  if (searchTokens.length) {
+    const visible=getSearchIndex().visibleArtistKeys;
+    entries=entries.filter(e=>searchTokens.some(token=>normal(e.name).includes(token))&&visible.has(normDelist(e.name)));
+  }
   noView();
   if(recent) entries=entries.slice(0,RECENT_MAX_ITEMS);
   if (!entries.length) { el.innerHTML=empty("Nothing matches your search.");return; }
@@ -1574,7 +1606,11 @@ function albumReactionControls(group){const key=albumGroupKey(group);return key?
 function artistReleaseGroup(release){return reactableAlbums().find(group=>albumIdentity(group.name)===albumIdentity(release.name)&&group.tracks.some(t=>release.tracks.some(rt=>rt.id===t.id)))||{name:release.name,artist:primaryArtist(release.coverTrack),tracks:release.tracks};}
 function albumHref(group,preferredArtist){const a=preferredArtist&&group.tracks.some(t=>artistsOf(t).some(n=>normalizeRecording(n)===normalizeRecording(preferredArtist)))?preferredArtist:group.artist;return '#album/'+enc(a)+'/'+enc(group.name);}
 function albumGrid(el) {
-  const l=buildAlbums(tracks.filter(match)).sort((x,y)=>latest(y.tracks)-latest(x.tracks)||x.name.localeCompare(y.name));
+  // Recent albums are grouped/sorted once, not rebuilt for every visit.
+  // Search still groups the matching songs (the pre-v18.5 behavior), so a
+  // filtered compilation's track list and reaction links remain accurate.
+  const l=query?buildAlbums(tracks.filter(match)).sort((x,y)=>latest(y.tracks)-latest(x.tracks)||x.name.localeCompare(y.name))
+    :(recentAlbumCache||(recentAlbumCache=buildAlbums(tracks).sort((x,y)=>latest(y.tracks)-latest(x.tracks)||x.name.localeCompare(y.name))));
   noView();
   renderRecentBatches(el,l,al=>`<a class="tile sq" href="#album/${enc(al.artist)}/${enc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></a>`,
     'No albums yet. Albums appear when songs have an album tag.');
@@ -2994,6 +3030,9 @@ $("#list").addEventListener('keydown',e=>{if(e.target.matches('[data-artist-link
 $("#list").addEventListener("change",e=>{if(e.target.matches('[data-artist-sort]')&&artistDiscographyView){artistDiscographyView.sort=e.target.value==='name'?'name':'date';artistDiscographyView.expanded=null;paintArtistDiscography();}});
 $("#uplist").addEventListener("click", (e) => { const r = e.target.closest(".qrow"); if (r) play(r.dataset.id); });
 window.addEventListener("hashchange", () => {
+  // A route change must display the latest typed query without leaving an
+  // old debounced render scheduled for a different page.
+  cancelScheduledSearch();
   if(parse().a === "settings"){render();return;}
   lastBrowseHash = location.hash || "#home";
   if($("#accountSettingsDialog")?.open)$("#accountSettingsDialog").close();
@@ -3005,7 +3044,34 @@ $("#pa").addEventListener('click',e=>{
   e.preventDefault();$("#q").value=names.join(', ');query=names.join(', ').toLowerCase();
   if(parse().a==='artists')render();else location.hash='#artists';
 });
-$("#q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); if (parse().a !== "request") render(); });
+// Search is CPU-bound in large federated libraries. Wait until typing settles
+// instead of re-rendering all Home/Artists/Albums/Recently-added sections on
+// every keypress. Clearing, pressing Enter and route changes remain immediate.
+const SEARCH_RENDER_DELAY_MS=240;
+let searchRenderTimer=null;
+function cancelScheduledSearch(){
+  if(searchRenderTimer!==null){clearTimeout(searchRenderTimer);searchRenderTimer=null;}
+}
+function commitSearch(){
+  cancelScheduledSearch();
+  if(parse().a!=="request")render();
+}
+function scheduleSearch(){
+  cancelScheduledSearch();
+  if(parse().a==="request")return;
+  if(!query){commitSearch();return;}
+  searchRenderTimer=setTimeout(()=>{searchRenderTimer=null;if(parse().a!=="request")render();},SEARCH_RENDER_DELAY_MS);
+}
+$("#q").addEventListener("input", (e) => {
+  query=e.target.value.trim().toLowerCase();
+  if(!e.isComposing)scheduleSearch();
+});
+$("#q").addEventListener("compositionend",(e)=>{
+  query=e.target.value.trim().toLowerCase();scheduleSearch();
+});
+$("#q").addEventListener("keydown",(e)=>{
+  if(e.key==="Enter"){e.preventDefault();query=e.currentTarget.value.trim().toLowerCase();commitSearch();}
+});
 $("#pp").addEventListener("click", () => {
   if(resumeRestoredPlayback())return;
   if (audio.src) {
@@ -3212,7 +3278,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--ph", $("#
 
 // the site name (top left) opens the landing page only
 $("#brand").addEventListener("click", (e) => {
-  if (location.hash === "#home") { e.preventDefault(); $("#q").value = ""; query = ""; render(); window.scrollTo(0, 0); }
+  if (location.hash === "#home") { e.preventDefault(); $("#q").value = ""; query = ""; commitSearch(); window.scrollTo(0, 0); }
 });
 
 // ---------- admin gear + login dialog ----------

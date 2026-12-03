@@ -257,3 +257,16 @@ startup failure. It does not replace database backups.
 a second WASP**: use the Nginx-only reverse-proxy deployment documented in
 `ubuntu/README.md`. In that configuration, ZimaOS remains the only application
 and continues to receive upgrades through its existing Docker/Portainer flow.
+
+## WASP v18.5.0 — Search Performance Optimization
+
+Global catalogue search now debounces typing, caches per-track search text and
+visible artist keys, reuses album/playlist aggregation, and avoids repeated
+full-list recent-song sorting. The Home page preserves its mixed fresh/popular
+cards while using linear top-K selection. Existing audio, queue, federation,
+and delist behavior are preserved.
+
+See [v18.5.0 technical changes](docs/V18-5-0-SEARCH-PERFORMANCE.md) and
+[copy-ready GitHub release notes](docs/V18-5-0-GITHUB-RELEASE-NOTES.md).
+No database migration is required. Apply the update-only ZIP to **exact
+v18.4.0m** source, and keep all production state/volumes/credentials intact.
