@@ -171,6 +171,29 @@ These are **direct links to the documentation bundled with the repository**. The
 | v18.0.1 — Request and playlist recovery | [Peer request origin, missing song search and Spotify playlist recovery](docs/V18-0-1-HIVE-REQUEST-PLAYLIST-RECOVERY.md) |
 | v18.0.0 — Smart Routing | [Adaptive peers, streaming failover and request housekeeping](docs/V18-0-0-HIVE-SMART-ROUTING.md) |
 
+
+### v18.4 — Recovery, storage, collection and telemetry improvements
+
+| Area | Guide |
+|---|---|
+| v18.4.0 — Recovery, cleanup & DMX delivery | [Telemetry recovery, duplicate safeguards, scan progress and request delivery](docs/V18-4-0-RECOVERY-CLEANUP-DMX.md) |
+| v18.4.0c — Music Folder Refresh | [Refresh and rescan existing mounted music folders](docs/V18-4-0C-MUSIC-FOLDER-REFRESH.md) |
+| v18.4.0d — Playlist Track Location Repair | [Find and repair references to relocated local recordings](docs/V18-4-0D-PLAYLIST-LOCAL-TRACK-LOCATIONS.md) |
+| v18.4.0e — Complete Artist Discography | [All indexed releases, edition-specific metadata and album resolution](docs/V18-4-0E-ARTIST-DISCOGRAPHY.md) |
+| v18.4.0f — Admin Playlists & Peer Interactions | [Filename duplicate review, safer deletion, artist sorting and player refinements](docs/V18-4-0F-ADMIN-PLAYLISTS-FILENAME-PEER-INTERACTIONS.md) |
+| v18.4.0j — Native Ubuntu WASP & Updater | [Native installation, systemd services, GitHub update workflow and AWS bridge-only option](ubuntu/README.md) |
+| v18.4.0k — Browse Pagination | [50-per-page playlists and progressive Recently Added browsing](docs/V18-4-0K-BROWSE-PAGINATION.md) |
+| v18.4.0l — Adaptive Telemetry Heatmap | [Relative play-count heatmap with zero-play days retained](docs/V18-4-0L-RELATIVE-TELEMETRY-HEATMAP.md) |
+| v18.4.0m — Telemetry Quartile Shades | [Five-level heatmap: zero and four 25% activity ranges](docs/V18-4-0M-TELEMETRY-QUARTILE-SHADES.md) |
+
+### v18.5 — Search performance and telemetry presentation
+
+| Area | Guide |
+|---|---|
+| v18.5.0 — Search Performance Optimization | [Debounced search, cached metadata and more efficient catalogue rendering](docs/V18-5-0-SEARCH-PERFORMANCE.md) |
+| v18.5.0a — Sidebar Release Marquee | [Scrolling version and release title above the sidebar credits](docs/V18-5-0A-SIDEBAR-RELEASE-MARQUEE.md) |
+| v18.5.0b — Eight-Level HIVE Heatmap | [Nine-box legend: zero plays and eight 12.5% activity intervals](docs/V18-5-0B-HIVE-HEATMAP-EIGHT-SHADES.md) |
+
 ### v17 — HIVE Telemetry, requests and metadata
 
 - [v17.0.7 — Metadata coverage](docs/V17-0-7-HIVE-METADATA-COVERAGE.md) · [v17.0.6 — Metadata integration fixes](docs/V17-0-6-METADATA-INTEGRATION-HOTFIX.md) · [v17.0.5 — Provider resource optimization](docs/V17-0-5-HIVE-METADATA-RESOURCE-OPTIMIZATION.md)
