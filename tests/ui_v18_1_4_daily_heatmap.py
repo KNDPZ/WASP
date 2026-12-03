@@ -45,7 +45,7 @@ with sync_playwright() as pw:
   page.evaluate(SETUP,page.evaluate(MOCK))
   page.evaluate('(code)=>(0,eval)(code)',JS)
   page.evaluate("()=>window.postMessage({type:'wasp:telemetry-data',mode:'top',sub:'telemetry',items:[]},'*')")
-  page.locator('.hive-heatmap-panel .heat-day.level-4').wait_for(timeout=25000)
+  page.locator('.hive-heatmap-panel .heat-day.level-8').wait_for(timeout=25000)
   assert page.locator('.hive-heatmap-panel').count()==1
   assert page.get_by_text('Across the HIVE').count()==1
   assert page.locator('.hive-heatmap-panel .heat-day:not(.outside)').count()==365
@@ -53,11 +53,8 @@ with sync_playwright() as pw:
   assert page.locator('.hive-heatmap-panel .level-0:not(.heatmap-legend i)').count()>200
   assert '17 plays' in page.locator('.heatmap-total').inner_text()
   assert page.locator('.heat-day[aria-label*="June 13, 2026: 12 confirmed plays"]').count()==1
-  assert page.locator('.heat-day.level-1').count()==1
-  assert page.locator('.heat-day.level-2').count()==1
-  assert page.locator('.heat-day.level-3').count()==1
-  assert page.locator('.heat-day.level-4').count()==1
-  assert page.locator('.heatmap-legend i').count()==5
+  assert page.locator('.heat-day.level-8').count()==1
+  assert page.locator('.heatmap-legend i').count()==9
   assert page.get_by_text('Days of the week').count()==1
   assert page.locator('.hive-heatmap-panel').bounding_box()['width']>0
   if width==390:
@@ -78,4 +75,4 @@ with sync_playwright() as pw:
   assert not errors,errors
   page.close()
  browser.close()
-print('PASS v18.1.4: daily HIVE heatmap, scopes/ranges, 365 cells, 4 levels, desktop/mobile')
+print('PASS v18.1.4: daily HIVE heatmap, scopes/ranges, 365 cells, 8 active levels, desktop/mobile')

@@ -100,10 +100,14 @@
 .heat-day{cursor:help;transition:filter .12s,outline-color .12s}
 .heat-day.outside{background:transparent;pointer-events:none}
 .heat-day.level-0,.heatmap-legend .level-0{background:#111210;border:1px solid #363730}
-.heat-day.level-1,.heatmap-legend .level-1{background:#295c24}
-.heat-day.level-2,.heatmap-legend .level-2{background:#4a902e}
-.heat-day.level-3,.heatmap-legend .level-3{background:#82cb43}
-.heat-day.level-4,.heatmap-legend .level-4{background:#c8f169}
+.heat-day.level-1,.heatmap-legend .level-1{background:#183b1a}
+.heat-day.level-2,.heatmap-legend .level-2{background:#295c24}
+.heat-day.level-3,.heatmap-legend .level-3{background:#39782a}
+.heat-day.level-4,.heatmap-legend .level-4{background:#4a902e}
+.heat-day.level-5,.heatmap-legend .level-5{background:#65ad38}
+.heat-day.level-6,.heatmap-legend .level-6{background:#82cb43}
+.heat-day.level-7,.heatmap-legend .level-7{background:#a7e353}
+.heat-day.level-8,.heatmap-legend .level-8{background:#c8f169}
 .heat-day:hover,.heat-day:focus-visible{outline:2px solid #f0ffd7;outline-offset:1px;filter:brightness(1.25)}
 .heatmap-footer{margin-top:auto;padding-top:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .heatmap-footer p{font-size:11px;color:var(--muted);margin:0}

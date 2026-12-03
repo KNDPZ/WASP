@@ -495,7 +495,7 @@ body.up-open #lyrics.full{right:340px}
 #cronTimezone{display:block;margin:8px 0 10px;min-width:240px}
 @media(max-width:860px){#panel .side{min-height:0}.admin-build{margin-top:18px}}
 
-/* WASP v18.5.0a — compact, single-line release marquee above sidebar credits.
+/* WASP v18.5.0b — compact, single-line release marquee above sidebar credits.
    The wrapper remains anchored to the bottom even when custom credits are hidden. */
 .sidebar-footer{margin-top:auto;flex:0 0 auto;max-width:100%;min-width:0}
 .sidebar-footer .sidebar-credits{margin-top:0}

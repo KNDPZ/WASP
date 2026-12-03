@@ -10,12 +10,12 @@ const heat=src.match(/function heatColor\(plays,maxPlays\)\{[\s\S]*?\n\}/)?.[0];
 assert.ok(heat,'relative heat intensity function exists');
 const color=vm.runInNewContext(heat+';heatColor');
 test('no plays remain dark and highest visible count is brightest',()=>{
- assert.equal(color(0,100),0);assert.equal(color(100,100),4);
- assert.equal(color(1,1),4);
+ assert.equal(color(0,100),0);assert.equal(color(100,100),8);
+ assert.equal(color(1,1),8);
 });
 test('intensity depends on highest daily count, not fixed count threshold',()=>{
- assert.equal(color(10,10),4);
- assert.ok(color(10,10000)<4);
+ assert.equal(color(10,10),8);
+ assert.ok(color(10,10000)<8);
  assert.equal(color(0,0),0);
 });
 test('colors are monotonic within a range',()=>{
@@ -29,5 +29,5 @@ test('colors are monotonic within a range',()=>{
 test('relative scale is applied to days in the rendered heatmap',()=>{
  assert.match(src,/heatColor\(plays,maxPlays\)/);
  assert.match(src,/const maxPlays=Math\.max/);
- assert.match(readFileSync(join(root,'telemetry.html'),'utf8'),/telemetry-view\.js\?v=18\.5\.0/);
+ assert.match(readFileSync(join(root,'telemetry.html'),'utf8'),/telemetry-view\.js\?v=18\.5\.0b/);
 });
