@@ -131,76 +131,98 @@ docker compose up -d --build
 
 These are **direct links to the documentation bundled with the repository**. They remain accessible in GitHub, and administrators can read them inside WASP via **Admin → Update documentations**. The source files live in [`docs/`](docs/).
 
-### v18 — Routing, requests, telemetry, offline metadata and Radio
-
-
-| Area | Guide |
-|---|---|
-| v18.3.0f — 10-Minute Announcement Expiration Hotfix | [Expiration behavior and upgrade notes](docs/V18-3-0F-ANNOUNCEMENT-EXPIRATION.md) |
-| v18.3.0e — Delists Autocomplete & Per-Rule Search Visibility | [Autocomplete and rule-specific search hiding](docs/V18-3-0E-DELIST-AUTOCOMPLETE.md) |
-| v18.3.0d — Local Artist & Song Delists | [Danger → Delists; local, peer, Docker-folder and mobile stream controls](docs/V18-3-0D-LOCAL-ARTIST-SONG-DELISTS.md) |
-| v18.3.0c — Multiple Docker Music Folders & RSS Pinned Tabs | [Read-only additional mounts, reorderable icon-only RSS tabs, player button refresh](docs/V18-3-0C-MUSIC-FOLDERS-RSS-PINNED-TABS.md) |
-| v18.3.0b — Seamless RSS Hover Cards | [No outer RSS container surface; hover/focus-only news-card backgrounds and borders](docs/V18-3-0B-RSS-HOVER-CARDS.md) |
-| v18.3.0 — HIVE Collection Recreation + RSS | [Recreate from synchronized HIVE tracks, manual matching, opt-in RSS feeds and previews](docs/V18-3-0-RECREATE-RSS.md) |
-| v18.2.2b — Home Albums Carousel | [Artists → Albums → Songs → Playlists; carousel grouping, HIVE source indicators and navigation](docs/V18-2-2B-HOME-ALBUMS.md) |
-| v18.2.2a — Album hearts, stars & release navigation | [Album reactions, ranking tabs and clickable Up Next releases](docs/V18-2-2A-ALBUM-REACTIONS-RANKINGS.md) |
-| v18.2.2 — Artist refinements & collection review | [Credential-free album and playlist search, pending collection drafts, safe MP3 review, and artist photo refinements](docs/V18-2-2-ARTIST-COLLECTION-REVIEW.md) |
-| v18.2.1 — Artist hero and Spotify collection assembly | [Responsive in-banner lineup/similar artists, hero picture lightbox, credited-artist links, Spotify-guided album and playlist uploads](docs/V18-2-1-ARTIST-HERO-COLLECTION.md) |
-| v18.2.0 — Artist profiles and queue recovery | [HIVE popular songs, release-sorted discography, featuring playlists and resume after refresh](docs/V18-2-0-ARTIST-DISCOGRAPHY-QUEUE.md) |
-| v18.1.5e — Artist tab performance | [Catalogue-scoped artist index, progressive rendering, artwork lookup optimization](docs/V18-1-5E-ARTIST-PERFORMANCE.md) |
-| v18.1.5d — Playlist artwork & album request matching | [Choose individual track artwork for playlist covers; scan local and peer album candidates](docs/V18-1-5D-PLAYLIST-ART-ALBUM-MATCHING.md) |
-| v18.1.5c — Request matching & individual song requests | [Local and HIVE peer potential matches for song requests, rejected recordings and separate missing playlist tracks](docs/V18-1-5C-HIVE-REQUEST-TRACK-MATCHING.md) |
-| v18.1.5b — Metadata pull CPU & matching hotfix | [Worker-sized batches, resume, rematch pending Picard metadata](docs/V18-1-5B-METADATA-PULL-CPU-MATCHING-HOTFIX.md) |
-| v18.1.5a — Metadata pull hotfix | [Corrected missing backend API import; improved authorized metadata source UI](docs/V18-1-5-PC-PICARD-METADATA-SOURCE.md) |
-| v18.1.5 — Windows Picard metadata source and manual pull | [PC-only npm music-folder scanner, metadata feed, peer import, review, undo](docs/V18-1-5-PC-PICARD-METADATA-SOURCE.md) |
-| v18.1.4 — HIVE daily plays heatmap | [WASP-native 365-day play calendar, date tooltips, HIVE/local scope, caching](docs/V18-1-4-HIVE-DAILY-PLAYS-HEATMAP.md) |
-| v18.1.3a — Release Updates channel hotfix | [Test channel selection, 404 handling and optional private-repository access](docs/V18-1-3A-RELEASE-UPDATES-CHANNEL-FIX.md) |
-| v18.1.3 — GitHub Release Updates | [Stable/Test channels, GitHub release and commit notifications, opt-in admin guidance](docs/V18-1-3-GITHUB-RELEASE-UPDATES.md) |
-| v18.1.2a — Compact ranking sort control | [Icon toggle beside Most starred/hearted headings](docs/V18-1-2A-COMPACT-RANKING-TOGGLE.md) |
-| v18.1.2 — Running processes, audit logs and ranking sort | [Process monitoring, admin audit log export/clear, compact Users table and most/least rankings](docs/V18-1-2-ADMIN-PROCESSES-LOGS-RANKING-SORT.md) |
-| v18.1.1 — Public live announcements and telemetry refresh | [Anonymous and registered visitor notices, quiet ding, refresh persistence, local cache rebuild](docs/V18-1-1-PUBLIC-ANNOUNCEMENTS-TELEMETRY-REFRESH.md) |
-| v18.1.0 — Server identity, selective telemetry, local announcements | [Managed peer selection, duplicate-safe listening-event import and user notices](docs/V18-1-0-SERVER-IDENTITY-TELEMETRY-ANNOUNCEMENTS.md) |
-| v18.0.9 — Radio genre paging polish | [Compact genre pills and mouse-wheel page navigation](docs/V18-0-9-RADIO-GENRE-WHEEL-PAGING.md) |
-| v18.0.8 — Most starred and rating polish | [Restored star-ranked charts and streamlined five-star controls](docs/V18-0-8-MOST-STARRED-RANKINGS.md) |
-| v18.0.7 — Picard metadata, ratings, playlist request review | [Release dates, artist origins, five-star voting, Radio and admin refinements](docs/V18-0-7-HIVE-PICARD-RATINGS-REQUEST-REVIEW.md) |
-| v18.0.6 — HIVE Radio form layout | [Centered genre selection, artist suggestions and aligned controls](docs/V18-0-6-HIVE-RADIO-UI-POLISH.md) |
-| v18.0.5 — HIVE Radio and player/playlist UI | [Radio, metadata columns, multi-artist links, duplicate review and UI testing](docs/V18-0-5-HIVE-RADIO-PLAYLIST-UX.md) |
-| v18.0.4 — Offline metadata engine | [Downloadable MusicBrainz index, safe updates and offline lookup](docs/V18-0-4-HIVE-OFFLINE-METADATA-ENGINE.md) |
-| v18.0.3 — Metadata and telemetry refinement | [Incremental tags, persistent file index and independent chart filters](docs/V18-0-3-HIVE-METADATA-TELEMETRY-REFINEMENT.md) |
-| v18.0.2 — HIVE telemetry intelligence | [Docker scanning, peer metadata pull, retries and sync recovery](docs/V18-0-2-HIVE-TELEMETRY-INTELLIGENCE.md) |
-| v18.0.1 — Request and playlist recovery | [Peer request origin, missing song search and Spotify playlist recovery](docs/V18-0-1-HIVE-REQUEST-PLAYLIST-RECOVERY.md) |
-| v18.0.0 — Smart Routing | [Adaptive peers, streaming failover and request housekeeping](docs/V18-0-0-HIVE-SMART-ROUTING.md) |
-
-
-### v18.4 — Recovery, storage, collection and telemetry improvements
-
-| Area | Guide |
-|---|---|
-| v18.4.0 — Recovery, cleanup & DMX delivery | [Telemetry recovery, duplicate safeguards, scan progress and request delivery](docs/V18-4-0-RECOVERY-CLEANUP-DMX.md) |
-| v18.4.0c — Music Folder Refresh | [Refresh and rescan existing mounted music folders](docs/V18-4-0C-MUSIC-FOLDER-REFRESH.md) |
-| v18.4.0d — Playlist Track Location Repair | [Find and repair references to relocated local recordings](docs/V18-4-0D-PLAYLIST-LOCAL-TRACK-LOCATIONS.md) |
-| v18.4.0e — Complete Artist Discography | [All indexed releases, edition-specific metadata and album resolution](docs/V18-4-0E-ARTIST-DISCOGRAPHY.md) |
-| v18.4.0f — Admin Playlists & Peer Interactions | [Filename duplicate review, safer deletion, artist sorting and player refinements](docs/V18-4-0F-ADMIN-PLAYLISTS-FILENAME-PEER-INTERACTIONS.md) |
-| v18.4.0j — Native Ubuntu WASP & Updater | [Native installation, systemd services, GitHub update workflow and AWS bridge-only option](ubuntu/README.md) |
-| v18.4.0k — Browse Pagination | [50-per-page playlists and progressive Recently Added browsing](docs/V18-4-0K-BROWSE-PAGINATION.md) |
-| v18.4.0l — Adaptive Telemetry Heatmap | [Relative play-count heatmap with zero-play days retained](docs/V18-4-0L-RELATIVE-TELEMETRY-HEATMAP.md) |
-| v18.4.0m — Telemetry Quartile Shades | [Five-level heatmap: zero and four 25% activity ranges](docs/V18-4-0M-TELEMETRY-QUARTILE-SHADES.md) |
+<!-- Release documentation convention: newest two major/minor version families use visible Area/Guide tables (newest first); move older families into collapsible details below. -->
 
 ### v18.5 — Search performance and telemetry presentation
 
 | Area | Guide |
 |---|---|
-| v18.5.0 — Search Performance Optimization | [Debounced search, cached metadata and more efficient catalogue rendering](docs/V18-5-0-SEARCH-PERFORMANCE.md) |
-| v18.5.0a — Sidebar Release Marquee | [Scrolling version and release title above the sidebar credits](docs/V18-5-0A-SIDEBAR-RELEASE-MARQUEE.md) |
 | v18.5.0b — Eight-Level HIVE Heatmap | [Nine-box legend: zero plays and eight 12.5% activity intervals](docs/V18-5-0B-HIVE-HEATMAP-EIGHT-SHADES.md) |
+| v18.5.0a — Sidebar Release Marquee | [Scrolling version and release title above the sidebar credits](docs/V18-5-0A-SIDEBAR-RELEASE-MARQUEE.md) |
+| v18.5.0 — Search Performance Optimization | [Debounced search, cached metadata and more efficient catalogue rendering](docs/V18-5-0-SEARCH-PERFORMANCE.md) |
 
-### v17 — HIVE Telemetry, requests and metadata
+### v18.4 — Recovery, storage, collection and telemetry improvements
+
+| Area | Guide |
+|---|---|
+| v18.4.0m — Telemetry Quartile Shades | [Five-level heatmap: zero and four 25% activity ranges](docs/V18-4-0M-TELEMETRY-QUARTILE-SHADES.md) |
+| v18.4.0l — Adaptive Telemetry Heatmap | [Relative play-count heatmap with zero-play days retained](docs/V18-4-0L-RELATIVE-TELEMETRY-HEATMAP.md) |
+| v18.4.0k — Browse Pagination | [50-per-page playlists and progressive Recently Added browsing](docs/V18-4-0K-BROWSE-PAGINATION.md) |
+| v18.4.0j — Native Ubuntu WASP & Updater | [Native installation, systemd services, GitHub update workflow and AWS bridge-only option](ubuntu/README.md) |
+| v18.4.0f — Admin Playlists & Peer Interactions | [Filename duplicate review, safer deletion, artist sorting and player refinements](docs/V18-4-0F-ADMIN-PLAYLISTS-FILENAME-PEER-INTERACTIONS.md) |
+| v18.4.0e — Complete Artist Discography | [All indexed releases, edition-specific metadata and album resolution](docs/V18-4-0E-ARTIST-DISCOGRAPHY.md) |
+| v18.4.0d — Playlist Track Location Repair | [Find and repair references to relocated local recordings](docs/V18-4-0D-PLAYLIST-LOCAL-TRACK-LOCATIONS.md) |
+| v18.4.0c — Music Folder Refresh | [Refresh and rescan existing mounted music folders](docs/V18-4-0C-MUSIC-FOLDER-REFRESH.md) |
+| v18.4.0 — Recovery, cleanup & DMX delivery | [Telemetry recovery, duplicate safeguards, scan progress and request delivery](docs/V18-4-0-RECOVERY-CLEANUP-DMX.md) |
+
+### Earlier WASP features
+
+<details>
+<summary><strong>v18.3 — RSS, delists, announcements and collection recreation</strong></summary>
+
+- [v18.3.0f — 10-Minute Announcement Expiration Hotfix](docs/V18-3-0F-ANNOUNCEMENT-EXPIRATION.md) — Expiration behavior and upgrade notes
+- [v18.3.0e — Delists Autocomplete & Per-Rule Search Visibility](docs/V18-3-0E-DELIST-AUTOCOMPLETE.md) — Autocomplete and rule-specific search hiding
+- [v18.3.0d — Local Artist & Song Delists](docs/V18-3-0D-LOCAL-ARTIST-SONG-DELISTS.md) — Danger → Delists; local, peer, Docker-folder and mobile stream controls
+- [v18.3.0c — Multiple Docker Music Folders & RSS Pinned Tabs](docs/V18-3-0C-MUSIC-FOLDERS-RSS-PINNED-TABS.md) — Read-only additional mounts, reorderable icon-only RSS tabs, player button refresh
+- [v18.3.0b — Seamless RSS Hover Cards](docs/V18-3-0B-RSS-HOVER-CARDS.md) — No outer RSS container surface; hover/focus-only news-card backgrounds and borders
+- [v18.3.0 — HIVE Collection Recreation + RSS](docs/V18-3-0-RECREATE-RSS.md) — Recreate from synchronized HIVE tracks, manual matching, opt-in RSS feeds and previews
+
+</details>
+
+<details>
+<summary><strong>v18.2 — Artist profiles, albums and reactions</strong></summary>
+
+- [v18.2.2b — Home Albums Carousel](docs/V18-2-2B-HOME-ALBUMS.md) — Artists → Albums → Songs → Playlists; carousel grouping, HIVE source indicators and navigation
+- [v18.2.2a — Album hearts, stars & release navigation](docs/V18-2-2A-ALBUM-REACTIONS-RANKINGS.md) — Album reactions, ranking tabs and clickable Up Next releases
+- [v18.2.2 — Artist refinements & collection review](docs/V18-2-2-ARTIST-COLLECTION-REVIEW.md) — Credential-free album and playlist search, pending collection drafts, safe MP3 review, and artist photo refinements
+- [v18.2.1 — Artist hero and Spotify collection assembly](docs/V18-2-1-ARTIST-HERO-COLLECTION.md) — Responsive in-banner lineup/similar artists, hero picture lightbox, credited-artist links, Spotify-guided album and playlist uploads
+- [v18.2.0 — Artist profiles and queue recovery](docs/V18-2-0-ARTIST-DISCOGRAPHY-QUEUE.md) — HIVE popular songs, release-sorted discography, featuring playlists and resume after refresh
+
+</details>
+
+<details>
+<summary><strong>v18.1 — Telemetry, requests and administration</strong></summary>
+
+- [v18.1.5e — Artist tab performance](docs/V18-1-5E-ARTIST-PERFORMANCE.md) — Catalogue-scoped artist index, progressive rendering, artwork lookup optimization
+- [v18.1.5d — Playlist artwork & album request matching](docs/V18-1-5D-PLAYLIST-ART-ALBUM-MATCHING.md) — Choose individual track artwork for playlist covers; scan local and peer album candidates
+- [v18.1.5c — Request matching & individual song requests](docs/V18-1-5C-HIVE-REQUEST-TRACK-MATCHING.md) — Local and HIVE peer potential matches for song requests, rejected recordings and separate missing playlist tracks
+- [v18.1.5b — Metadata pull CPU & matching hotfix](docs/V18-1-5B-METADATA-PULL-CPU-MATCHING-HOTFIX.md) — Worker-sized batches, resume, rematch pending Picard metadata
+- [v18.1.5a — Metadata pull hotfix](docs/V18-1-5-PC-PICARD-METADATA-SOURCE.md) — Corrected missing backend API import; improved authorized metadata source UI
+- [v18.1.5 — Windows Picard metadata source and manual pull](docs/V18-1-5-PC-PICARD-METADATA-SOURCE.md) — PC-only npm music-folder scanner, metadata feed, peer import, review, undo
+- [v18.1.4 — HIVE daily plays heatmap](docs/V18-1-4-HIVE-DAILY-PLAYS-HEATMAP.md) — WASP-native 365-day play calendar, date tooltips, HIVE/local scope, caching
+- [v18.1.3a — Release Updates channel hotfix](docs/V18-1-3A-RELEASE-UPDATES-CHANNEL-FIX.md) — Test channel selection, 404 handling and optional private-repository access
+- [v18.1.3 — GitHub Release Updates](docs/V18-1-3-GITHUB-RELEASE-UPDATES.md) — Stable/Test channels, GitHub release and commit notifications, opt-in admin guidance
+- [v18.1.2a — Compact ranking sort control](docs/V18-1-2A-COMPACT-RANKING-TOGGLE.md) — Icon toggle beside Most starred/hearted headings
+- [v18.1.2 — Running processes, audit logs and ranking sort](docs/V18-1-2-ADMIN-PROCESSES-LOGS-RANKING-SORT.md) — Process monitoring, admin audit log export/clear, compact Users table and most/least rankings
+- [v18.1.1 — Public live announcements and telemetry refresh](docs/V18-1-1-PUBLIC-ANNOUNCEMENTS-TELEMETRY-REFRESH.md) — Anonymous and registered visitor notices, quiet ding, refresh persistence, local cache rebuild
+- [v18.1.0 — Server identity, selective telemetry, local announcements](docs/V18-1-0-SERVER-IDENTITY-TELEMETRY-ANNOUNCEMENTS.md) — Managed peer selection, duplicate-safe listening-event import and user notices
+
+</details>
+
+<details>
+<summary><strong>v18.0 — Smart Routing, radio and metadata</strong></summary>
+
+- [v18.0.9 — Radio genre paging polish](docs/V18-0-9-RADIO-GENRE-WHEEL-PAGING.md) — Compact genre pills and mouse-wheel page navigation
+- [v18.0.8 — Most starred and rating polish](docs/V18-0-8-MOST-STARRED-RANKINGS.md) — Restored star-ranked charts and streamlined five-star controls
+- [v18.0.7 — Picard metadata, ratings, playlist request review](docs/V18-0-7-HIVE-PICARD-RATINGS-REQUEST-REVIEW.md) — Release dates, artist origins, five-star voting, Radio and admin refinements
+- [v18.0.6 — HIVE Radio form layout](docs/V18-0-6-HIVE-RADIO-UI-POLISH.md) — Centered genre selection, artist suggestions and aligned controls
+- [v18.0.5 — HIVE Radio and player/playlist UI](docs/V18-0-5-HIVE-RADIO-PLAYLIST-UX.md) — Radio, metadata columns, multi-artist links, duplicate review and UI testing
+- [v18.0.4 — Offline metadata engine](docs/V18-0-4-HIVE-OFFLINE-METADATA-ENGINE.md) — Downloadable MusicBrainz index, safe updates and offline lookup
+- [v18.0.3 — Metadata and telemetry refinement](docs/V18-0-3-HIVE-METADATA-TELEMETRY-REFINEMENT.md) — Incremental tags, persistent file index and independent chart filters
+- [v18.0.2 — HIVE telemetry intelligence](docs/V18-0-2-HIVE-TELEMETRY-INTELLIGENCE.md) — Docker scanning, peer metadata pull, retries and sync recovery
+- [v18.0.1 — Request and playlist recovery](docs/V18-0-1-HIVE-REQUEST-PLAYLIST-RECOVERY.md) — Peer request origin, missing song search and Spotify playlist recovery
+- [v18.0.0 — Smart Routing](docs/V18-0-0-HIVE-SMART-ROUTING.md) — Adaptive peers, streaming failover and request housekeeping
+
+</details>
+
+<details>
+<summary><strong>v17 — HIVE Telemetry, requests and metadata</strong></summary>
 
 - [v17.0.7 — Metadata coverage](docs/V17-0-7-HIVE-METADATA-COVERAGE.md) · [v17.0.6 — Metadata integration fixes](docs/V17-0-6-METADATA-INTEGRATION-HOTFIX.md) · [v17.0.5 — Provider resource optimization](docs/V17-0-5-HIVE-METADATA-RESOURCE-OPTIMIZATION.md)
 - [v17.0.4 — Spotify completion](docs/V17-0-4-SPOTIFY-REQUEST-COMPLETION.md) · [v17.0.3 — Peer synchronization](docs/V17-0-3-HIVE-PEER-SYNC-HOTFIX.md) · [v17.0.2 — HIVE requests and Spotify](docs/V17-0-2-HIVE-REQUESTS-SPOTIFY.md)
 - [v17.0.1 — Telemetry visualization](docs/V17-0-1-TELEMETRY-VISUAL-REFINEMENT.md) · [v17.0.0 — Federated HIVE Telemetry](docs/V17-0-0-HIVE-TELEMETRY.md)
 
-### Earlier WASP features
+</details>
 
 <details>
 <summary><strong>v16 — Mobile Bridge, playlists, artwork and account features</strong></summary>
@@ -245,51 +267,12 @@ The browser script requires its test dependencies and environment; automated fix
 
 **Before sharing your library with others:** change the installation's default admin password, use a secure deployment, and enable HIVE sharing only when you intend to do so.
 
-### v18.4 release notes
-
-[Telemetry recovery, folder progress, duplicate protections and optional DMX request delivery](docs/V18-4-0-RECOVERY-CLEANUP-DMX.md).
-
 ---
 
 ## Support WASP
 
-All support will go toward improving the project, including infrastructure costs and monthly Cloudflare bills when usage exceeds plan limits.
-
 <div align="center">
-  <p><a href="https://playy.online/">playy.online</a></p>
   <a href="https://buymeacoffee.com/kndpz" title="Support WASP on Buy Me a Coffee">
     <img src="assets/buymeacoffee/black-button.png" alt="Buy me a coffee" width="148">
   </a>
-  <p>
-    <a href="https://buymeacoffee.com/kndpz" title="Scan to support WASP">
-      <img src="assets/buymeacoffee/bmc_qr.png" alt="Buy Me a Coffee QR code" width="84">
-    </a>
-  </p>
 </div>
-
-
-## AWS native Ubuntu updater (v18.4.0j, opt-in)
-
-For a fully independent native-Ubuntu WASP install, see
-[`ubuntu/README.md`](ubuntu/README.md). The administrator-only **Update this
-Ubuntu WASP from GitHub** button is hidden on Docker and Cloudflare. It stages
-the fixed KNDPZ/WASP main branch, checks local health and attempts rollback on
-startup failure. It does not replace database backups.
-
-**For a low-cost AWS front door to an existing WASP on ZimaOS, do not install
-a second WASP**: use the Nginx-only reverse-proxy deployment documented in
-`ubuntu/README.md`. In that configuration, ZimaOS remains the only application
-and continues to receive upgrades through its existing Docker/Portainer flow.
-
-## WASP v18.5.0 — Search Performance Optimization
-
-Global catalogue search now debounces typing, caches per-track search text and
-visible artist keys, reuses album/playlist aggregation, and avoids repeated
-full-list recent-song sorting. The Home page preserves its mixed fresh/popular
-cards while using linear top-K selection. Existing audio, queue, federation,
-and delist behavior are preserved.
-
-See [v18.5.0 technical changes](docs/V18-5-0-SEARCH-PERFORMANCE.md) and
-[copy-ready GitHub release notes](docs/V18-5-0-GITHUB-RELEASE-NOTES.md).
-No database migration is required. Apply the update-only ZIP to **exact
-v18.4.0m** source, and keep all production state/volumes/credentials intact.
