@@ -68,6 +68,6 @@ assert.equal(relativeTime(now-45*1000,now),'Just now');
 assert.equal(relativeTime(now-90*60*1000,now),'1 hr ago');
 assert.equal(relativeTime(now-2*86400000,now),'2 days ago');
 assert.ok(source.includes('src="/streaming.png"'));
-assert.ok(source.includes("get('/api/active-streams?summary=1')"));
+assert.ok(source.includes("listeningFetch(source,'/api/active-streams?summary=1'"));
 assert.ok(source.includes("audio.addEventListener('pause',()=>syncLiveStream())"));
 console.log('PASS: relative timestamps, multi-tab anonymous live status, peer status, pause, expiry, privacy and public requests');

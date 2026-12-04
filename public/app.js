@@ -2,7 +2,8 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0b";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.5.0c";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0c";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -38,7 +39,7 @@ const albumArt = (t) => {
 };
 const artistArt = (name, origin) => {
   const u = _artistArt(name);
-  const peerOrigin = origin || getArtistIndex().coverOrigin.get(name);
+  const peerOrigin = origin || getArtistIndex().coverOrigin.get(getArtistIndex().displayByKey.get(artistIdentity(name))||name);
   return peerOrigin && u.startsWith("/") ? peerResourceUrl(peerOrigin,u) : u;
 };
 const $ = (s) => document.querySelector(s);
@@ -155,12 +156,23 @@ function getArtistIndex() {
   if (!artistIndexCache) artistIndexCache=buildArtistIndex(tracks,peerTrackLookup.values(),artistsOf,normalizeRecording);
   return artistIndexCache;
 }
+function canonicalArtistKey(name,track){
+  const index=getArtistIndex();
+  return artistKeyForTrack(name,track,index.hasAcDc);
+}
+function displayArtistName(name,track){
+  const index=getArtistIndex(),key=artistKeyForTrack(name,track,index.hasAcDc);
+  return index.displayByKey.get(key)||name;
+}
+function canonicalArtistLine(track){
+  return [...new Set(artistsOf(track).map(name=>displayArtistName(name,track)))].join(', ');
+}
 // Index visible, searchable metadata once per catalogue/delist change. Reaction
 // history can hold remote tracks outside the main catalogue; those are indexed
 // lazily by WeakMap without changing the exact title/artist/album matching rules.
 function getSearchIndex() {
   if (!searchIndexCache) searchIndexCache=createCatalogueSearchIndex(tracks,{
-    artistsOf,artistLine,albumName,artistKey:normDelist
+    artistsOf,artistLine,albumName,artistKey:(name,track)=>canonicalArtistKey(name,track),canonicalArtistLine
   });
   return searchIndexCache;
 }
@@ -174,7 +186,22 @@ let activeStreamTracks = [];
 let activeListenerCount = 0;
 let activeListenerCountPartial = false;
 const MAX_CURRENTLY_STREAMING = 30;
-let recentBusy=false;
+let recentBusy=false,liveBusy=false;
+let listeningSourcesCache=null,listeningSourcesAt=0,listeningSourcesPromise=null;
+// Peer lookup is shared across both independently refreshed sections; no
+// active-stream request may delay the Recently Listened timeline.
+async function listeningSources(){
+  if(listeningSourcesCache && Date.now()-listeningSourcesAt<30000)return listeningSourcesCache;
+  if(listeningSourcesPromise)return listeningSourcesPromise;
+  listeningSourcesPromise=(async()=>{
+    const r=await fetch('/api/network/peers',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!r.ok)throw Error('Peer lookup unavailable');
+    const peers=arr(await r.json());peers.forEach(registerPeerRelay);
+    listeningSourcesCache=[{base:'',origin:location.origin},...peers.map(p=>({base:p.relay_base||p.url,origin:p.url}))];
+    listeningSourcesAt=Date.now();return listeningSourcesCache;
+  })().finally(()=>{listeningSourcesPromise=null;});
+  return listeningSourcesPromise;
+}
 let view = { ids: [], label: "", pl: null }; // what the main area is showing (what a click on a row plays)
 let queue = [], qi = -1, qLabel = "", ctxPl = null; // what is playing, and the playlist it came from
 let repeat = store.get("rep", 0), left = 0, counted = false, shufKind = "";
@@ -724,12 +751,12 @@ function sourceIcons(source){
   return parts.length?`<span class="source-icons" role="group" aria-label="${source.local&&source.peer?'Local and peer sources':source.local?'Local source':'Peer source'}">${parts.join('')}</span>`:'';
 }
 function artistSources(name){
-  return getArtistIndex().sources.get(normalizeRecording(name)) || {local:false,peer:false};
+  return getArtistIndex().sources.get(artistIdentity(name)) || {local:false,peer:false};
 }
 const sourceTitle=(text,src)=>`${sourceIcons(src)}${esc(text)}`;
 
 function artistLinks(t){
-  return artistsOf(t).map(name=>`<span class="artist-inline-link" role="link" tabindex="0" data-artist-link="${esc(name)}" title="View ${esc(name)}">${esc(name)}</span>`).join('<span class="artist-separator" aria-hidden="true">, </span>');
+  return [...new Set(artistsOf(t).map(name=>displayArtistName(name,t)))].map(name=>`<span class="artist-inline-link" role="link" tabindex="0" data-artist-link="${esc(name)}" title="View ${esc(name)}">${esc(name)}</span>`).join('<span class="artist-separator" aria-hidden="true">, </span>');
 }
 function row(t, num, extra = "", cover = false) {
   // Metadata is shown only when verified/available; never infer a release year.
@@ -744,7 +771,7 @@ function row(t, num, extra = "", cover = false) {
 }
 function rowHeading(){return `<div class="track-column-head" aria-hidden="true"><span>#</span><span>Title</span><span>Album</span><span>Artists</span><span>Year</span><span>Genre</span><span>Duration</span></div>`;}
 const songTiles = (l, extra) => `<div class="grid s">${l.map((t) =>
-  `<button class="tile sq song${t.delisted?' delisted-track':''}" data-id="${esc(t.id)}" aria-disabled="${!!t.delisted}">${art(albumArt(t), albumName(t) || t.title)}<b>${sourceTitle(t.title,sourcesForTrack(t))}${t.delisted?' · Unavailable':''}</b><span class="muted">${esc(artistLine(t))}</span>${extra ? `<span class="muted">${esc(extra(t))}</span>` : ""}</button>`).join("")}</div>`;
+  `<button class="tile sq song${t.delisted?' delisted-track':''}" data-id="${esc(t.id)}" aria-disabled="${!!t.delisted}">${art(albumArt(t), albumName(t) || t.title)}<b>${sourceTitle(t.title,sourcesForTrack(t))}${t.delisted?' · Unavailable':''}</b><span class="muted">${esc(canonicalArtistLine(t))}</span>${extra ? `<span class="muted">${esc(extra(t))}</span>` : ""}</button>`).join("")}</div>`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 let entity = { artist: {}, album: {}, playlist: {} };
 let ratedPlaylistCache = []; // Locally voted peer playlists remain listed when a peer is offline.
@@ -1026,7 +1053,7 @@ function renderPage() {
       noView();renderPlaylistPages(el,peerPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)),p=>playlistTile(p,`from ${new URL(p.origin).hostname}`),"No peer playlists yet.");
     }else playlistGrid(el,false);
   }
-  else if (tab === "listened") {recentListView(el);refreshRecentListens();}
+  else if (tab === "listened") {recentListView(el);void refreshRecentListens();void refreshActiveStreams();}
   else if (RX.includes(tab) && sub === "artists") reactedArtists(el, tab);
   else if (RX.includes(tab) && sub === "playlists") reactedPlaylists(el, tab);
   else listView(el, tab);
@@ -1114,24 +1141,38 @@ let browseGridObserver = null;
 function releaseBrowseGridObserver() {
   if (browseGridObserver) { browseGridObserver.disconnect(); browseGridObserver=null; }
 }
+function playlistPageWindow(page,total){
+  // Bounded pagination: show edges, current page neighbors and ellipses.
+  const shown=new Set([0,total-1]);
+  for(let i=Math.max(0,page-2);i<=Math.min(total-1,page+2);i++)shown.add(i);
+  if(page<3)for(let i=0;i<Math.min(5,total);i++)shown.add(i);
+  if(page>=total-3)for(let i=Math.max(0,total-5);i<total;i++)shown.add(i);
+  const sorted=[...shown].sort((a,b)=>a-b),out=[];
+  sorted.forEach((n,i)=>{if(i&&n-sorted[i-1]>1)out.push('ellipsis');out.push(n);});
+  return out;
+}
 function renderPlaylistPages(el, entries, card, emptyMessage) {
   releaseBrowseGridObserver();
   if (!entries.length) { el.innerHTML=empty(emptyMessage); return; }
   const total=Math.ceil(entries.length/PLAYLIST_PAGE_SIZE);
-  el.innerHTML='<div class="grid s browse-page-grid"></div><nav class="browse-page-nav" aria-label="Playlist pages"><button type="button" class="btn ghost browse-prev">Previous</button><span class="muted browse-page-info" aria-live="polite"></span><button type="button" class="btn browse-next">Next</button></nav>';
-  const grid=el.querySelector('.browse-page-grid'), previous=el.querySelector('.browse-prev'), next=el.querySelector('.browse-next'), info=el.querySelector('.browse-page-info');
+  el.innerHTML='<div class="grid s browse-page-grid"></div><nav class="browse-page-nav" aria-label="Playlist pages"><span class="muted browse-page-info" aria-live="polite"></span><div class="browse-page-controls"><button type="button" class="browse-page-edge browse-first" aria-label="First page" title="First page">«</button><button type="button" class="btn ghost browse-prev">Previous</button><div class="browse-page-numbers" aria-label="Page numbers"></div><button type="button" class="btn browse-next">Next</button><button type="button" class="browse-page-edge browse-last" aria-label="Last page" title="Last page">»</button></div></nav>';
+  const grid=el.querySelector('.browse-page-grid'),previous=el.querySelector('.browse-prev'),next=el.querySelector('.browse-next'),info=el.querySelector('.browse-page-info');
+  const first=el.querySelector('.browse-first'),last=el.querySelector('.browse-last'),numbers=el.querySelector('.browse-page-numbers');
   let page=0;
   const paint=()=>{
     if(!grid.isConnected)return;
     const start=page*PLAYLIST_PAGE_SIZE;
     grid.innerHTML=entries.slice(start,start+PLAYLIST_PAGE_SIZE).map(card).join('');
-    previous.disabled=page===0;
-    next.disabled=page===total-1;
+    first.disabled=previous.disabled=page===0;
+    last.disabled=next.disabled=page===total-1;
     info.textContent=`Page ${page+1} of ${total} · ${start+1}–${Math.min(start+PLAYLIST_PAGE_SIZE,entries.length)} of ${entries.length}`;
+    numbers.innerHTML=playlistPageWindow(page,total).map(n=>n==='ellipsis'?'<span class="browse-page-ellipsis" aria-hidden="true">…</span>':`<button type="button" class="browse-page-number${n===page?' selected':''}" data-page="${n}" aria-label="Page ${n+1}" ${n===page?'aria-current="page"':''}>${n+1}</button>`).join('');
     markRows();
   };
-  previous.addEventListener('click',()=>{if(page>0){page--;paint();el.scrollIntoView({block:'start'});}});
-  next.addEventListener('click',()=>{if(page<total-1){page++;paint();el.scrollIntoView({block:'start'});}});
+  const go=n=>{n=Math.max(0,Math.min(total-1,n));if(n===page)return;page=n;paint();el.scrollIntoView({block:'start'});};
+  first.addEventListener('click',()=>go(0));previous.addEventListener('click',()=>go(page-1));
+  next.addEventListener('click',()=>go(page+1));last.addEventListener('click',()=>go(total-1));
+  numbers.addEventListener('click',event=>{const button=event.target.closest('[data-page]');if(button)go(Number(button.dataset.page));});
   paint();
 }
 function renderRecentBatches(el, entries, card, emptyMessage, options={}) {
@@ -1370,44 +1411,69 @@ function summarizeLiveStreams(sources){
     keys:new Set(sources.flatMap(source=>(source.liveKeys||source.live)
       .map(row=>normalizeLiveStream(row,source.origin)).filter(Boolean).map(stream=>listenKey(stream))))};
 }
+async function listeningFetch(source,path,timeout=5500){
+  try{const r=await fetch(source.base+path,{cache:'no-store',signal:AbortSignal.timeout(timeout)});
+    return r.ok?await r.json():null;
+  }catch{return null;}
+}
+function paintRecentListening(){
+  if(parse().a!=='listened'||parse().arg.split('/')[0]==='streaming')return;
+  const host=document.querySelector('#recentListeningMount');
+  if(host){host.innerHTML=recentSongsGrid();markRows();}
+}
+function paintLiveListening(){
+  if(parse().a!=='listened')return;
+  const host=document.querySelector('#liveListeningMount');
+  if(host){host.innerHTML=parse().arg.split('/')[0]==='streaming'?streamingView():livePreview();markRows();}
+  // Keep live markers accurate in recent cards without rebuilding their images.
+  for(const meta of document.querySelectorAll('#recentListeningMount .recent-listen-meta[data-live-key]')){
+    const active=activeListeningKeys.has(meta.dataset.liveKey),existing=meta.querySelector('.recent-streaming');
+    if(active&&!existing)meta.insertAdjacentHTML('beforeend','<span class="recent-streaming" role="img" aria-label="Streaming now" title="Someone is listening right now"><img src="/streaming.png" alt=""></span>');
+    if(!active&&existing)existing.remove();
+  }
+}
 async function refreshRecentListens(){
   if(recentBusy||document.hidden)return;
   recentBusy=true;
   try{
-    const peers=arr(await (await fetch('/api/network/peers',{cache:'no-store'})).json());
-    peers.forEach(registerPeerRelay);
-    const sources=[{base:'',origin:location.origin},...peers.map(p=>({base:p.relay_base||p.url,origin:p.url}))];
-    const responses=await Promise.all(sources.map(async source=>{
-      const get=async path=>{
-        try{
-          const r=await fetch(source.base+path,{cache:'no-store',signal:AbortSignal.timeout(6500)});
-          return r.ok?await r.json():null;
-        }catch{return null;}
-      };
-      const [events,liveRaw]=await Promise.all([get('/api/recent-listens'),get('/api/active-streams?summary=1')]);
-      
-      // Older WASP peers still return the legacy array. Their count is only a
-      // lower bound; mark the displayed total with a + until they upgrade.
-      const legacy=Array.isArray(liveRaw);
-      const live=legacy?liveRaw:arr(liveRaw?.tracks);
-      return {events:arr(events).map(e=>({...e,source_server:source.origin})),
-        origin:source.origin,live,liveKeys:legacy?live:arr(liveRaw?.keys).length?arr(liveRaw.keys):live,
-        liveOk:liveRaw!==null,partial:legacy||liveRaw===null,
-        listenerCount:legacy?live.length:Math.max(0,Number(liveRaw?.listener_count)||0)};
-    }));
-    const all=responses.flatMap(x=>x.events);
-    // A peer listen forwarded to its source server can produce two events.
+    // Only recent-listen endpoints are awaited here. Slow active-stream
+    // responses cannot delay or redraw the listening timeline.
+    const sources=await listeningSources();
+    const responses=await Promise.all(sources.map(async source=>({
+      source,events:arr(await listeningFetch(source,'/api/recent-listens'))
+    })));
+    const all=responses.flatMap(({source,events})=>events.map(e=>({...e,source_server:source.origin})));
     const seen=new Set();recentListens=all.sort((x,y)=>Number(y.played_at)-Number(x.played_at)).filter(x=>{
       const key=listenKey(x)+'|'+Math.round(Number(x.played_at)/15000);
       if(seen.has(key))return false;seen.add(key);return true;
     }).slice(0,50);
-    const live=summarizeLiveStreams(responses);
-    activeListeningKeys=live.keys;
-    activeStreamTracks=live.tracks;
-    activeListenerCount=live.listenerCount;
-    activeListenerCountPartial=live.partial;
-    if(parse().a==='listened'){recentListView($('#list'));markRows();}
+    paintRecentListening();
   }catch{}finally{recentBusy=false;}
+}
+async function refreshActiveStreams({force=false}={}){
+  if(liveBusy||(!force&&document.hidden))return;
+  liveBusy=true;
+  const button=document.querySelector('#liveListeningMount .live-refresh');
+  if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.title='Refreshing currently streaming';}
+  try{
+    const sources=await listeningSources();
+    const responses=await Promise.all(sources.map(async source=>{
+      const liveRaw=await listeningFetch(source,'/api/active-streams?summary=1',6500);
+      // Older peers return arrays instead of summary objects.
+      const legacy=Array.isArray(liveRaw),live=legacy?liveRaw:arr(liveRaw?.tracks);
+      return {origin:source.origin,live,liveKeys:legacy?live:(arr(liveRaw?.keys).length?arr(liveRaw.keys):live),
+        liveOk:liveRaw!==null,partial:legacy||liveRaw===null,
+        listenerCount:legacy?live.length:Math.max(0,Number(liveRaw?.listener_count)||0)};
+    }));
+    const live=summarizeLiveStreams(responses);
+    activeListeningKeys=live.keys;activeStreamTracks=live.tracks;
+    activeListenerCount=live.listenerCount;activeListenerCountPartial=live.partial;
+    paintLiveListening(); // recent grid is not destroyed on live refresh
+  }catch{}finally{
+    liveBusy=false;
+    const current=document.querySelector('#liveListeningMount .live-refresh');
+    if(current){current.disabled=false;current.removeAttribute('aria-busy');current.title='Refresh currently streaming';}
+  }
 }
 function activeStreamSong(row){
   const server=registeredPeerOrigin(row.origin);
@@ -1417,7 +1483,7 @@ function activeStreamSong(row){
     : peerTrackLookup.get(server+'|'+id)||byId[server+'|'+id]||tracks.find(t=>t.origin&&registeredPeerOrigin(t.origin)===server&&(t.remote_id||t.id)===id);
   const recent=recentListens.find(e=>listenKey(e)===row.key);
   return {row,t,title:t?.title||recent?.title||'Unknown song',
-    artist:t?artistLine(t):recent?.artist||'Unknown artist',
+    artist:t?canonicalArtistLine(t):recent?.artist||'Unknown artist',
     cover:t?albumArt(t):recent?.cover_url||''};
 }
 function liveSongCard(data){
@@ -1434,7 +1500,7 @@ function listenerBadge(){
 }
 function liveSectionHeader(showListeners){
   return `<div class="live-section-heading"><div><h2>Currently Streaming</h2><p class="muted">Songs being played across connected WASP servers</p></div>
-    <div class="live-stats">${showListeners?listenerBadge():''}<span class="live-badge">LIVE</span></div></div>`;
+    <div class="live-stats">${showListeners?listenerBadge():''}<button class="live-refresh" type="button" data-refresh-live aria-label="Refresh currently streaming" title="Refresh currently streaming" ${liveBusy?'disabled aria-busy="true"':''}>↻</button><span class="live-badge">LIVE</span></div></div>`;
 }
 function livePreview(){
   const songs=activeStreamTracks.filter(row=>{
@@ -1481,7 +1547,7 @@ function recentSongsGrid(){
     const played=Number(e.played_at)||0;
     const time=`<time class="recent-played-at muted" data-played-at="${played}" aria-label="Last played ${esc(relativeListenTime(played))}">${esc(relativeListenTime(played))}</time>`;
     const streaming=live?'<span class="recent-streaming" role="img" aria-label="Streaming now" title="Someone is listening right now"><img src="/streaming.png" alt=""></span>':'';
-    return `<${t?'button':'div'} class="tile sq song" ${t?`data-id="${esc(t.id)}"`:''}>${art(cover,e.album||e.title)}<b>${info}</b><span class="muted">${esc(e.artist||'Unknown artist')}</span><div class="recent-listen-meta"><span class="muted">${plural(Number(e.plays)||1,'play')}</span>${time}${streaming}</div></${t?'button':'div'}>`;
+    return `<${t?'button':'div'} class="tile sq song" ${t?`data-id="${esc(t.id)}"`:''}>${art(cover,e.album||e.title)}<b>${info}</b><span class="muted">${esc(t?canonicalArtistLine(t):(e.artist||'Unknown artist'))}</span><div class="recent-listen-meta" data-live-key="${esc(listenKey(e))}"><span class="muted">${plural(Number(e.plays)||1,'play')}</span>${time}${streaming}</div></${t?'button':'div'}>`;
   }).join('')}</div>`:empty('No listening activity recorded yet.');
 }
 function recentListView(el){
@@ -1492,13 +1558,17 @@ function recentListView(el){
   $('#subbar').hidden=true;
   const tabs=`<nav class="listened-tabs" aria-label="Listening activity"><a href="#listened"${streaming?'':' aria-current="page"'}>Recently listened</a><a href="#listened/streaming"${streaming?' aria-current="page"':''}>Currently streaming</a></nav>`;
   el.innerHTML=`<h1>Recently listened</h1><p class="muted" style="margin-top:0">Latest 50 confirmed plays across this WASP server and connected peers · updates every 5 seconds</p>`+
-    tabs+(streaming?streamingView():livePreview()+'<div class="recent-list-divider"></div>'+recentSongsGrid());
+    tabs+`<div id="liveListeningMount">${streaming?streamingView():livePreview()}</div>`+
+    (streaming?'':`<div class="recent-list-divider"></div><div id="recentListeningMount">${recentSongsGrid()}</div>`);
 }
-setInterval(()=>{if(parse().a==='listened')refreshRecentListens();},5000);
+setInterval(()=>{if(parse().a==='listened'&&parse().arg.split('/')[0]!=='streaming')void refreshRecentListens();},5000);
+// Live section refreshes independently: immediately when opened, periodically
+// while viewing the streaming tab, or by the explicit refresh control.
+setInterval(()=>{if(parse().a==='listened'&&parse().arg.split('/')[0]==='streaming')void refreshActiveStreams();},30000);
 setInterval(updateRelativeListenTimes,30000);
 window.addEventListener('resize',()=>{if(parse().a==='listened' && parse().arg!=='streaming'){
   // A resize changes how many covers fit in the single-row preview.
-  recentListView($('#list'));markRows();
+  paintLiveListening();
 }});
 // A song with several artists is listed under each of them.
 // Render a bounded first batch immediately, then append more as the viewer
@@ -1511,17 +1581,17 @@ function releaseArtistGridObserver() {
 function artistGrid(el, recent) {
   releaseArtistGridObserver();
   const index=getArtistIndex();
-  const searchTokens=!recent ? artistSearchTokens(query).map(normal) : [];
+  const searchTokens=!recent ? artistSearchTokens(query).map(artistIdentity) : [];
   let entries;
   if (recent && query) {
     // Recently added > Artists is song-search-based, unlike Artists tab's
     // artist-name search. Keep this old behavior without an N×N scan.
-    const subset=buildArtistIndex(tracks.filter(match),[],artistsOf,normalizeRecording);
+    const subset=buildArtistIndex(tracks.filter(match),[],artistsOf,normalizeRecording,{hasAcDc:index.hasAcDc});
     entries=subset.newest;
   } else entries=recent?index.newest:index.alphabetical;
   if (searchTokens.length) {
     const visible=getSearchIndex().visibleArtistKeys;
-    entries=entries.filter(e=>searchTokens.some(token=>normal(e.name).includes(token))&&visible.has(normDelist(e.name)));
+    entries=entries.filter(e=>searchTokens.some(token=>artistIdentity(e.name).includes(token))&&visible.has(artistIdentity(e.name)));
   }
   noView();
   if(recent) entries=entries.slice(0,RECENT_MAX_ITEMS);
@@ -1604,7 +1674,7 @@ function albumGroupKey(group){return albumReactionKey(group?.name,group?.artist)
 function findReactableAlbum(key){return reactableAlbums().find(group=>albumGroupKey(group)===key);}
 function albumReactionControls(group){const key=albumGroupKey(group);return key?`<span class="album-rating">${reactCircles('album',key)}</span>`:'';}
 function artistReleaseGroup(release){return reactableAlbums().find(group=>albumIdentity(group.name)===albumIdentity(release.name)&&group.tracks.some(t=>release.tracks.some(rt=>rt.id===t.id)))||{name:release.name,artist:primaryArtist(release.coverTrack),tracks:release.tracks};}
-function albumHref(group,preferredArtist){const a=preferredArtist&&group.tracks.some(t=>artistsOf(t).some(n=>normalizeRecording(n)===normalizeRecording(preferredArtist)))?preferredArtist:group.artist;return '#album/'+enc(a)+'/'+enc(group.name);}
+function albumHref(group,preferredArtist){const a=preferredArtist&&group.tracks.some(t=>artistsOf(t).some(n=>canonicalArtistKey(n,t)===artistIdentity(preferredArtist)))?preferredArtist:group.artist;return '#album/'+enc(a)+'/'+enc(group.name);}
 function albumGrid(el) {
   // Recent albums are grouped/sorted once, not rebuilt for every visit.
   // Search still groups the matching songs (the pre-v18.5 behavior), so a
@@ -1621,11 +1691,11 @@ function albumPage(el, artist, album) {
   // soundtrack includes its other performers, not just the tile's artist.
   const wanted=albumIdentity(album);
   let group=buildAlbums(tracks).find(x=>albumIdentity(x.name)===wanted &&
-    (normalizeRecording(x.artist)===normalizeRecording(artist)||x.tracks.some(t=>artistsOf(t).some(name=>normalizeRecording(name)===normalizeRecording(artist)))));
+    (artistIdentity(x.artist)===artistIdentity(artist)||x.tracks.some(t=>artistsOf(t).some(name=>canonicalArtistKey(name,t)===artistIdentity(artist)))));
   // The main album grid uses the deduplicated player catalogue. A release
   // might only exist on an alternate copy, so resolve the fuller edition here.
   const completeRelease=typeof artistDiscographyCatalogue!=='undefined'&&artistDiscographyCatalogue.length
-    ? buildArtistDiscography(artistDiscographyTracks(artist,artistDiscographyCatalogue,artistsOf))
+    ? buildArtistDiscography(artistDiscographyTracks(artist,artistDiscographyCatalogue,artistsOf,canonicalArtistKey))
       .find(r=>albumIdentity(r.name)===wanted)
     : null;
   if(completeRelease&&(!group||completeRelease.tracks.length>group.tracks.length))
@@ -1720,19 +1790,19 @@ function openArtistImage(src,alt='Artist picture'){
 if(typeof document!=='undefined')document.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.artist-hero-photo')){event.preventDefault();openArtistImage(event.target.src,event.target.alt);}});
 function artistPage(el, name) {
   const full=arguments[2]===true;
-  let ts=getArtistIndex().tracksByNormalized.get(normalizeRecording(name)) || [];
-  if(!ts.length)ts=[...peerTrackLookup.values()].filter(t=>artistsOf(t).some(a=>normalizeRecording(a)===normalizeRecording(name)));
+  let ts=getArtistIndex().tracksByNormalized.get(artistIdentity(name)) || [];
+  if(!ts.length)ts=[...peerTrackLookup.values()].filter(t=>artistsOf(t).some(a=>canonicalArtistKey(a,t)===artistIdentity(name)));
   if(!ts.length){el.innerHTML=`<a class="back" href="#artists">← All artists</a>`+empty('Artist not found.');noView();return;}
   // Aggregated HIVE plays on catalogue tracks are already deduplicated during load().
   // When there is no play telemetry, display available songs without claiming
   // unsupported Spotify popularity or fetching another API.
   const popular=artistPopularTracks(ts,10),releases=buildArtistDiscography(
-    artistDiscographyTracks(name,artistDiscographyCatalogue.length?artistDiscographyCatalogue:tracks,artistsOf));
+    artistDiscographyTracks(name,artistDiscographyCatalogue.length?artistDiscographyCatalogue:tracks,artistsOf,canonicalArtistKey));
   const allIds=popular.tracks.map(t=>t.id).concat(ts.map(t=>t.id).filter(id=>!popular.tracks.some(t=>t.id===id)));
   view={ids:allIds,label:name,pl:null};
   const preview=popular.tracks.slice(0,5);
   const popularRows=preview.map((t,i)=>`<div class="artist-popular-row">${row(t,i+1)}<span class="artist-popular-count">${popular.hasPlays?plural(Math.max(0,Number(t.plays)||0),'HIVE play'):'Available in HIVE'}</span></div>`).join('');
-  const features=featuringArtistPlaylists(name,[...playlists,...userPublicPlaylists,...peerPlaylists,...ownedPlaylistIndex.values()],byId,artistsOf).slice(0,12);
+  const features=featuringArtistPlaylists(name,[...playlists,...userPublicPlaylists,...peerPlaylists,...ownedPlaylistIndex.values()],byId,artistsOf,canonicalArtistKey).slice(0,12);
   const discGrid=store.get('artistDiscographyDisplay','grid');
   artistDiscographyView={name,releases,full,type:'all',display:discGrid==='list'?'list':'grid',sort:'date',reverse:false,expanded:null,visible:[]};
   const heroImage=artistArt(name);
@@ -1752,14 +1822,14 @@ const genreCache = {};
 // A peer's tracks are playable here, but they are not files hosted by this server.
 // Keep this distinction on both Similar Artists views (including the full page).
 function artistAvailability(name) {
-  const wanted=normalizeRecording(name);
+  const wanted=artistIdentity(name);
   const catalogue=[...tracks,...peerTrackLookup.values()];
   let peer=null;
   for (const track of catalogue) {
-    const matched=artistsOf(track).find(a=>normalizeRecording(a)===wanted);
+    const matched=artistsOf(track).find(a=>canonicalArtistKey(a,track)===wanted);
     if (!matched) continue;
-    if (!track.origin || track.origin===primaryPeerOrigin) return {kind:"local", name:matched, origin:track.origin||null};
-    if (!peer) peer={kind:"peer",name:matched,origin:track.origin};
+    if (!track.origin || track.origin===primaryPeerOrigin) return {kind:"local", name:displayArtistName(matched,track), origin:track.origin||null};
+    if (!peer) peer={kind:"peer",name:displayArtistName(matched,track),origin:track.origin};
   }
   return peer || {kind:"absent",name,origin:null};
 }
@@ -2719,7 +2789,7 @@ function play(id,opts={}) {
   $("#pt").textContent = t.title;
   requestAnimationFrame(updatePlayingTitleScroll);
   $("#pa").textContent = artistLine(t);
-  const names=[...new Set(artistsOf(t).flatMap(n=>String(n).split(',').map(x=>x.trim())).filter(Boolean))];$("#pa").href=names.length===1?'#artist/'+enc(names[0]):'#artists';
+  const names=[...new Set(artistsOf(t).flatMap(n=>String(n).split(',').map(x=>x.trim())).filter(Boolean).map(n=>displayArtistName(n,t)))];$("#pa").href=names.length===1?'#artist/'+enc(names[0]):'#artists';
   $("#pa").dataset.artists=names.join(', ');
   $("#pa").title=names.length>1?'Browse all contributing artists':'Open artist page';
   if (navigator.mediaSession && typeof MediaMetadata === "function") {
@@ -2976,6 +3046,8 @@ $("#bd").addEventListener("click", () => react("dislike"));
 
 // ---------- controls ----------
 $("#list").addEventListener("click", (e) => {
+  const refresh=e.target.closest('[data-refresh-live]');
+  if(refresh){e.preventDefault();void refreshActiveStreams({force:true});return;}
   const ent = e.target.closest("[data-ent]");
   if (ent) { reactEntity(ent.dataset.ent, ent.dataset.key, ent.dataset.r); return; }
   const pp = e.target.closest("[data-playpl]");
@@ -3007,7 +3079,7 @@ $("#list").addEventListener("click", (e) => {
   const release=e.target.closest('[data-artist-release]');
   if(release&&artistDiscographyView){const r=artistDiscographyView.visible[Number(release.dataset.artistRelease)];if(r){artistDiscographyView.expanded=artistDiscographyView.expanded===r.key?null:r.key;paintArtistDiscography();}return;}
   const more=e.target.closest('[data-artist-popular-more]');
-  if(more&&artistDiscographyView){const ts=getArtistIndex().tracksByNormalized.get(normalizeRecording(artistDiscographyView.name))||[];const ranked=artistPopularTracks(ts,10);const rows=ranked.tracks.slice(5).map((t,i)=>`<div class="artist-popular-row">${row(t,i+6)}<span class="artist-popular-count">${ranked.hasPlays?plural(Math.max(0,Number(t.plays)||0),'HIVE play'):'Available in HIVE'}</span></div>`).join('');more.insertAdjacentHTML('beforebegin',rows);more.remove();return;}
+  if(more&&artistDiscographyView){const ts=getArtistIndex().tracksByNormalized.get(artistIdentity(artistDiscographyView.name))||[];const ranked=artistPopularTracks(ts,10);const rows=ranked.tracks.slice(5).map((t,i)=>`<div class="artist-popular-row">${row(t,i+6)}<span class="artist-popular-count">${ranked.hasPlays?plural(Math.max(0,Number(t.plays)||0),'HIVE play'):'Available in HIVE'}</span></div>`).join('');more.insertAdjacentHTML('beforebegin',rows);more.remove();return;}
   const at = e.target.closest("[data-atab]");
   if (at && artistView) { artistView.tab = at.dataset.atab; paintArtist(); return; }
   const rq = e.target.closest("[data-req]");

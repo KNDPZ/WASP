@@ -91,7 +91,7 @@ test('admin console provides direct Spotify import workflow and versioned Docker
  assert.match(js,/if \(k === 'playlists'\) showPlaylistSubtab/);
  assert.match(js,/plAdminSpotifyDrafts/);assert.match(js,/\/api\/user\/spotify-imports/);
  assert.match(js,/\/complete/);assert.match(js,/\/candidates/);
- assert.match(compose,/container_name: WASP-18\.4\.0j/);
+ assert.match(compose,/container_name: wasp-v16-staging/); // preserve Portainer's deployed identity across versions
  assert.match(compose,/wasp-v16-local-state:/,'persistent state volume remains the same');
 });
 

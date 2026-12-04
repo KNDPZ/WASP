@@ -1,3 +1,4 @@
+import {artistIdentity,artistKeyForTrack} from '../public/artist-name.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -101,7 +102,7 @@ test('album page can open an edition that exists only in an alternate raw catalo
  const normalize=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const context={
    tracks:[],artistDiscographyCatalogue:[raw],artistsOf,buildAlbums:()=>[],
-   albumIdentity:normalize,normalizeRecording:normalize,
+   albumIdentity:normalize,normalizeRecording:normalize,artistIdentity,canonicalArtistKey:(name,track)=>artistKeyForTrack(name,track,false),
    buildArtistDiscography,artistDiscographyTracks,
    byTrack:(a,b)=>0,view:sandboxView,art:()=>'',albumArt:()=>'',actions:()=>'',albumReactionControls:()=>'',
    row:()=>'<button class="row"></button>',numLabel:()=>1,plural:n=>`${n} song`,

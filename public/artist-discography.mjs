@@ -19,11 +19,11 @@ export function expandArtistAlbumTracks(artistTracks,allTracks){
 // Preserve edition-specific album and single tags across duplicate local/peer
 // recordings. The player can deduplicate audio routes, but the discography
 // must use the original catalogue entries, or an entire release disappears.
-export function artistDiscographyTracks(name, originalCatalogue, artistsOf) {
-  const wanted=norm(name);
+export function artistDiscographyTracks(name, originalCatalogue, artistsOf, identity=norm) {
+  const wanted=identity(name);
   if(!wanted)return [];
   const all=(originalCatalogue||[]).filter(t=>t?.id);
-  const credited=all.filter(t=>artistsOf(t).some(a=>norm(a)===wanted));
+  const credited=all.filter(t=>artistsOf(t).some(a=>identity(a,t)===wanted));
   return expandArtistAlbumTracks(credited,all);
 }
 
@@ -86,8 +86,8 @@ export function artistPopularTracks(tracks,limit=10){
     (Number(b.plays)||0)-(Number(a.plays)||0)||(Number(b.created_at)||0)-(Number(a.created_at)||0)||String(a.title).localeCompare(String(b.title)));
   return {tracks:sorted.slice(0,limit),hasPlays:sorted.some(t=>Number(t.plays)>0)};
 }
-export function featuringArtistPlaylists(artist,playlists,trackById,artistsOf){
-  const wanted=norm(artist),seen=new Set();
+export function featuringArtistPlaylists(artist,playlists,trackById,artistsOf,identity=norm){
+  const wanted=identity(artist),seen=new Set();
   return playlists.map(p=>{
     if(!p||!p.id||seen.has(p.id))return null;seen.add(p.id);
     let count=0;
@@ -96,7 +96,7 @@ export function featuringArtistPlaylists(artist,playlists,trackById,artistsOf){
       const id=String(raw||'');
       const fromOrigin=p.origin&&!id.startsWith(p.origin+'|')?p.origin+'|'+id:id;
       const t=trackById[id]||trackById[fromOrigin];
-      if(t&&artistsOf(t).some(name=>norm(name)===wanted))count++;
+      if(t&&artistsOf(t).some(name=>identity(name,t)===wanted))count++;
     }
     return count?{playlist:p,count}:null;
   }).filter(Boolean).sort((a,b)=>b.count-a.count||String(a.playlist.name).localeCompare(String(b.playlist.name)));

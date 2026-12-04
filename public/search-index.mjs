@@ -2,14 +2,14 @@
 // revision and is discarded whenever tracks or delist visibility change.
 // Keep the original case-insensitive substring matching semantics: no token,
 // accent, or fuzzy matching changes are introduced by this optimization.
-export function createCatalogueSearchIndex(tracks,{artistsOf,artistLine,albumName,artistKey}) {
+export function createCatalogueSearchIndex(tracks,{artistsOf,artistLine,albumName,artistKey,canonicalArtistLine}) {
   const searchableText=new WeakMap();
   const visibleArtistKeys=new Set();
-  const makeText=t=>`${t.title} ${artistLine(t)} ${albumName(t)}`.toLowerCase();
+  const makeText=t=>`${t.title} ${artistLine(t)} ${albumName(t)} ${canonicalArtistLine?.(t)||""}`.toLowerCase();
   for(const t of tracks){
     searchableText.set(t,makeText(t));
     if(!t.delist_hidden){
-      for(const artist of artistsOf(t))visibleArtistKeys.add(artistKey(artist));
+      for(const artist of artistsOf(t))visibleArtistKeys.add(artistKey(artist,t));
     }
   }
   // Stable sorting matches Array.sort's original behavior for equal dates.

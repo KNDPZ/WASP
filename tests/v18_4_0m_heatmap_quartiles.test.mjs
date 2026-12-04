@@ -37,5 +37,5 @@ test('eight-shade intensity scales relative to the busiest day',()=>{
 test('legend and cache-busted asset version mention the updated heatmap behavior',()=>{
  assert.match(src,/Zero plays to highest daily plays/);
  assert.match(src,/darkest block means 0 plays/i);
- assert.match(readFileSync(join(root,'telemetry.html'),'utf8'),/telemetry-view\.js\?v=18\.5\.0b/);
+ assert.match(readFileSync(join(root,'telemetry.html'),'utf8'),/telemetry-view\.js\?v=18\.5\.0c/);
 });

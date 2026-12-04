@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {artistIdentity,artistKeyForTrack} from '../public/artist-name.mjs';
 const app=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const code=app.slice(app.indexOf('// The album name belongs to the release,'),app.indexOf('function artistPage(el, name) {'));
 const sandbox={
+  artistIdentity,canonicalArtistKey:(name,track)=>artistKeyForTrack(name,track,false),
   normalizeRecording:s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
   albumName:t=>t.album||'',artistsOf:t=>t.artists?.length?t.artists:[t.artist],primaryArtist:t=>t.artists?.[0]||t.artist,
   tracks:[],query:'',recentAlbumCache:null,match:t=>true,latest:ts=>Math.max(...ts.map(t=>t.created_at||0)),

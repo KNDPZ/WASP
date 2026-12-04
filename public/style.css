@@ -1425,3 +1425,23 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .browse-page-nav button:disabled{opacity:.4;cursor:not-allowed;}
 .browse-page-info{font-size:13px;text-align:center;}
 .browse-recent-more{margin:22px auto 30px;text-align:center;}
+
+/* v18.5.0c — theme-aligned playlist page numbers and edge navigation. */
+.browse-page-nav{display:flex;flex-direction:column;gap:11px;margin:24px auto 32px;text-align:center}
+.browse-page-controls{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap}
+.browse-page-numbers{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+.browse-page-number,.browse-page-edge{display:inline-grid;place-items:center;width:37px;height:37px;min-width:37px;padding:0;border:1px solid var(--line2);border-radius:50%;background:var(--panel);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.browse-page-number:hover:not(:disabled),.browse-page-edge:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.browse-page-number.selected{background:var(--accent);border-color:var(--accent);color:#171717}
+.browse-page-ellipsis{color:var(--muted);font-weight:700;min-width:15px}
+.browse-page-controls .browse-prev,.browse-page-controls .browse-next{min-height:37px;padding:7px 15px}
+.browse-page-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:620px){.browse-page-controls{gap:5px}.browse-page-number,.browse-page-edge{width:33px;height:33px;min-width:33px;font-size:12px}.browse-page-controls .browse-prev,.browse-page-controls .browse-next{padding:7px 10px;font-size:12px}}
+
+/* v18.5.0c — manual live-stream refresh, independent of recent plays. */
+.live-refresh{display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid var(--line2);border-radius:50%;background:transparent;color:var(--accent);font-size:21px;line-height:1;cursor:pointer;transition:border-color .15s,background .15s}
+.live-refresh:hover:not(:disabled){border-color:var(--accent);background:var(--panel2,var(--panel))}
+.live-refresh:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.live-refresh[aria-busy="true"]{opacity:.55;cursor:progress}
+@media(prefers-reduced-motion:no-preference){.live-refresh[aria-busy="true"]{animation:wasp-live-refresh-spin 1.25s linear infinite}}
+@keyframes wasp-live-refresh-spin{to{transform:rotate(360deg)}}
