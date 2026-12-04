@@ -271,9 +271,14 @@ The browser script requires its test dependencies and environment; automated fix
 
 ## Support WASP
 
+
 <div align="center">
-  All support will go toward improving the project, including infrastructure costs and monthly Cloudflare bills when usage exceeds plan limits.<br />
+  All support will go toward improving the project, including infrastructure costs and monthly Cloudflare bills when usage exceeds plan limits.
+
+  <br><br>
+
   <a href="https://buymeacoffee.com/kndpz" title="Support WASP on Buy Me a Coffee">
     <img src="assets/buymeacoffee/black-button.png" alt="Buy me a coffee" width="148">
   </a>
 </div>
+
