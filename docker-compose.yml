@@ -48,6 +48,12 @@ services:
     volumes:
         - wasp-v16-local-state:/app/.wrangler/state
         - ${MUSIC_FOLDER:-/DATA/AppData/wasp/music}:/music:ro
+        # Optional additional music mounts. Set MUSIC2_FOLDER etc. in Portainer.
+        # Unconfigured slots use EMPTY named Docker volumes (not your /music library).
+        # Add /music2, /music3, or /music4 under Admin > Music Folders to scan.
+        - ${MUSIC2_FOLDER:-wasp-v16-empty-music2}:/music2:ro
+        - ${MUSIC3_FOLDER:-wasp-v16-empty-music3}:/music3:ro
+        - ${MUSIC4_FOLDER:-wasp-v16-empty-music4}:/music4:ro
         - ${UPLOAD_FOLDER:-/DATA/AppData/wasp/uploads}:/data/uploads
         - wasp-v16-caddy-data:/data
         - wasp-v16-caddy-config:/config
@@ -56,3 +62,8 @@ volumes:
   wasp-v16-local-state:
   wasp-v16-caddy-data:
   wasp-v16-caddy-config:
+  # Empty fallback volumes allow new storage slots to remain optional.
+  # They contain no music and may be ignored until a host path is configured.
+  wasp-v16-empty-music2:
+  wasp-v16-empty-music3:
+  wasp-v16-empty-music4:
