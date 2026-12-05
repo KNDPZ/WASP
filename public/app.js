@@ -1,9 +1,10 @@
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.5.0d';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.5.0c";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0c";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.5.0d";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0d";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -269,28 +270,33 @@ function adSlot() {
 }
 applySite();
 
-const BOOT_N = 40;
+// Keep one animated GIF mounted while its request stage remains active;
+// change src only on an actual transition, so every frame can keep looping.
+let bootStageLabel = 'Songs, artists and playlists';
 function paintBoot(pct, what) {
-  const ring = $("#bootTicks");
-  if (!ring) return;
-  if (!ring.childElementCount) {
-    ring.innerHTML = Array.from({ length: BOOT_N }, (_, i) =>
-      `<i class="boot-tick" style="transform:rotate(${(360 / BOOT_N) * i}deg)"></i>`).join("");
+  const fill = $('#bootFill');
+  if (!fill) return;
+  const progress = Math.max(0, Math.min(100, Math.round(pct)));
+  fill.style.width = progress + '%';
+  const label = what || bootStageLabel;
+  const icon = $('#bootIcon');
+  const nextSrc = BOOT_STAGE_ICONS[label] || BOOT_STAGE_ICONS['Songs, artists and playlists'];
+  if (icon && (bootStageLabel !== label || icon.getAttribute('src') !== nextSrc)) {
+    icon.setAttribute('src', nextSrc);
+    icon.classList.toggle('is-network', label === 'Network peers');
   }
-  pct = Math.max(0, Math.min(100, Math.round(pct)));
-  $("#bootPct").textContent = String(pct);
-  $("#bootFill").style.width = pct + "%";
-  if (what) $("#bootWhat").textContent = what;
-  const lit = Math.round((pct / 100) * BOOT_N);
-  [...ring.children].forEach((t, i) => t.classList.toggle("on", i < lit));
+  if (label !== bootStageLabel) {
+    bootStageLabel = label;
+    $('#bootWhat').textContent = label;
+  }
 }
 function hideBoot() {
-  paintBoot(100, "Songs, artists and playlists");
-  const el = $("#boot");
+  paintBoot(100, 'Songs, artists and playlists');
+  const el = $('#boot');
   if (!el) return;
-  setTimeout(() => { el.classList.add("hide"); el.setAttribute("hidden", ""); }, 220);
+  setTimeout(() => { el.classList.add('hide'); el.setAttribute('hidden', ''); }, 220);
 }
-paintBoot(3, "Songs, artists and playlists");
+paintBoot(3, 'Songs, artists and playlists');
 
 const art = (src, label, cls = "") =>
   `<span class="art ${cls}" data-i="${esc((label || "?").trim().charAt(0).toUpperCase())}">${src ? `<img loading="lazy" alt="" src="${esc(src)}">` : ""}</span>`;
@@ -503,13 +509,18 @@ async function load() {
     ["/api/site", "Site"],
     ["/api/entity-reactions", "Reactions"],
   ];
-  let done = 0;
-  paintBoot(6, "Songs");
-  const results = await Promise.all(steps.map(async ([url, label], i) => {
-    const r = await getJson(["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url);
-    done++;
-    paintBoot(8 + done * 22, steps[Math.min(done, steps.length - 1)][1] || label);
-    return r;
+  // These fetches stay concurrent for speed. Show the earliest unfinished
+  // request, not a completed-count label that may describe a finished stage.
+  const bootStages = createBootStageTracker(steps.map(([, label]) => label), (active, completed, total) => {
+    paintBoot(8 + Math.round(72 * completed / total), active);
+  });
+  paintBoot(6, bootStages.current);
+  const results = await Promise.all(steps.map(async ([url, label]) => {
+    try {
+      return await getJson(["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url);
+    } finally {
+      bootStages.complete(label);
+    }
   }));
   const [t, p, s, en] = results;
   entity = { artist: (en.data && en.data.artist) || {}, album: (en.data && en.data.album) || {}, playlist: (en.data && en.data.playlist) || {} };
@@ -1500,7 +1511,7 @@ function listenerBadge(){
 }
 function liveSectionHeader(showListeners){
   return `<div class="live-section-heading"><div><h2>Currently Streaming</h2><p class="muted">Songs being played across connected WASP servers</p></div>
-    <div class="live-stats">${showListeners?listenerBadge():''}<button class="live-refresh" type="button" data-refresh-live aria-label="Refresh currently streaming" title="Refresh currently streaming" ${liveBusy?'disabled aria-busy="true"':''}>↻</button><span class="live-badge">LIVE</span></div></div>`;
+    <div class="live-stats">${showListeners?listenerBadge():''}<button class="live-refresh" type="button" data-refresh-live aria-label="Refresh currently streaming" title="Refresh currently streaming" ${liveBusy?'disabled aria-busy="true"':''}><img class="live-refresh-icon" src="/nav-icons/refresh.png" alt="" aria-hidden="true"></button><span class="live-badge">LIVE</span></div></div>`;
 }
 function livePreview(){
   const songs=activeStreamTracks.filter(row=>{
