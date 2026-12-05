@@ -6,7 +6,7 @@ export const BOOT_STAGE_ICONS = Object.freeze({
   'Playlists': '/nav-icons/playlist.gif',
   'Site': '/nav-icons/internet.gif',
   'Reactions': '/nav-icons/reactions.gif',
-  'Network peers': '/nav-icons/global-connection.gif',
+  'Network peers': '/nav-icons/global-connection.gif?rev=1850d-netgif1',
 });
 
 export function createBootStageTracker(names, update) {

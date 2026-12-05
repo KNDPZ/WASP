@@ -280,11 +280,6 @@ body.up-open #lyrics.full{right:340px}
 .boot.hide{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 .boot-icon-wrap{width:168px;height:168px;display:grid;place-items:center}
 .boot-icon{width:136px;height:136px;object-fit:contain;display:block;flex:none}
-/* The supplied network icon was a still PNG with a .gif suffix; rotate its
-   converted GIF continuously during the active Network peers stage. */
-.boot-icon.is-network{animation:wasp-boot-network-spin 3.6s linear infinite}
-@keyframes wasp-boot-network-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.boot-icon.is-network{animation:none}}
 .boot-track{width:min(420px,78vw);height:22px;border:2px solid #f4f4f4;border-radius:4px;padding:3px;background:#000}
 .boot-track i{display:block;height:100%;width:0;border-radius:1px;background:repeating-linear-gradient(90deg,#f4f4f4 0 2px,transparent 2px 5px);transition:width .18s linear}
 .boot-what{margin:0;min-height:1.4em;font-size:15px;letter-spacing:.04em;color:#d0d0d0;text-align:center}

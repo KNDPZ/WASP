@@ -13,7 +13,7 @@ test('18.5.0d provides exactly six stage icons and a refresh.png in the icon pac
  };
  assert.equal(Object.keys(BOOT_STAGE_ICONS).length,6);
  for(const [label,file] of Object.entries(expected)){
-  assert.equal(BOOT_STAGE_ICONS[label],'/nav-icons/'+file);
+  assert.equal(BOOT_STAGE_ICONS[label].split('?')[0],'/nav-icons/'+file);
   const bytes=readFileSync(new URL('../public/nav-icons/'+file,import.meta.url));
   assert.equal(bytes.subarray(0,3).toString(),'GIF');
   assert.ok(bytes.length>100);
@@ -49,7 +49,9 @@ test('18.5.0d boot has one bar, stage GIF, and no redundant ring or percentage t
  assert.match(app,/createBootStageTracker\(/);
  assert.match(app,/bootStages\.complete\(label\)/);
  assert.match(css,/\.boot-icon-wrap\{/);
- assert.match(css,/\.boot-icon\.is-network\{animation:wasp-boot-network-spin/);
+ assert.doesNotMatch(css,/wasp-boot-network-spin|\.boot-icon\.is-network/);
+ assert.doesNotMatch(app,/classList\.toggle\('is-network'/);
+ assert.match(BOOT_STAGE_ICONS['Network peers'],/global-connection\.gif\?rev=/);
 });
 
 test('18.5.0d refresh image preserves live-only manual refresh behavior',()=>{

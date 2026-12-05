@@ -1,4 +1,4 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.5.0d';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.5.0d-netgif1';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
@@ -283,7 +283,6 @@ function paintBoot(pct, what) {
   const nextSrc = BOOT_STAGE_ICONS[label] || BOOT_STAGE_ICONS['Songs, artists and playlists'];
   if (icon && (bootStageLabel !== label || icon.getAttribute('src') !== nextSrc)) {
     icon.setAttribute('src', nextSrc);
-    icon.classList.toggle('is-network', label === 'Network peers');
   }
   if (label !== bootStageLabel) {
     bootStageLabel = label;
