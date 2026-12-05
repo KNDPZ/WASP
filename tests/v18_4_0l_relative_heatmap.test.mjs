@@ -29,5 +29,5 @@ test('colors are monotonic within a range',()=>{
 test('relative scale is applied to days in the rendered heatmap',()=>{
  assert.match(src,/heatColor\(plays,maxPlays\)/);
  assert.match(src,/const maxPlays=Math\.max/);
- assert.match(readFileSync(join(root,'telemetry.html'),'utf8'),/telemetry-view\.js\?v=18\.5\.0d/);
+ assert.match(readFileSync(join(root,'telemetry.html'),'utf8'),/telemetry-view\.js\?v=18\.6\.0/);
 });

@@ -1,10 +1,10 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.5.0d-netgif1';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.6.0';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.5.0d-hf3";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0d";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.6.0";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.6.0";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -188,7 +188,23 @@ let activeListenerCount = 0;
 let activeListenerCountPartial = false;
 const MAX_CURRENTLY_STREAMING = 30;
 let recentBusy=false,liveBusy=false;
+const recentSourceEvents=new Map(),liveSourceSnapshots=new Map(),liveSourceSequence=new Map();
+const recentSessionKey='wasp:recent-listens:v186';
+try{
+  const saved=JSON.parse(sessionStorage.getItem(recentSessionKey)||'null');
+  if(saved && Date.now()-saved.at<180000 && Array.isArray(saved.events)){
+    recentListens=saved.events.slice(0,50);
+    for(const event of recentListens){
+      const key=event.source_server||location.origin;
+      if(!recentSourceEvents.has(key))recentSourceEvents.set(key,[]);
+      recentSourceEvents.get(key).push(event);
+    }
+  }
+}catch{}
+let liveEventStream=null,liveEventStreamFailed=false,liveRefreshRequestedAt=0;
 let listeningSourcesCache=null,listeningSourcesAt=0,listeningSourcesPromise=null;
+let lastLiveRenderSignature="";
+const lastLivePeerPoll=new Map();
 // Peer lookup is shared across both independently refreshed sections; no
 // active-stream request may delay the Recently Listened timeline.
 async function listeningSources(){
@@ -1466,48 +1482,103 @@ function paintLiveListening(){
     if(!active&&existing)existing.remove();
   }
 }
+function rebuildRecentListens(){
+  const all=[...recentSourceEvents.values()].flat();
+  const seen=new Set();
+  recentListens=all.sort((x,y)=>Number(y.played_at)-Number(x.played_at)).filter(x=>{
+    const key=listenKey(x)+'|'+Math.round(Number(x.played_at)/15000);
+    if(seen.has(key))return false;seen.add(key);return true;
+  }).slice(0,50);
+  try{sessionStorage.setItem(recentSessionKey,JSON.stringify({at:Date.now(),events:recentListens}));}catch{}
+  paintRecentListening();
+}
 async function refreshRecentListens(){
-  if(recentBusy||document.hidden)return;
+  if(recentBusy||document.hidden||parse().a!=='listened'||parse().arg.split('/')[0]==='streaming')return;
   recentBusy=true;
   try{
-    // Only recent-listen endpoints are awaited here. Slow active-stream
-    // responses cannot delay or redraw the listening timeline.
     const sources=await listeningSources();
-    const responses=await Promise.all(sources.map(async source=>({
-      source,events:arr(await listeningFetch(source,'/api/recent-listens'))
-    })));
-    const all=responses.flatMap(({source,events})=>events.map(e=>({...e,source_server:source.origin})));
-    const seen=new Set();recentListens=all.sort((x,y)=>Number(y.played_at)-Number(x.played_at)).filter(x=>{
-      const key=listenKey(x)+'|'+Math.round(Number(x.played_at)/15000);
-      if(seen.has(key))return false;seen.add(key);return true;
-    }).slice(0,50);
-    paintRecentListening();
+    // Each peer completes independently. One slow/offline peer must not hold
+    // the local history or remove the last good snapshot.
+    await Promise.all(sources.map(async source=>{
+      const raw=await listeningFetch(source,'/api/recent-listens',4500);
+      if(!Array.isArray(raw))return;
+      recentSourceEvents.set(source.origin,raw.map(e=>({...e,source_server:source.origin})).slice(0,50));
+      rebuildRecentListens();
+    }));
   }catch{}finally{recentBusy=false;}
 }
-async function refreshActiveStreams({force=false}={}){
-  if(liveBusy||(!force&&document.hidden))return;
-  liveBusy=true;
+function applyLiveSnapshots(){
+  const live=summarizeLiveStreams([...liveSourceSnapshots.values()]);
+  activeListeningKeys=live.keys;activeStreamTracks=live.tracks;
+  activeListenerCount=live.listenerCount;activeListenerCountPartial=live.partial;
+  const signature=JSON.stringify([live.tracks,live.listenerCount,live.partial,[...live.keys].sort()]);
+  if(signature!==lastLiveRenderSignature){
+    lastLiveRenderSignature=signature;
+    paintLiveListening(); // only the live mount, never the player or history cards
+  }
+}
+async function refreshLiveSource(source){
+  const seq=(liveSourceSequence.get(source.origin)||0)+1;
+  liveSourceSequence.set(source.origin,seq);
+  const liveRaw=await listeningFetch(source,'/api/active-streams?summary=1',4000);
+  // Never overwrite a newer SSE-triggered read with an older polling result.
+  if(liveSourceSequence.get(source.origin)!==seq)return;
+  const legacy=Array.isArray(liveRaw),live=legacy?liveRaw:arr(liveRaw?.tracks);
+  liveSourceSnapshots.set(source.origin,{origin:source.origin,live,
+    liveKeys:legacy?live:(arr(liveRaw?.keys).length?arr(liveRaw.keys):live),
+    liveOk:liveRaw!==null,partial:legacy||liveRaw===null,
+    listenerCount:legacy?live.length:Math.max(0,Number(liveRaw?.listener_count)||0)});
+  applyLiveSnapshots();
+}
+async function refreshActiveStreams({force=false,localOnly=false}={}){
+  if((!force&&document.hidden)||parse().a!=='listened')return;
+  if(liveBusy&&!localOnly)return;
+  if(!localOnly)liveBusy=true;
   const button=document.querySelector('#liveListeningMount .live-refresh');
-  if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.title='Refreshing currently streaming';}
+  if(button&&!localOnly){button.disabled=true;button.setAttribute('aria-busy','true');button.title='Refreshing currently streaming';}
   try{
     const sources=await listeningSources();
-    const responses=await Promise.all(sources.map(async source=>{
-      const liveRaw=await listeningFetch(source,'/api/active-streams?summary=1',6500);
-      // Older peers return arrays instead of summary objects.
-      const legacy=Array.isArray(liveRaw),live=legacy?liveRaw:arr(liveRaw?.tracks);
-      return {origin:source.origin,live,liveKeys:legacy?live:(arr(liveRaw?.keys).length?arr(liveRaw.keys):live),
-        liveOk:liveRaw!==null,partial:legacy||liveRaw===null,
-        listenerCount:legacy?live.length:Math.max(0,Number(liveRaw?.listener_count)||0)};
-    }));
-    const live=summarizeLiveStreams(responses);
-    activeListeningKeys=live.keys;activeStreamTracks=live.tracks;
-    activeListenerCount=live.listenerCount;activeListenerCountPartial=live.partial;
-    paintLiveListening(); // recent grid is not destroyed on live refresh
+    if(!localOnly){
+      const allowed=new Set(sources.map(s=>s.origin));
+      for(const key of liveSourceSnapshots.keys())if(!allowed.has(key))liveSourceSnapshots.delete(key);
+    }
+    const now=Date.now();
+    const targets=(localOnly?sources.filter(s=>!s.base):sources).filter(source=>{
+      if(source.base && !force && now-(lastLivePeerPoll.get(source.origin)||0)<8000)return false;
+      if(source.base)lastLivePeerPoll.set(source.origin,now);
+      return true;
+    });
+    await Promise.all(targets.map(refreshLiveSource));
   }catch{}finally{
-    liveBusy=false;
-    const current=document.querySelector('#liveListeningMount .live-refresh');
-    if(current){current.disabled=false;current.removeAttribute('aria-busy');current.title='Refresh currently streaming';}
+    if(!localOnly){
+      liveBusy=false;
+      const current=document.querySelector('#liveListeningMount .live-refresh');
+      if(current){current.disabled=false;current.removeAttribute('aria-busy');current.title='Refresh currently streaming';}
+    }
   }
+}
+function managePresenceEvents(){
+  if(parse().a!=='listened'||document.hidden){liveEventStream?.close();liveEventStream=null;return;}
+  if(liveEventStream||liveEventStreamFailed||!('EventSource' in window))return;
+  const stream=new EventSource('/api/presence/events');
+  liveEventStream=stream;
+  stream.addEventListener('changed',()=>{
+    if(parse().a==='listened'&&!document.hidden){
+      // Debounce a burst of near-simultaneous playback starts/stops.
+      const now=Date.now(),delay=Math.max(0,350-(now-liveRefreshRequestedAt));
+      liveRefreshRequestedAt=now+delay;
+      setTimeout(()=>void refreshActiveStreams({force:true,localOnly:true}),delay);
+    }
+  });
+  stream.onerror=()=>{
+    // Cloudflare Workers and older peers do not provide this gateway stream.
+    // Close rather than continuously retry a 404; 5s polling remains active.
+    stream.close();if(liveEventStream===stream)liveEventStream=null;
+    liveEventStreamFailed=true;
+    // Retry eventually after transient disconnects. Unsupported Cloudflare
+    // Workers incur at most one small retry per minute while viewing LIVE.
+    setTimeout(()=>{liveEventStreamFailed=false;managePresenceEvents();},60000);
+  };
 }
 function activeStreamSong(row){
   const server=registeredPeerOrigin(row.origin);
@@ -1522,10 +1593,10 @@ function activeStreamSong(row){
 }
 function liveSongCard(data){
   const {row,t,title,artist,cover}=data;
-  const count=row.listeners>1?` title="${row.listeners} active playback sessions"`:'';
+  const count=Math.max(1,Number(row.listeners)||1);
   return `<${t?'button':'div'} class="tile sq song live-track"${t?` data-id="${esc(t.id)}"`:''}>${art(cover,title)}
     <b>${esc(title)}</b><span class="muted">${esc(artist)}</span>
-    <span class="live-track-status"${count}><img src="/streaming.png" alt="" aria-hidden="true">Streaming</span></${t?'button':'div'}>`;
+    <span class="live-track-status"><img src="/streaming.png" alt="" aria-hidden="true">Streaming <span class="live-track-count" title="${count} active playback session${count===1?'':'s'}" aria-label="${count} active playback session${count===1?'':'s'}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"/></svg><span>${count.toLocaleString()}</span></span></span></${t?'button':'div'}>`;
 }
 function listenerBadge(){
   const label=activeListenerCount.toLocaleString()+ (activeListenerCountPartial?'+':'');
@@ -1591,15 +1662,25 @@ function recentListView(el){
   // than in the global sticky search bar.
   $('#subbar').hidden=true;
   const tabs=`<nav class="listened-tabs" aria-label="Listening activity"><a href="#listened"${streaming?'':' aria-current="page"'}>Recently listened</a><a href="#listened/streaming"${streaming?' aria-current="page"':''}>Currently streaming</a></nav>`;
+  managePresenceEvents();
   el.innerHTML=`<h1>Recently listened</h1><p class="muted" style="margin-top:0">Latest 50 confirmed plays across this WASP server and connected peers · updates every 5 seconds</p>`+
     tabs+`<div id="liveListeningMount">${streaming?streamingView():livePreview()}</div>`+
     (streaming?'':`<div class="recent-list-divider"></div><div id="recentListeningMount">${recentSongsGrid()}</div>`);
 }
 setInterval(()=>{if(parse().a==='listened'&&parse().arg.split('/')[0]!=='streaming')void refreshRecentListens();},5000);
-// Live section refreshes independently: immediately when opened, periodically
-// while viewing the streaming tab, or by the explicit refresh control.
-setInterval(()=>{if(parse().a==='listened'&&parse().arg.split('/')[0]==='streaming')void refreshActiveStreams();},30000);
+// All live views reconcile every five seconds, independently of the timeline.
+// The Docker/native gateway also pushes immediate change notifications via SSE;
+// direct Cloudflare Workers and older peers automatically use this fallback.
+setInterval(()=>{if(parse().a==='listened')void refreshActiveStreams();},5000);
+document.addEventListener('visibilitychange',()=>{
+  managePresenceEvents();
+  if(!document.hidden&&parse().a==='listened'){
+    void refreshActiveStreams({force:true});
+    if(parse().arg.split('/')[0]!=='streaming')void refreshRecentListens();
+  }
+});
 setInterval(updateRelativeListenTimes,30000);
+window.addEventListener('hashchange',managePresenceEvents);
 window.addEventListener('resize',()=>{if(parse().a==='listened' && parse().arg!=='streaming'){
   // A resize changes how many covers fit in the single-row preview.
   paintLiveListening();

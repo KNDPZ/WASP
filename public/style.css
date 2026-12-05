@@ -1451,3 +1451,7 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .recent-catalogue-refresh:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:50%}
 .recent-catalogue-refresh[aria-busy="true"]{cursor:progress}
 @media(prefers-reduced-motion:no-preference){.recent-catalogue-refresh[aria-busy="true"] img{animation:wasp-live-refresh-spin 1.25s linear infinite}}
+
+/* v18.6 — per-song anonymous concurrent listeners; no extra card/tiles. */
+.live-track-count{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text,#eee);font-weight:700}
+.live-track-count svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

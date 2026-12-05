@@ -49,7 +49,8 @@ test('18.5.0c listing refresh waits for no active-stream request and updates onl
  const helpers=source.slice(start,end);
  const requested=[],events=[];
  const context={
-   recentBusy:false,liveBusy:false,recentListens:[],activeListeningKeys:new Set(),activeStreamTracks:[],activeListenerCount:0,activeListenerCountPartial:false,
+   recentBusy:false,liveBusy:false,recentListens:[],recentSourceEvents:new Map(),activeListeningKeys:new Set(),activeStreamTracks:[],activeListenerCount:0,activeListenerCountPartial:false,
+   recentSessionKey:'wasp-test',sessionStorage:{setItem:()=>{}},
    document:{hidden:false,querySelector:()=>({innerHTML:'',isConnected:true}),querySelectorAll:()=>[]},
    parse:()=>({a:'listened',arg:''}),
    fetch:async url=>{

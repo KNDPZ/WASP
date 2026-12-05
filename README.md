@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-5-0D-LOADING-ANIMATIONS.md">Latest feature guide (v18.5.0d)</a>
+    <a href="docs/V18-6-0-REALTIME-LISTENING.md">Latest feature guide (v18.6.0)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source version: v18.5.0d — Loading Animations & Refresh Icon.** See the [v18.5.0d update guide](docs/V18-5-0D-LOADING-ANIMATIONS.md) or the [feature documentation links below](#feature-documentation).
+**Current source version: v18.6.0 — Real-Time Listening Presence.** See the [v18.6.0 update guide](docs/V18-6-0-REALTIME-LISTENING.md) or the [feature documentation links below](#feature-documentation).
 
 
 ## Administrator login and security warning
@@ -133,6 +133,12 @@ These are **direct links to the documentation bundled with the repository**. The
 
 <!-- Release documentation convention: newest two major/minor version families use visible Area/Guide tables (newest first); move older families into collapsible details below. -->
 
+### v18.6 — Real-Time Listening Presence
+
+| Area | Guide |
+|---|---|
+| v18.6.0 — Real-Time Listening Presence | [Live session updates, per-song listener counts and cached history](docs/V18-6-0-REALTIME-LISTENING.md) |
+
 ### v18.5 — Search performance and telemetry presentation
 
 | Area | Guide |
@@ -143,7 +149,9 @@ These are **direct links to the documentation bundled with the repository**. The
 | v18.5.0a — Sidebar Release Marquee | [Scrolling version and release title above the sidebar credits](docs/V18-5-0A-SIDEBAR-RELEASE-MARQUEE.md) |
 | v18.5.0 — Search Performance Optimization | [Debounced search, cached metadata and more efficient catalogue rendering](docs/V18-5-0-SEARCH-PERFORMANCE.md) |
 
-### v18.4 — Recovery, storage, collection and telemetry improvements
+<details>
+<summary>v18.4 — Recovery, storage, collection and telemetry improvements</summary>
+
 
 | Area | Guide |
 |---|---|
@@ -156,6 +164,8 @@ These are **direct links to the documentation bundled with the repository**. The
 | v18.4.0d — Playlist Track Location Repair | [Find and repair references to relocated local recordings](docs/V18-4-0D-PLAYLIST-LOCAL-TRACK-LOCATIONS.md) |
 | v18.4.0c — Music Folder Refresh | [Refresh and rescan existing mounted music folders](docs/V18-4-0C-MUSIC-FOLDER-REFRESH.md) |
 | v18.4.0 — Recovery, cleanup & DMX delivery | [Telemetry recovery, duplicate safeguards, scan progress and request delivery](docs/V18-4-0-RECOVERY-CLEANUP-DMX.md) |
+
+</details>
 
 ### Earlier WASP features
 

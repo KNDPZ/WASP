@@ -6,6 +6,7 @@ import {parseFile} from 'music-metadata';
 import {parseFileTags} from '../src/file-metadata.js';
 import {proxyToWorker} from './proxy.mjs';
 import {createPeerRelay} from './peer-relay.mjs';
+import {createLivePresenceHub} from './live-presence.mjs';
 import {folderFallbackCover} from './folder-art.mjs';
 import {unchanged,loadFileIndex,saveFileIndex} from './file-index-cache.mjs';
 import {createOfflineMetadata} from './offline-metadata.mjs';
@@ -31,6 +32,7 @@ const catalogue=new Map(), covers=new Map();
 const cacheFile=process.env.WASP_FOLDER_INDEX_CACHE||'/app/.wrangler/state/folder-index-v183.json';
 let persisted=await loadFileIndex(cacheFile);
 const peerRelay=createPeerRelay({worker});
+const livePresence=createLivePresenceHub();
 const supported=/\.(mp3|flac|m4a|mp4|ogg|opus|wav|aac)$/i;
 async function picardFromFile(full,size){if(!/\.mp3$/i.test(full))return {};let fd;try{fd=await fs.promises.open(full,'r');const len=Math.min(size,6*1024*1024);const buf=Buffer.allocUnsafe(len);const {bytesRead}=await fd.read(buf,0,len,0);return parseFileTags(buf.subarray(0,bytesRead));}catch{return {};}finally{await fd?.close().catch(()=>{});}}
 function fileId(p){return 'folder-'+crypto.createHash('sha1').update(p).digest('hex');}
@@ -232,6 +234,31 @@ async function payloadHash(file,size){
 }
 const server=http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
+ // Only the local Docker/native gateway supports SSE; Cloudflare falls back to polling.
+ if(u.pathname==='/api/presence/events'){
+   if(req.method!=='GET'){res.writeHead(405);res.end();return;}
+   livePresence.subscribe(req,res);return;
+ }
+ // Confirm events with the Worker's normal validation/database transaction
+ // BEFORE telling connected viewers that presence changed. Never broadcast IDs.
+ if(u.pathname==='/api/active-streams' && req.method==='POST'){
+   try{
+     let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>1024)throw Error('Payload too large');}
+     const response=await fetch(worker+'/api/active-streams',{
+       method:'POST',headers:{'content-type':'application/json'},body:raw,
+       signal:AbortSignal.timeout(6500),cache:'no-store'});
+     const payload=await response.text();
+     res.writeHead(response.status,{'content-type':'application/json','cache-control':'no-store'});
+     res.end(payload);
+     if(response.ok){
+       const result=JSON.parse(payload);
+       if(result?.ok===true)livePresence.observed(JSON.parse(raw));
+     }
+   }catch(error){
+     if(!res.headersSent){res.writeHead(error.message==='Payload too large'?413:502,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({error:'Presence update unavailable'}));}
+   }
+   return;
+ }
  if(await offline.handle(req,res,u))return;
  if(u.pathname==='/_internal/metadata-audio-hash'&&req.method==='GET'){
    if(!secret||req.headers['x-scanner-secret']!==secret){res.writeHead(403);res.end();return;}

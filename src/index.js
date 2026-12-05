@@ -24,8 +24,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.5.0d";
-const BUILD_LABEL = "Loading Animations & Refresh Icon";
+const BUILD_VERSION = "18.6.0";
+const BUILD_LABEL = "Real-Time Listening Presence";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2003,6 +2003,23 @@ async function serveLyrics(env, url) {
 }
 
 const routingDemandCache=new WeakMap();
+const liveSummaryCache=new WeakMap();
+const recentHistoryCache=new WeakMap();
+// Coalesce concurrent reads within an isolate. Short TTLs prevent expensive D1
+// reads per viewer without allowing stale live-presence data to linger.
+async function sharedListeningRead(DB,map,ttlMs,read){
+  const now=Date.now(),old=map.get(DB);
+  if(old && old.value!==undefined && old.expires>now)return old.value;
+  if(old?.promise)return old.promise;
+  const entry={value:undefined,expires:0,promise:null};
+  map.set(DB,entry);
+  entry.promise=read().then(value=>{
+    if(map.get(DB)===entry){entry.value=value;entry.expires=Date.now()+ttlMs;entry.promise=null;}
+    return value;
+  },error=>{if(map.get(DB)===entry)map.delete(DB);throw error;});
+  return entry.promise;
+}
+
 const TRACK_COLS = `t.id, t.title, t.artist, t.artists, t.album, t.track_no, t.duration, t.plays, t.created_at,
   COALESCE(SUM(r.kind = 'heart'), 0) AS hearts, COALESCE(SUM(r.kind = 'like'), 0) AS likes, COALESCE(SUM(r.kind = 'dislike'), 0) AS dislikes`;
 
@@ -2148,6 +2165,7 @@ async function recordListen(env,{track_id,origin='',remote_id='',title='',artist
   const writes=[counter,recent];
   if(!relayed)writes.push(DB.prepare(`INSERT OR IGNORE INTO telemetry_events(origin_id,event_id,played_at,track_id,title,artist,album,duration) VALUES(?,?,?,?,?,?,?,?)`).bind(local,eventId,playedAt,clean(track_id,160),clean(title,200),clean(artist,200),clean(album,200),Math.max(0,Math.min(86400,Number(duration)||0))));
   const result=await DB.batch(writes);const inserted=Number(result[0]?.meta?.changes??result[0]?.changes??0)>0;
+  if(inserted)recentHistoryCache.delete(DB);
   if(inserted&&Math.random()<0.02)await DB.prepare("DELETE FROM recent_listens WHERE id IN (SELECT id FROM recent_listens ORDER BY played_at DESC LIMIT -1 OFFSET 1000)").run().catch(()=>{});
   return inserted;
 }
@@ -2655,6 +2673,9 @@ async function api(req, env, url, ctx) {
     }}
     return json([...mapping.values()],200,{"cache-control":"no-store"});
   }
+  // The streaming event transport is served by the Docker/native Node gateway.
+  // Cloudflare Workers use the bounded, five-second polling fallback instead.
+  if(path==='/api/presence/events')return json({error:'Use active-streams polling on this host'},404);
   // Anonymous live playback. A session is an ephemeral random tab ID; never
   // use cookies, account data, network addresses or user identifiers here.
   if(path==="/api/active-streams" && m==="GET"){
@@ -2670,18 +2691,20 @@ async function api(req, env, url, ctx) {
     if(url.searchParams.get('summary')==='1'){
       // A separate aggregate provides a *complete* listener count, even when
       // the song list is capped. Never expose session IDs or account details.
-      const [tally,rows,keys]=await Promise.all([
-        DB.prepare('SELECT COUNT(*) AS total FROM active_streams WHERE expires_at>?').bind(now).first(),
-        DB.prepare(`SELECT origin,track_id,COUNT(*) AS listeners,
-          MAX(CASE WHEN started_at>0 THEN started_at ELSE expires_at-${STREAM_TTL_MS} END) AS started_at
-          FROM active_streams WHERE expires_at>? GROUP BY origin,track_id
-          ORDER BY started_at DESC,origin,track_id LIMIT 30`).bind(now).all(),
-        // Legacy Recently listened streaming icons must still work for songs
-        // outside the 30-card UI cap. Never return per-listener session IDs.
-        DB.prepare(`SELECT origin,track_id FROM active_streams
-          WHERE expires_at>? GROUP BY origin,track_id LIMIT 1000`).bind(now).all(),
-      ]);
-      return json({listener_count:Number(tally?.total)||0,tracks:rows.results,keys:keys.results},200,{"cache-control":"no-store"});
+      const summary=await sharedListeningRead(DB,liveSummaryCache,1250,async()=>{
+        const [tally,rows,keys]=await Promise.all([
+          DB.prepare('SELECT COUNT(*) AS total FROM active_streams WHERE expires_at>?').bind(now).first(),
+          DB.prepare(`SELECT origin,track_id,COUNT(*) AS listeners,
+            MAX(CASE WHEN started_at>0 THEN started_at ELSE expires_at-${STREAM_TTL_MS} END) AS started_at
+            FROM active_streams WHERE expires_at>? GROUP BY origin,track_id
+            ORDER BY started_at DESC,origin,track_id LIMIT 30`).bind(now).all(),
+          // Keys beyond the 30-song cap keep history markers accurate.
+          DB.prepare(`SELECT origin,track_id FROM active_streams
+            WHERE expires_at>? GROUP BY origin,track_id LIMIT 1000`).bind(now).all(),
+        ]);
+        return {listener_count:Number(tally?.total)||0,tracks:rows.results,keys:keys.results};
+      });
+      return json(summary,200,{"cache-control":"no-store"});
     }
     // Keep the legacy array API intact for older v15.0.7/v15.0.8 clients.
     const rows=(await DB.prepare(`SELECT origin,track_id FROM active_streams
@@ -2696,6 +2719,7 @@ async function api(req, env, url, ctx) {
     if(action==='stop'){
       // Only stop this tab's currently reported track; no listener identity.
       await DB.prepare('DELETE FROM active_streams WHERE session_id=?').bind(sessionId).run();
+      liveSummaryCache.delete(DB);routingDemandCache.delete(DB);
       return json({ok:true});
     }
     if(action!=='playing')return json({error:'Unknown playback state'},400);
@@ -2716,12 +2740,14 @@ async function api(req, env, url, ctx) {
         THEN active_streams.started_at ELSE excluded.started_at END,
       origin=excluded.origin,track_id=excluded.track_id,expires_at=excluded.expires_at`)
       .bind(sessionId,origin,trackId,now+STREAM_TTL_MS,now).run();
+    liveSummaryCache.delete(DB);routingDemandCache.delete(DB);
     // Low-frequency deletion, not a write on every read or heartbeat.
     if(Math.random()<0.03)await DB.prepare('DELETE FROM active_streams WHERE expires_at<?').bind(Date.now()).run();
     return json({ok:true});
   }
   if(path==="/api/recent-listens" && m==="GET"){
-    const rows=(await DB.prepare("SELECT r.track_id,r.origin,r.remote_id,r.title,r.artist,r.album,r.cover_url,r.played_at,COALESCE(t.plays,p.plays,0) AS plays FROM recent_listens r LEFT JOIN tracks t ON r.origin='' AND t.id=r.track_id LEFT JOIN peer_listens p ON r.origin<>'' AND p.remote_id=r.remote_id AND p.origin=r.origin ORDER BY r.played_at DESC LIMIT 50").all()).results;
+    const rows=await sharedListeningRead(DB,recentHistoryCache,4000,async()=>(
+      await DB.prepare("SELECT r.track_id,r.origin,r.remote_id,r.title,r.artist,r.album,r.cover_url,r.played_at,COALESCE(t.plays,p.plays,0) AS plays FROM recent_listens r LEFT JOIN tracks t ON r.origin='' AND t.id=r.track_id LEFT JOIN peer_listens p ON r.origin<>'' AND p.remote_id=r.remote_id AND p.origin=r.origin ORDER BY r.played_at DESC LIMIT 50").all()).results);
     return json(rows,200,{"cache-control":"no-store"});
   }
   // Local-only scanner authentication. This secret is never configured on the production Worker.

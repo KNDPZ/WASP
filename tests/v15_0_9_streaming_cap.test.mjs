@@ -27,6 +27,8 @@ for(let i=0;i<40;i++)insert.run(uid(i),'',`song${i}`,now+35000,now-100000+i*1000
 // Seven listeners on a song already in the top 30: they increase the count,
 // but never occupy seven additional cards.
 for(let i=40;i<47;i++)insert.run(uid(i),'','song39',now+35000,now+3000);
+// v18.6 in-isolate cache expires after 1.25s for out-of-band DB writers.
+await new Promise(resolve=>setTimeout(resolve,1350));
 let summary=(await request('/api/active-streams?summary=1')).json;
 assert.equal(summary.listener_count,47,'count all playback sessions past thirty');
 assert.equal(summary.tracks.length,30,'never exceed thirty stream cards');
@@ -50,6 +52,7 @@ assert.equal((await request('/api/active-streams','POST',{session_id:session,act
 assert.equal((await request('/api/active-streams?summary=1')).json.listener_count,47);
 // The expiry filter governs both the list and the count.
 sqlite.prepare("UPDATE active_streams SET expires_at=? WHERE track_id='song0'").run(now-100);
+await new Promise(resolve=>setTimeout(resolve,1350));
 summary=(await request('/api/active-streams?summary=1')).json;
 assert.equal(summary.listener_count,46);
 assert.equal(summary.tracks.length,30);
