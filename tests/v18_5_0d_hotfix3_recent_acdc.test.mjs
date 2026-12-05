@@ -76,6 +76,6 @@ test('Recent refresh is independent of player and supports spinner through backg
   assert.match(app,/only the current browse content is replaced, never #audio/);
   assert.match(app, /#subbar[\s\S]*addEventListener\('click'/);
   assert.match(css,/\.recent-catalogue-refresh\[aria-busy="true"\] img\{animation:wasp-live-refresh-spin/);
-  assert.match(html, /style\.css\?v=18\.6\.0/);
-  assert.match(html, /app\.js\?v=18\.6\.0/);
+  assert.match(html, /style\.css\?v=18\.7\.0/);
+  assert.match(html, /app\.js\?v=18\.7\.0/);
 });

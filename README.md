@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-6-0-REALTIME-LISTENING.md">Latest feature guide (v18.6.0)</a>
+    <a href="docs/V18-7-0-MASTER-TRACK-MANAGEMENT.md">Latest feature guide (v18.7.0)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source version: v18.6.0 — Real-Time Listening Presence.** See the [v18.6.0 update guide](docs/V18-6-0-REALTIME-LISTENING.md) or the [feature documentation links below](#feature-documentation).
+**Current source version: v18.7.0 — Master Track Management.** See the [v18.7.0 update guide](docs/V18-7-0-MASTER-TRACK-MANAGEMENT.md) or the [feature documentation links below](#feature-documentation).
 
 
 ## Administrator login and security warning
@@ -133,13 +133,20 @@ These are **direct links to the documentation bundled with the repository**. The
 
 <!-- Release documentation convention: newest two major/minor version families use visible Area/Guide tables (newest first); move older families into collapsible details below. -->
 
+### v18.7 — Master Track Management
+
+| Area | Guide |
+|---|---|
+| v18.7.0 — Master Track Management | [Select and protect an exact-duplicate master; no file or reference migrations](docs/V18-7-0-MASTER-TRACK-MANAGEMENT.md) |
+
 ### v18.6 — Real-Time Listening Presence
 
 | Area | Guide |
 |---|---|
 | v18.6.0 — Real-Time Listening Presence | [Live session updates, per-song listener counts and cached history](docs/V18-6-0-REALTIME-LISTENING.md) |
 
-### v18.5 — Search performance and telemetry presentation
+<details>
+<summary>v18.5 — Search performance and telemetry presentation</summary>
 
 | Area | Guide |
 |---|---|
@@ -148,6 +155,8 @@ These are **direct links to the documentation bundled with the repository**. The
 | v18.5.0b — Eight-Level HIVE Heatmap | [Nine-box legend: zero plays and eight 12.5% activity intervals](docs/V18-5-0B-HIVE-HEATMAP-EIGHT-SHADES.md) |
 | v18.5.0a — Sidebar Release Marquee | [Scrolling version and release title above the sidebar credits](docs/V18-5-0A-SIDEBAR-RELEASE-MARQUEE.md) |
 | v18.5.0 — Search Performance Optimization | [Debounced search, cached metadata and more efficient catalogue rendering](docs/V18-5-0-SEARCH-PERFORMANCE.md) |
+
+</details>
 
 <details>
 <summary>v18.4 — Recovery, storage, collection and telemetry improvements</summary>

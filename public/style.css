@@ -1455,3 +1455,9 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 /* v18.6 — per-song anonymous concurrent listeners; no extra card/tiles. */
 .live-track-count{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text,#eee);font-weight:700}
 .live-track-count svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* v18.7.0 — Master action adjacent to duplicate cleanup, no layout overhaul. */
+.duplicate-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.duplicate-actions .btn{white-space:nowrap;min-height:38px;padding:0 13px}
+.duplicate-master-button[aria-current="true"]{opacity:1;background:var(--accent);color:#131211;border-color:var(--accent);cursor:default;filter:none}
+.duplicate-master-flag{display:inline-block;margin-left:9px;color:var(--accent);font-weight:700;font-size:12px}

@@ -14,7 +14,7 @@ export function duplicateFilenameRow(row,rootList,runtime='docker') {
   const basename=String(row.source_path||'').split('/').pop()||'';
   const count=Number(row.copies)||0;
   const writable=runtime==='docker'&&rootList.some(root=>String(row.source_path||'').startsWith(root+'/'));
-  const reason=count<=1?'No matching SHA-256 copy exists — do not delete':
+  const reason=Number(row.is_master)===1?'Protected master copy':count<=1?'No matching SHA-256 copy exists — do not delete':
     Number(row.plays)>0?'Protected: listening history':
     Number(row.refs)>0?'Protected: playlist or reaction reference':
     Number(row.streaming)>0?'Protected: currently streaming':
@@ -34,8 +34,10 @@ export async function searchFilenameDuplicates(DB,{query,roots=[],runtime='docke
     (SELECT COUNT(*) FROM user_playlist_tracks u WHERE u.track_id=f.track_id)+
     (SELECT COUNT(*) FROM reactions r WHERE r.track_id=f.track_id)+
     (SELECT COUNT(*) FROM user_song_reactions ur WHERE ur.track_id=f.track_id) AS refs,
-    (SELECT COUNT(*) FROM active_streams a WHERE a.origin='' AND a.track_id=f.track_id AND a.expires_at>?) AS streaming
+    (SELECT COUNT(*) FROM active_streams a WHERE a.origin='' AND a.track_id=f.track_id AND a.expires_at>?) AS streaming,
+    CASE WHEN dm.track_id IS NOT NULL THEN 1 ELSE 0 END AS is_master
     FROM file_fingerprints f JOIN tracks t ON t.id=f.track_id
+    LEFT JOIN duplicate_masters dm ON dm.sha256=f.sha256 AND dm.track_id=f.track_id
     WHERE f.source_path LIKE ? ESCAPE '\\' ORDER BY f.source_path LIMIT 151 OFFSET ?`)
     .bind(Date.now(),'%'+safe+'%',start).all()).results||[];
   const filtered=items.filter(r=>r.source_path.split('/').pop().toLowerCase().includes(term.toLowerCase()));

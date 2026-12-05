@@ -2628,7 +2628,7 @@ async function loadDuplicates(){
     const st=result.status||{},pct=st.total?Math.round((st.scanned||0)*100/st.total):0;
     $('#hashScanProgress').value=Math.max(0,Math.min(100,pct));
     $('#hashScanState').textContent=`${st.state||'not_run'} · ${(st.scanned||0).toLocaleString()} / ${(st.total||0).toLocaleString()} files · ${(st.changed||0).toLocaleString()} newly hashed`+(st.error?' · '+st.error:'');
-    $('#duplicateList').innerHTML=result.groups?.length?result.groups.map(g=>`<section class="card" style="background:transparent"><b>${g.qty} identical files</b><p class="muted">SHA-256: <code>${esc(g.sha)}</code></p><table><thead><tr><th>Song</th><th>Source</th><th>Size</th><th>Action</th></tr></thead><tbody>${(g.items||[]).map(item=>`<tr><td>${esc(item.title||item.id)}<br><span class="muted">${esc(item.source_path||item.artist||'')}</span></td><td>${esc(item.source)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px"><button class="btn danger" data-duplicate-delete="${esc(item.id)}" ${item.can_delete?'':'disabled'} title="${esc(item.reason||'Delete this duplicate after confirming a surviving copy')}">Delete duplicate</button>${item.can_delete?'':`<small class="muted" style="max-width:265px;line-height:1.35">${esc(item.reason||'Deletion is not eligible for this file')}</small>`}</div></td></tr>`).join('')}</tbody></table></section>`).join(''):'<p class="muted">No exact duplicates indexed yet. Schedule a scan or scan now.</p>';
+    $('#duplicateList').innerHTML=result.groups?.length?result.groups.map(g=>`<section class="card" style="background:transparent"><b>${g.qty} identical files</b><p class="muted">SHA-256: <code>${esc(g.sha)}</code></p><table><thead><tr><th>Song</th><th>Source</th><th>Size</th><th>Action</th></tr></thead><tbody>${(g.items||[]).map(item=>`<tr><td>${esc(item.title||item.id)}<br><span class="muted">${esc(item.source_path||item.artist||'')}</span></td><td>${esc(item.source)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px"><div class="duplicate-actions"><button class="btn danger" data-duplicate-delete="${esc(item.id)}" ${item.can_delete?'':'disabled'} title="${esc(item.reason||'Delete this duplicate after confirming a surviving copy')}">Delete duplicate</button><button type="button" class="btn ${item.is_master?'':'ghost'} duplicate-master-button" data-duplicate-master="${esc(item.id)}" data-duplicate-sha="${esc(g.sha)}" ${item.is_master?'disabled aria-current="true"':''} title="${item.is_master?'Selected protected master':'Retain this verified exact file as the master'}">${item.is_master?'★ Master':'Make Master'}</button></div>${item.can_delete?'':`<small class="muted" style="max-width:265px;line-height:1.35">${esc(item.reason||'Deletion is not eligible for this file')}</small>`}</div></td></tr>`).join('')}</tbody></table></section>`).join(''):'<p class="muted">No exact duplicates indexed yet. Schedule a scan or scan now.</p>';
   }catch(e){flashMsg('#duplicateMsg',e.message,true);}finally{duplicateRefreshBusy=false;}
 }
 $('#hashScanClear').onclick=async()=>{
@@ -2649,6 +2649,19 @@ $('#hashScanNow').onclick=async()=>{
   if(r.ok)loadDuplicates();
 };
 $('#duplicateList').onclick=async e=>{
+  const master=e.target.closest('button[data-duplicate-master]');
+  if(master){
+    const id=master.dataset.duplicateMaster,sha=master.dataset.duplicateSha;
+    if(!confirm('Keep this verified file as the protected master of its exact SHA-256 group? Other copies will NOT be deleted and their playlist/history references will NOT be transferred yet.'))return;
+    master.disabled=true;
+    try{
+      const r=await post('/api/admin/duplicates/master',{id,sha});
+      const data=await r.json().catch(()=>({}));
+      flashMsg('#duplicateMsg',r.ok?'Master selected and protected. Existing playlist and listening references remain unchanged.':(data.error||'Could not choose master.'),!r.ok);
+      if(r.ok)await loadDuplicates();else master.disabled=false;
+    }catch(error){flashMsg('#duplicateMsg',error.message,true);master.disabled=false;}
+    return;
+  }
   const btn=e.target.closest('button[data-duplicate-delete]');if(!btn)return;
   const id=btn.dataset.duplicateDelete;
   if(!confirm('Permanently delete this exact duplicate from its storage only after verifying a surviving identical copy? Read-only /music files and the last copy are protected. This cannot be undone.'))return;
@@ -2683,7 +2696,7 @@ async function loadFileNameDuplicates(more=false){
     const j=await r.json();if(!r.ok)throw Error(j.error||'Filename lookup failed');
     if(!more)fileNameRows=[];
     fileNameRows.push(...(j.items||[]));fileNameNext=j.next_offset;
-    result.innerHTML=fileNameRows.length?`<table><thead><tr><th>Stored file name</th><th>Exact SHA-256 copies</th><th>Size</th><th>Action</th></tr></thead><tbody>${fileNameRows.map(i=>`<tr class="${Number(i.copies)<=1?'filename-unique':'filename-copy'}" data-filename-id="${esc(i.id)}"><td><b>${esc(i.filename)}</b><small class="muted filename-path">${esc(i.source_path)}</small><small class="muted">${esc(i.title||'')} · ${esc(i.artist||'')}</small></td><td>${Number(i.copies)||0}${Number(i.copies)<=1?' · no duplicate':''}</td><td>${(Number(i.size)||0).toLocaleString()} bytes</td><td><button type="button" class="btn danger" data-filename-delete="${esc(i.id)}" ${i.can_delete?'':'disabled'} title="${esc(i.reason||'Delete verified extra copy')}">Delete</button>${i.reason?`<small class="muted filename-reason">${esc(i.reason)}</small>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No scanned filenames match this search.</p>';
+    result.innerHTML=fileNameRows.length?`<table><thead><tr><th>Stored file name</th><th>Exact SHA-256 copies</th><th>Size</th><th>Action</th></tr></thead><tbody>${fileNameRows.map(i=>`<tr class="${Number(i.copies)<=1?'filename-unique':'filename-copy'}" data-filename-id="${esc(i.id)}"><td><b>${esc(i.filename)}</b>${i.is_master?'<span class="duplicate-master-flag">★ Master</span>':''}<small class="muted filename-path">${esc(i.source_path)}</small><small class="muted">${esc(i.title||'')} · ${esc(i.artist||'')}</small></td><td>${Number(i.copies)||0}${Number(i.copies)<=1?' · no duplicate':''}</td><td>${(Number(i.size)||0).toLocaleString()} bytes</td><td><button type="button" class="btn danger" data-filename-delete="${esc(i.id)}" ${i.can_delete?'':'disabled'} title="${esc(i.reason||'Delete verified extra copy')}">Delete</button>${i.reason?`<small class="muted filename-reason">${esc(i.reason)}</small>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No scanned filenames match this search.</p>';
     const eligible=fileNameRows.filter(x=>x.can_delete).length;
     $('#duplicateFilenameSummary').textContent=`${fileNameRows.length} matching files (${eligible} currently eligible for deletion, ${fileNameRows.filter(x=>x.copies<=1).length} without exact duplicates). Only results shown here are considered.`;
     $('#duplicateFilenameBulk').disabled=eligible===0;

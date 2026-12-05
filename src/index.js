@@ -24,8 +24,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.6.0";
-const BUILD_LABEL = "Real-Time Listening Presence";
+const BUILD_VERSION = "18.7.0";
+const BUILD_LABEL = "Master Track Management";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -297,6 +297,20 @@ async function recordSignedInVoter(DB,info,voter) {
     await DB.prepare('INSERT OR IGNORE INTO user_voter_tokens(user_id,voter) VALUES(?,?)').bind(info.user_id,voter).run();
 }
 
+// v18.7.0: One administrator-selected master per exact-byte SHA-256 group.
+// This is metadata only: selection NEVER deletes files or rewrites playlists,
+// play counts, history or reactions. D1/local SQLite persists the selection.
+const duplicateMasterSchemas=new WeakSet();
+async function ensureDuplicateMasterSchema(DB){
+  if(duplicateMasterSchemas.has(DB))return;
+  await DB.prepare(`CREATE TABLE IF NOT EXISTS duplicate_masters(
+    sha256 TEXT PRIMARY KEY,track_id TEXT NOT NULL,selected_at INTEGER NOT NULL)`).run();
+  duplicateMasterSchemas.add(DB);
+}
+async function masterProtectedTrack(DB,id){
+  await ensureDuplicateMasterSchema(DB);
+  return !!(await DB.prepare('SELECT 1 FROM duplicate_masters WHERE track_id=? LIMIT 1').bind(id).first());
+}
 const initialized = new WeakSet();
 async function init(env) {
   if(initialized.has(env.DB))return;
@@ -4675,6 +4689,7 @@ async function api(req, env, url, ctx) {
     return json({ok:true,request});
   }
   if(path==='/api/admin/duplicates/filenames' && m==='GET'){
+    await ensureDuplicateMasterSchema(DB);
     try{
       const results=await searchFilenameDuplicates(DB,{query:url.searchParams.get('q'),
         roots:writableDuplicateRoots(env.WASP_DUPLICATE_WRITABLE_ROOTS),runtime:env.WASP_RUNTIME,
@@ -4683,6 +4698,9 @@ async function api(req, env, url, ctx) {
     }catch(error){return json({error:String(error.message).slice(0,180)},400);}
   }
   if(path==="/api/admin/duplicates" && m==="GET") {
+    await ensureDuplicateMasterSchema(DB);
+    const masterRows=(await DB.prepare('SELECT sha256,track_id FROM duplicate_masters').all()).results||[];
+    const masters=new Map(masterRows.map(row=>[row.sha256,row.track_id]));
     const status=(await DB.prepare("SELECT value FROM settings WHERE key='fingerprint_status'").first())?.value;
     // Exact-byte duplicates.  Upload objects and server-folder files are distinct
     // storage sources; legacy upload hashes are not repeated on folder rows.
@@ -4696,11 +4714,49 @@ async function api(req, env, url, ctx) {
     const groups=(await DB.prepare(cte+" SELECT d.sha,d.qty,COALESCE(SUM(s.size),0) AS total_bytes FROM dup d JOIN sources s ON s.sha=d.sha GROUP BY d.sha,d.qty ORDER BY d.qty DESC,d.sha LIMIT 100").all()).results;
     const entries=(await DB.prepare(cte+" SELECT s.id,s.sha,s.size,s.source,s.source_path,t.title,t.artist,t.plays, (SELECT COUNT(*) FROM playlist_tracks p WHERE p.track_id=s.id)+(SELECT COUNT(*) FROM user_playlist_tracks u WHERE u.track_id=s.id) AS references_count FROM sources s JOIN dup d ON s.sha=d.sha LEFT JOIN tracks t ON t.id=s.id ORDER BY s.sha,s.source DESC LIMIT 1000").all()).results;
     return json({groups:groups.map(g=>({...g,items:entries.filter(e=>e.sha===g.sha).map(item=>{
-      const eligible=Number(g.qty)>1&&Number(item.plays||0)===0&&Number(item.references_count||0)===0;
+      const is_master=masters.get(g.sha)===item.id;
+      const eligible=!is_master&&Number(g.qty)>1&&Number(item.plays||0)===0&&Number(item.references_count||0)===0;
       const writable=item.source==='folder'&&env.WASP_RUNTIME==='docker'&&writableRoots.some(root=>item.source_path?.startsWith(root+'/'));
-      const reason=Number(g.qty)<=1?'Last copy is protected':Number(item.plays||0)>0?'Cannot delete: this track has listening history':Number(item.references_count||0)>0?'Cannot delete: track is referenced by a playlist':item.source==='folder'&&!writable?'Read-only or not authorized: mount folder read/write AND set WASP_DUPLICATE_WRITABLE_ROOTS':null;
-      return {...item,can_delete:eligible&&(item.source==='upload'||writable),reason};
-    })})),duplicate_count:summary?.duplicates||0,duplicate_groups:summary?.groups||0,status:status?JSON.parse(status):{state:"not_run"},note:"Only eligible, unused web-uploaded duplicates can be deleted. /music is mounted read-only."});
+      const reason=is_master?'Protected master copy (choose another master to change this)':Number(g.qty)<=1?'Last copy is protected':Number(item.plays||0)>0?'Cannot delete: this track has listening history':Number(item.references_count||0)>0?'Cannot delete: track is referenced by a playlist':item.source==='folder'&&!writable?'Read-only or not authorized: mount folder read/write AND set WASP_DUPLICATE_WRITABLE_ROOTS':null;
+      return {...item,is_master,can_delete:eligible&&(item.source==='upload'||writable),reason};
+    })})),duplicate_count:summary?.duplicates||0,duplicate_groups:summary?.groups||0,status:status?JSON.parse(status):{state:"not_run"},note:"Master selection protects one verified copy without moving references or files. Duplicate deletion still follows the existing history, playlist, last-copy and mount-permission restrictions."});
+  }
+  // Master selection is non-destructive. A saved master is immune to the
+  // duplicate cleanup APIs (and ordinary uploaded-track delete). Existing
+  // references on OTHER copies are deliberately NOT migrated in v18.7.0.
+  if(path==='/api/admin/duplicates/master' && m==='POST'){
+    const body=await req.json().catch(()=>({}));
+    const id=String(body.id||'');
+    const sha=String(body.sha||'').toLowerCase();
+    if(!/^[a-f0-9]{64}$/.test(sha)||!(/^[0-9a-f-]{36}$/.test(id)||/^folder-[a-f0-9]{40}$/.test(id)))
+      return json({error:'Select an indexed SHA-256-identical recording.'},400);
+    await ensureDuplicateMasterSchema(DB);
+    const folder=id.startsWith('folder-');
+    const record=folder
+      ?await DB.prepare('SELECT f.track_id AS id,f.sha256 AS sha,f.source_path FROM file_fingerprints f JOIN tracks t ON t.id=f.track_id WHERE f.track_id=? AND f.sha256=?').bind(id,sha).first()
+      :await DB.prepare('SELECT id,hash AS sha FROM tracks WHERE id=? AND hash=?').bind(id,sha).first();
+    if(!record)return json({error:'This recording no longer has the selected SHA-256 fingerprint. Run a fresh scan.'},409);
+    const count=await DB.prepare('SELECT (SELECT COUNT(*) FROM file_fingerprints WHERE sha256=?)+(SELECT COUNT(*) FROM tracks WHERE hash=?) AS n').bind(sha,sha).first();
+    if(Number(count?.n||0)<2)return json({error:'A master can only be chosen from a group with at least two exact copies.'},409);
+    if(folder){
+      // The indexed path must still exist and contain the saved exact bytes.
+      if(env.WASP_RUNTIME!=='docker'||!env.SCANNER_SECRET)return json({error:'Folder master verification requires the Docker music scanner.'},409);
+      const status=await folderTrackAvailability(env,[id]);
+      if(status?.[id]?.available!==true)return json({error:'Selected folder recording is unavailable. Restore the mount or rescan first.'},409);
+      try{
+        const r=await fetch('http://127.0.0.1:8788/_internal/duplicate-survivor-verify',{
+          method:'POST',headers:{'content-type':'application/json','x-scanner-secret':env.SCANNER_SECRET},
+          body:JSON.stringify({id,sha}),signal:AbortSignal.timeout(30000)});
+        if(!r.ok||(await r.json())?.verified!==true)return json({error:'The selected file did not pass the current-byte SHA-256 verification.'},409);
+      }catch{return json({error:'Could not verify the selected file bytes. No master was changed.'},503);}
+    }else{
+      try{if(!(await env.MUSIC.head(id)))return json({error:'Selected uploaded recording is missing from storage.'},409);}
+      catch{return json({error:'Cannot verify the selected upload right now.'},503);}
+    }
+    await DB.prepare(`INSERT INTO duplicate_masters(sha256,track_id,selected_at) VALUES(?,?,?)
+      ON CONFLICT(sha256) DO UPDATE SET track_id=excluded.track_id,selected_at=excluded.selected_at`)
+      .bind(sha,id,Date.now()).run();
+    return json({ok:true,sha,master_id:id,note:'Master protected. No files or playlist/listening references changed.'},200,{'cache-control':'private, no-store'});
   }
   if((x=path.match(/^\/api\/admin\/duplicates\/folder-(?<hashid>[a-f0-9]{40})$/)) && m==='DELETE'){
     const body=await req.json().catch(()=>({}));
@@ -4710,6 +4766,7 @@ async function api(req, env, url, ctx) {
     const row=await DB.prepare(`SELECT f.track_id,f.sha256,f.size,f.source_path,t.plays FROM file_fingerprints f
       JOIN tracks t ON t.id=f.track_id WHERE f.track_id=?`).bind(id).first();
     if(!row)return json({error:'Fingerprint missing; scan the folder again.'},404);
+    if(await masterProtectedTrack(DB,id))return json({error:'This is the selected master copy. Choose another master before cleanup.'},409);
     const roots=String(env.WASP_DUPLICATE_WRITABLE_ROOTS||'').split(',').filter(root=>/^\/(?:music[\w-]*|dmx-(?:auto|manual))$/.test(root)&&root!=='/music');
     if(!roots.some(root=>row.source_path.startsWith(root+'/')))return json({error:'Folder is read-only or not authorized for deletion.'},403);
     const refs=await DB.prepare(`SELECT (SELECT COUNT(*) FROM playlist_tracks WHERE track_id=?)+
@@ -4749,6 +4806,7 @@ async function api(req, env, url, ctx) {
     if(b.confirm!=="delete duplicate")return json({error:"Explicit confirmation required."},400);
     const track=await DB.prepare("SELECT id,hash,size,plays FROM tracks WHERE id=? AND hash IS NOT NULL").bind(x[1]).first();
     if(!track)return json({error:"Only WASP-managed uploaded files can be deleted here. Original /music files stay read-only."},400);
+    if(await masterProtectedTrack(DB,track.id))return json({error:'This is the selected master copy. Choose another master before cleanup.'},409);
     const matches=await DB.prepare("SELECT (SELECT COUNT(*) FROM tracks WHERE hash=?)+(SELECT COUNT(*) FROM file_fingerprints WHERE sha256=?) AS n").bind(track.hash,track.hash).first();
     if((matches?.n||0)<2)return json({error:"No other identical file is available. Refusing deletion."},409);
     // A stale folder fingerprint is not sufficient to justify destroying the
@@ -4954,6 +5012,7 @@ async function api(req, env, url, ctx) {
       // leaves the physical music file behind and breaks playlist playback.
       // Never delete it via the ordinary uploaded-track control.
       if(x[1].startsWith('folder-'))return json({error:'This track is scanned from a music folder. It cannot be removed here; use Music Folders → Refresh to restore missing index records, or review exact duplicates separately.'},409);
+      if(await masterProtectedTrack(DB,x[1]))return json({error:'This recording is the selected duplicate master. Choose another master first.'},409);
       const used=await DB.prepare(`SELECT (SELECT COUNT(*) FROM user_playlist_tracks WHERE track_id=?)+
         (SELECT COUNT(*) FROM playlist_tracks WHERE track_id=?) AS n`).bind(x[1],x[1]).first();
       if(Number(used?.n||0)>0)return json({error:'This recording is used by playlists. Replace those references before deleting the underlying upload.'},409);
