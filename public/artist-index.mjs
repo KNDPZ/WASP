@@ -1,10 +1,11 @@
 // A catalogue-scoped index. Artist pages and badges share one identity map.
 // Keep raw tags intact; group display variants without duplicating song counts.
-import {artistIdentity,artistKeyForTrack,preferredArtistName} from './artist-name.mjs';
+import {artistIdentity,artistKeyForTrack,preferredArtistName,acDcAlbumEvidence} from './artist-name.mjs';
 export function buildArtistIndex(catalogue, peerTracks, artistsOf, normalize, options={}) {
-  const hasAcDc=options.hasAcDc??catalogue.some(t=>artistsOf(t).some(n=>artistIdentity(n)==='ac dc'));
+  const hasAcDc=options.hasAcDc??catalogue.some(t=>artistsOf(t).some(n=>['ac dc','acdc'].includes(artistIdentity(n))));
+  const acdcAlbums=options.acdcAlbums??acDcAlbumEvidence(catalogue,artistsOf);
   const grouped=new Map(),sources=new Map(),coverKeys=new Map(),tracksByNormalized=new Map();
-  const keyOf=(name,track)=>artistKeyForTrack(name,track,hasAcDc);
+  const keyOf=(name,track)=>artistKeyForTrack(name,track,hasAcDc,acdcAlbums);
   const markSource=(name,track)=>{
     const key=keyOf(name,track);if(!key)return;
     let s=sources.get(key);if(!s){s={local:false,peer:false};sources.set(key,s);}
@@ -38,5 +39,5 @@ export function buildArtistIndex(catalogue, peerTracks, artistsOf, normalize, op
   }
   const alphabetical=[...byName.values()].sort((a,b)=>a.name.localeCompare(b.name));
   const newest=[...byName.values()].sort((a,b)=>b.created-a.created||a.name.localeCompare(b.name));
-  return {byName,sources,coverOrigin,tracksByNormalized,alphabetical,newest,hasAcDc,displayByKey,keyOf};
+  return {byName,sources,coverOrigin,tracksByNormalized,alphabetical,newest,hasAcDc,acdcAlbums,displayByKey,keyOf};
 }

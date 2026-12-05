@@ -3,7 +3,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.5.0d";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.5.0d-hf3";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.5.0d";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
@@ -159,10 +159,10 @@ function getArtistIndex() {
 }
 function canonicalArtistKey(name,track){
   const index=getArtistIndex();
-  return artistKeyForTrack(name,track,index.hasAcDc);
+  return artistKeyForTrack(name,track,index.hasAcDc,index.acdcAlbums);
 }
 function displayArtistName(name,track){
-  const index=getArtistIndex(),key=artistKeyForTrack(name,track,index.hasAcDc);
+  const index=getArtistIndex(),key=artistKeyForTrack(name,track,index.hasAcDc,index.acdcAlbums);
   return index.displayByKey.get(key)||name;
 }
 function canonicalArtistLine(track){
@@ -363,15 +363,21 @@ let loadError = "";
 let catalogueRevision = "";
 let lastCatalogueCheck = 0;
 let loadingCatalogue = false;
+let recentRefreshBusy = false;
+function setRecentRefreshBusy(busy){
+  recentRefreshBusy=busy;
+  const button=document.querySelector('#subbar [data-refresh-recent]');
+  if(button){button.disabled=busy;if(busy)button.setAttribute('aria-busy','true');else button.removeAttribute('aria-busy');}
+}
 let peerRevisionSnapshot = new Map();
 const catalogueURL=(path)=>catalogueRevision && catalogueRevision!=="0" ? path+"?v="+encodeURIComponent(catalogueRevision) : path;
 
 const arr = (x) => (Array.isArray(x) ? x : []);
-async function getJson(url) { // { data } or { fail: "what went wrong" }
+async function getJson(url, fresh=false) { // { data } or { fail: "what went wrong" }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
-    const r = await fetch(url, { signal: ctrl.signal });
+    const r = await fetch(url, { signal: ctrl.signal, ...(fresh?{cache:"no-store"}:{}) });
     const j = await r.json().catch(() => undefined);
     if (!r.ok || j === undefined) return { fail: `${url} answered ${r.status}${j && j.error ? ": " + j.error : ""}` };
     return { data: j };
@@ -495,9 +501,11 @@ function dedupeCatalogue(items) {
   for(const group of members.values())for(const t of group)routeCatalogue.set(t.id,group);
   return output;
 }
-async function load() {
-  if(loadingCatalogue)return;
+async function load({background=false,force=false}={}) {
+  if(loadingCatalogue)return false;
   loadingCatalogue=true;
+  const showRecentSpinner=background&&parse().a==='recent';
+  if(showRecentSpinner)setRecentRefreshBusy(true);
   try {
   await refreshDelists();
   try {const r=await fetch("/api/catalog-version",{cache:"no-store"});if(r.ok)catalogueRevision=(await r.json()).revision||"";}catch{}
@@ -511,17 +519,21 @@ async function load() {
   // These fetches stay concurrent for speed. Show the earliest unfinished
   // request, not a completed-count label that may describe a finished stage.
   const bootStages = createBootStageTracker(steps.map(([, label]) => label), (active, completed, total) => {
-    paintBoot(8 + Math.round(72 * completed / total), active);
+    if(!background)paintBoot(8 + Math.round(72 * completed / total), active);
   });
-  paintBoot(6, bootStages.current);
+  if(!background)paintBoot(6, bootStages.current);
   const results = await Promise.all(steps.map(async ([url, label]) => {
     try {
-      return await getJson(["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url);
+      const resolved=["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url;
+      const target=force&&["/api/tracks","/api/playlists"].includes(url)
+        ?resolved+(resolved.includes('?')?'&':'?')+'_refresh='+Date.now():resolved;
+      return await getJson(target,force);
     } finally {
       bootStages.complete(label);
     }
   }));
   const [t, p, s, en] = results;
+  if(background && (t.fail||!Array.isArray(t.data)))throw new Error(t.fail||'Song catalogue refresh unavailable');
   entity = { artist: (en.data && en.data.artist) || {}, album: (en.data && en.data.album) || {}, playlist: (en.data && en.data.playlist) || {} };
   ratedPlaylistCache = arr(en.data?.playlist_meta);
   tracks = arr(t.data); playlists = arr(p.data);
@@ -538,7 +550,7 @@ async function load() {
   peerPlaylists=[];
   loadError = t.fail || p.fail || (t.data && !Array.isArray(t.data) ? "/api/tracks returned something unexpected" : "");
   if (s.data && typeof s.data.name === "string") { site = { ...s.data, ad: s.data.ad || { enabled: false, html: "", height: 340 } }; store.set("site", site); applySite(); }
-  paintBoot(90, "Network peers");
+  if(!background)paintBoot(90, "Network peers");
   try {
     const cache=await fetch("/api/peer-catalogue",{cache:"no-store"});
     if(cache.ok){
@@ -631,16 +643,25 @@ async function load() {
   } catch {}
   applyDelists();
   invalidateArtistIndex();reactableAlbumCache=null;
-  restorePlaybackQueue();
-  paintBoot(100, "Songs, artists and playlists");
-  render();
-  hideBoot();
+  restorePlaybackQueue(); // leaves the current playing queue intact
+  if(!background)paintBoot(100, "Songs, artists and playlists");
+  render(); // only the current browse content is replaced, never #audio or player controls
+  if(!background)hideBoot();
+  return true;
   } catch (e) {
-    loadError = (e && e.message) || String(e);
-    const el = $("#list");
-    if (el) el.innerHTML = errorBox("This page couldn't be shown.", loadError);
-    hideBoot();
-  } finally {loadingCatalogue=false;}
+    if(!background){
+      loadError = (e && e.message) || String(e);
+      const el = $("#list");
+      if (el) el.innerHTML = errorBox("This page couldn't be shown.", loadError);
+      hideBoot();
+    } else console.warn('WASP background catalogue refresh failed:',(e&&e.message)||String(e));
+    return false;
+  } finally {loadingCatalogue=false;if(showRecentSpinner)setRecentRefreshBusy(false);}
+}
+async function refreshRecentlyAdded(){
+  if(loadingCatalogue)return;
+  const ok=await load({background:true,force:true});
+  if(!ok)popup('Refresh unavailable','Could not load newly added songs. Your current music session is unchanged.');
 }
 // Check a cheap one-row revision instead of continuously downloading tracks.
 // When a change is published, the next re-fetch uses a revision-keyed edge cache.
@@ -665,13 +686,13 @@ async function pollCatalogueChanges() {
       peerRevisionSnapshot.set(origin,revision);
     }
   }catch{}
-  if(updated)await load();
+  if(updated)await load({background:true});
 }
 setInterval(pollCatalogueChanges,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollCatalogueChanges();});
 // An admin sync in another tab should refresh the open music view immediately.
 window.addEventListener("storage",event=>{if(event.key==="wasp_peer_sync"){
-  lastCatalogueCheck=0;load();
+  lastCatalogueCheck=0;void load({background:true});
 }});
 window.addEventListener("hashchange",()=>{pollCatalogueChanges();});
 const errorBox = (text, detail) => `<div class="empty"><p>${esc(text)}</p>${detail ? `<details style="margin:12px 0"><summary style="justify-content:center;font-size:14px">Details</summary><p class="muted" style="word-break:break-word">${esc(detail)}</p></details>` : ""}<button class="btn" type="button" data-act="retry">Try again</button></div>`;
@@ -735,7 +756,10 @@ function renderSub(tab, sub) {
   bar.hidden = false;
   bar.setAttribute("aria-label", TABS[tab] || "Sections");
   bar.innerHTML = Object.entries(sm.items).map(([s, sv]) =>
-    `<a href="#${tab}${s === sm.def ? "" : "/" + s}"${s === sub ? ' aria-current="page"' : ""}>${sv}</a>`).join("");
+    `<a href="#${tab}${s === sm.def ? "" : "/" + s}"${s === sub ? ' aria-current="page"' : ""}>${sv}</a>`).join("")+
+    (tab==='recent'&&parse().a==='recent'?`<button type="button" class="recent-catalogue-refresh" data-refresh-recent
+      aria-label="Check for newly added songs" title="Check for newly added songs"
+      ${recentRefreshBusy?'disabled aria-busy="true"':''}><img src="/nav-icons/refresh.png" alt="" aria-hidden="true"></button>`:'');
 }
 const match = (t) => getSearchIndex().matchesTrack(t,query);
 const latest = (l) => Math.max(0, ...l.map((t) => t.created_at));
@@ -1596,7 +1620,7 @@ function artistGrid(el, recent) {
   if (recent && query) {
     // Recently added > Artists is song-search-based, unlike Artists tab's
     // artist-name search. Keep this old behavior without an N×N scan.
-    const subset=buildArtistIndex(tracks.filter(match),[],artistsOf,normalizeRecording,{hasAcDc:index.hasAcDc});
+    const subset=buildArtistIndex(tracks.filter(match),[],artistsOf,normalizeRecording,{hasAcDc:index.hasAcDc,acdcAlbums:index.acdcAlbums});
     entries=subset.newest;
   } else entries=recent?index.newest:index.alphabetical;
   if (searchTokens.length) {
@@ -3055,6 +3079,13 @@ $("#bl").addEventListener("click", () => react("like"));
 $("#bd").addEventListener("click", () => react("dislike"));
 
 // ---------- controls ----------
+// The Recently Added refresh lives in the sticky sub-navigation, not #list.
+// Re-fetch catalogue/peer snapshots without reloading the document or player.
+$("#subbar").addEventListener('click',event=>{
+  const button=event.target.closest('[data-refresh-recent]');
+  if(!button||button.disabled||parse().a!=='recent')return;
+  event.preventDefault();void refreshRecentlyAdded();
+});
 $("#list").addEventListener("click", (e) => {
   const refresh=e.target.closest('[data-refresh-live]');
   if(refresh){e.preventDefault();void refreshActiveStreams({force:true});return;}

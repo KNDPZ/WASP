@@ -1443,3 +1443,11 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .live-refresh[aria-busy="true"]{cursor:progress}
 @media(prefers-reduced-motion:no-preference){.live-refresh[aria-busy="true"] .live-refresh-icon{animation:wasp-live-refresh-spin 1.25s linear infinite}}
 @keyframes wasp-live-refresh-spin{to{transform:rotate(360deg)}}
+
+/* v18.5.0d hotfix 3: silent catalogue refresh in Recently Added subtabs. */
+.recent-catalogue-refresh{appearance:none;display:inline-grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:5px;margin:0 0 0 2px;border:0;background:none;box-shadow:none;cursor:pointer;color:var(--text)}
+.recent-catalogue-refresh img{width:28px;height:28px;display:block;object-fit:contain;transform-origin:center center;transition:filter .15s}
+.recent-catalogue-refresh:hover:not(:disabled) img{filter:brightness(1.15)}
+.recent-catalogue-refresh:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:50%}
+.recent-catalogue-refresh[aria-busy="true"]{cursor:progress}
+@media(prefers-reduced-motion:no-preference){.recent-catalogue-refresh[aria-busy="true"] img{animation:wasp-live-refresh-spin 1.25s linear infinite}}
