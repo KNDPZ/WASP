@@ -1435,11 +1435,11 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .browse-page-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:620px){.browse-page-controls{gap:5px}.browse-page-number,.browse-page-edge{width:33px;height:33px;min-width:33px;font-size:12px}.browse-page-controls .browse-prev,.browse-page-controls .browse-next{padding:7px 10px;font-size:12px}}
 
-/* v18.5.0c — manual live-stream refresh, independent of recent plays. */
-.live-refresh{display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid var(--line2);border-radius:50%;background:transparent;color:var(--accent);font-size:21px;line-height:1;cursor:pointer;transition:border-color .15s,background .15s}
-.live-refresh:hover:not(:disabled){border-color:var(--accent);background:var(--panel2,var(--panel))}
-.live-refresh:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.live-refresh-icon{width:19px;height:19px;display:block;object-fit:contain}
-.live-refresh[aria-busy="true"]{opacity:.55;cursor:progress}
+/* v18.5.0d hotfix — use the artwork itself as the live refresh control. */
+.live-refresh{appearance:none;display:inline-grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;line-height:0;cursor:pointer}
+.live-refresh-icon{width:28px;height:28px;display:block;object-fit:contain;transform-origin:center center;transition:filter .15s}
+.live-refresh:hover:not(:disabled) .live-refresh-icon{filter:brightness(1.12)}
+.live-refresh:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.live-refresh[aria-busy="true"]{cursor:progress}
 @media(prefers-reduced-motion:no-preference){.live-refresh[aria-busy="true"] .live-refresh-icon{animation:wasp-live-refresh-spin 1.25s linear infinite}}
 @keyframes wasp-live-refresh-spin{to{transform:rotate(360deg)}}

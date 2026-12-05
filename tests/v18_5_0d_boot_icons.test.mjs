@@ -57,6 +57,12 @@ test('18.5.0d boot has one bar, stage GIF, and no redundant ring or percentage t
 test('18.5.0d refresh image preserves live-only manual refresh behavior',()=>{
  assert.match(app,/data-refresh-live[^>]*><img class="live-refresh-icon" src="\/nav-icons\/refresh\.png"/);
  assert.match(css,/\.live-refresh\[aria-busy="true"\] \.live-refresh-icon\{animation:wasp-live-refresh-spin/);
+ // The refresh.png artwork itself is the whole 28px control: no surrounding circle.
+ assert.match(css,/\.live-refresh\{[^}]*width:28px;height:28px;[^}]*border:0;border-radius:0;background:none/);
+ assert.match(css,/\.live-refresh-icon\{width:28px;height:28px;/);
+ assert.doesNotMatch(css,/\.live-refresh:hover:not\(:disabled\)\{border-color:/);
+ assert.match(app,/button class="live-refresh"[^>]*data-refresh-live[^>]*aria-label="Refresh currently streaming"/);
+
  assert.match(app,/async function refreshActiveStreams/);
  assert.match(app,/async function refreshRecentListens/);
 });
