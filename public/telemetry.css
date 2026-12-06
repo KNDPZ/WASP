@@ -121,7 +121,7 @@
 @media(max-width:500px){.heatmap-scroll{margin-top:12px}.heatmap-head{align-items:center}.heatmap-head h2{font-size:17px}.heatmap-total strong{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.heat-day{transition:none}}
 
-/* WASP v18.8.0a: rankings iframe follows the same three mobile columns. */
+/* WASP v18.8.0b: rankings iframe follows the same three mobile columns. */
 @media(max-width:760px){
   .browse-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 5px}
   .browse-tile{min-width:0;padding:3px}

@@ -7,15 +7,15 @@ const html=read('public/index.html');
 const css=read('public/style.css');
 const js=read('src/index.js');
 const pkg=JSON.parse(read('package.json'));
-const release='WASP v18.8.0a — Mobile Browser Refinement';
+const release='WASP v18.8.0b — Mobile Player Controls Refinement';
 
 test('release marquee displays the current version and its release title',()=>{
-  assert.equal(pkg.version,'18.8.0a');
-  assert.match(js,/const BUILD_VERSION = "18\.8\.0a"/);
-  assert.match(js,/const BUILD_LABEL = "Mobile Browser Refinement"/);
+  assert.equal(pkg.version,'18.8.0b');
+  assert.match(js,/const BUILD_VERSION = "18\.8\.0b"/);
+  assert.match(js,/const BUILD_LABEL = "Mobile Player Controls Refinement"/);
   assert.equal(html.split(release).length-1,4);
   assert.match(html,/id="sidebarRelease"[^>]*class="sidebar-release"/);
-  assert.match(html,/role="note"\s+aria-label="Current WASP release: WASP v18\.8\.0a — Mobile Browser Refinement"/);
+  assert.match(html,/role="note"\s+aria-label="Current WASP release: WASP v18\.8\.0b — Mobile Player Controls Refinement"/);
   assert.match(html,/<div class="sidebar-release-track" aria-hidden="true">/);
 });
 
@@ -36,9 +36,9 @@ test('marquee is hidden in collapsed sidebar and respects reduced motion',()=>{
 });
 
 test('public cache-busting versions match the release',()=>{
-  assert.match(html,/style\.css\?v=18\.8\.0a/);
-  assert.match(html,/app\.js\?v=18\.8\.0a/);
-  assert.match(read('public/app.js'),/search-index\.mjs\?v=18\.8\.0a/);
-  assert.match(read('public/admin.html'),/admin\.js\?v=18\.8\.0a/);
-  assert.match(read('public/telemetry.html'),/telemetry-view\.js\?v=18\.8\.0a/);
+  assert.match(html,/style\.css\?v=18\.8\.0b/);
+  assert.match(html,/app\.js\?v=18\.8\.0b/);
+  assert.match(read('public/app.js'),/search-index\.mjs\?v=18\.8\.0b/);
+  assert.match(read('public/admin.html'),/admin\.js\?v=18\.8\.0b/);
+  assert.match(read('public/telemetry.html'),/telemetry-view\.js\?v=18\.8\.0b/);
 });

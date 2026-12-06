@@ -1,11 +1,11 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0a';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0b';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0a";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0a";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0a";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0b";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0b";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0b";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -3182,6 +3182,29 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCur
 // Mobile reaction sheet: two-line pull handle opens the Heart/Stars tray.
 // A simple upward swipe on the handle opens it; a downward swipe closes it.
 const reactionHandle=$('#mobileReactionHandle');
+// v18.8.0b: Use the REAL reaction, repeat and playlist controls in the mobile
+// pull-up drawer. On desktop, put them back in their original DOM positions so
+// the desktop layout, click handlers, keyboard behavior and play state stay intact.
+const playerExtras=$('#playerReactions');
+const desktopReactionAnchor=document.createComment('desktop song reactions');
+const desktopRepeatAnchor=document.createComment('desktop repeat position');
+const desktopPlaylistAnchor=document.createComment('desktop add-to-playlist position');
+playerExtras.before(desktopReactionAnchor);
+$('#rep').before(desktopRepeatAnchor);
+$('#playlistAdd').before(desktopPlaylistAnchor);
+function arrangePlayerExtras(){
+  if(mobileNavMedia.matches){
+    $('#player').append(playerExtras);
+    playerExtras.append($('#rep'),$('#playlistAdd'));
+  }else{
+    desktopReactionAnchor.after(playerExtras);
+    desktopRepeatAnchor.after($('#rep'));
+    desktopPlaylistAnchor.after($('#playlistAdd'));
+  }
+  requestAnimationFrame(updatePlayingTitleScroll);
+}
+arrangePlayerExtras();
+mobileNavMedia.addEventListener?.('change',arrangePlayerExtras);
 let suppressReactionClick=false, reactionTouchY=null;
 function setMobileReactionsOpen(open){
   const active=Boolean(open && mobileNavMedia.matches);
@@ -3405,7 +3428,7 @@ function setMobileVolumeOpen(open){
   const active=Boolean(open && mobileNavMedia.matches);
   mobileVolumeWrap.classList.toggle('mobile-volume-open',active);
   $('#mute').setAttribute('aria-expanded',String(active));
-  $('#mute').setAttribute('aria-label',active?'Close volume control':mobileNavMedia.matches?'Volume':'Mute');
+  $('#mute').setAttribute('aria-label',active?'Close volume control':mobileNavMedia.matches?(audio.muted||audio.volume===0?'Volume muted, open volume control':'Open volume control'):'Mute');
 }
 $('#mute').addEventListener('click',()=>{
   if(mobileNavMedia.matches){setMobileVolumeOpen(!mobileVolumeWrap.classList.contains('mobile-volume-open'));return;}
@@ -3417,7 +3440,8 @@ document.addEventListener('pointerdown',event=>{
 mobileNavMedia.addEventListener?.('change',()=>setMobileVolumeOpen(false));
 function paintVol() {
   $("#muteI").innerHTML = `<use href="#i-${audio.muted || audio.volume === 0 ? "mute" : "vol"}"/>`;
-  setTip("#mute",mobileNavMedia.matches?"Volume":audio.muted?"Unmute":"Mute");
+  setTip("#mute",mobileNavMedia.matches?(audio.muted||audio.volume===0?"Muted · Volume":"Volume"):audio.muted?"Unmute":"Mute");
+  if(mobileNavMedia.matches && !mobileVolumeWrap.classList.contains('mobile-volume-open'))$('#mute').setAttribute('aria-label',audio.muted||audio.volume===0?'Volume muted, open volume control':'Open volume control');
 }
 
 // Lyrics: 1st click opens a side panel, 2nd makes it full screen (everything except the player bar), 3rd closes it.
@@ -3433,6 +3457,12 @@ function paintPanels() {
   $("#lybtn").setAttribute("aria-expanded", lyMode !== "closed");
   setTip("#lybtn", lyMode === "closed" ? "Lyrics" : lyMode === "side" ? "Lyrics full screen" : "Close lyrics");
   $("#qbtn").setAttribute("aria-expanded", upOpen);
+  // Mobile panels already have one-tap dismissal in the player; avoid
+  // leaving the optional reaction/volume popovers over the full-screen view.
+  if(mobileNavMedia.matches&&(upOpen||lyMode!=='closed')){
+    setMobileReactionsOpen(false);
+    setMobileVolumeOpen(false);
+  }
 }
 $("#qbtn").addEventListener("click", () => {
   upOpen = !upOpen;

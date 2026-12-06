@@ -1565,7 +1565,7 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 }
 @media(prefers-reduced-motion:reduce){.mobile-nav-toggle span{transition:none}}
 
-/* WASP v18.8.0a — mobile-only browser refinements. Desktop stays unchanged. */
+/* WASP v18.8.0b — mobile-only browser refinements. Desktop stays unchanged. */
 .mobile-reaction-handle,.mobile-panel-close{display:none}
 @media(max-width:760px){
   /* Compact cards across discovery, listening, reaction and playlist grids. */
@@ -1645,3 +1645,85 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
   #list .grid>.tile,#list .live-preview-grid>.tile{padding:2px}
 }
 @media(prefers-reduced-motion:reduce){.player-title-window #pt.player-title-moving{animation:none}}
+
+
+/* WASP v18.8.0b — mobile music-player controls only. Everything here is
+   scoped to the 760px browser breakpoint; desktop player styles are untouched. */
+@media(max-width:760px){
+  /* Row 1: art, title/artist and volume. Row 2: six primary buttons.
+     Row 3: seek bar. Keep the existing nodes and event listeners. */
+  #player.player{
+    display:grid;grid-template-areas:none;
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    grid-template-rows:minmax(58px,auto) 54px auto;
+    gap:5px 2px;align-items:center;
+    padding:12px max(9px,env(safe-area-inset-right)) 9px max(9px,env(safe-area-inset-left));
+  }
+  #player .p-left{grid-area:auto;grid-row:1;grid-column:1/6;display:flex;
+    align-items:center;min-width:0;width:100%;height:100%;max-width:100%;overflow:hidden}
+  #player .p-left .info{display:flex;align-items:center;gap:12px;
+    flex:1 1 auto;min-width:0;width:100%;height:100%;max-width:100%;overflow:hidden}
+  #player .p-left #pc{display:flex;align-items:center;flex:none}
+  #player .p-left #pc .art.lg{width:56px;height:56px;border-radius:9px}
+  #player .p-left .info .txt{display:flex;flex-direction:column;justify-content:center;
+    flex:1 1 auto;min-width:0;max-width:100%;line-height:1.26;overflow:hidden;
+    text-overflow:clip;white-space:nowrap}
+  #player .p-left .info .txt>br{display:none}
+  #player .p-left .player-title-window{width:100%;min-width:0;max-width:100%;overflow:hidden}
+  #player .p-left #pt{font-size:clamp(13px,3.9vw,16px);font-weight:850;line-height:1.4;
+    white-space:nowrap;max-width:none!important;overflow:visible}
+  #player .p-left #pa{font-size:12px;margin:2px 0 0;line-height:1.4;
+    display:block;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #player .p-left #pa:focus-visible{color:var(--accent);text-decoration:underline}
+  #player .p-mid,#player .p-mid .ctl,#player .p-right{display:contents;grid-area:auto}
+  #player .p-mid .ctl .shufwrap{grid-column:1;grid-row:2;justify-self:center}
+  #player .p-mid .ctl #prev{grid-column:2;grid-row:2;justify-self:center}
+  #player .p-mid .ctl #pp{grid-column:3;grid-row:2;justify-self:center;
+    width:52px;height:52px;border-radius:50%}
+  #player .p-mid .ctl #next{grid-column:4;grid-row:2;justify-self:center}
+  #player .p-right #lybtn{grid-column:5;grid-row:2;justify-self:center}
+  #player .p-right #qbtn{grid-column:6;grid-row:2;justify-self:center}
+  #player .p-right .vol{grid-column:6;grid-row:1;justify-self:center;align-self:center}
+  #player .p-mid .seek{grid-column:1/-1;grid-row:3;max-width:none;
+    justify-self:stretch;min-width:0;width:100%;margin-top:3px;gap:8px}
+  #player .p-mid .seek .muted{font-size:12px;white-space:nowrap}
+  #player .p-mid .seek #seek{min-width:0}
+  #player .ib:not(.react){max-width:100%}
+  #player .mobile-reaction-handle{top:-19px}
+  /* Reparented on mobile to the player element so the opened tray is never
+     clipped by the small, overflow-hidden song-title box. */
+  #player #playerReactions{display:none}
+  #player.mobile-reactions-open #playerReactions{display:flex;position:absolute;
+    z-index:25;left:8px;right:8px;bottom:calc(100% + 8px);top:auto;
+    transform:none;width:auto;max-width:none;
+    align-items:center;justify-content:space-evenly;flex-wrap:wrap;
+    column-gap:7px;row-gap:10px;padding:15px 9px 12px;
+    border:1px solid var(--line2);border-radius:15px;background:#292725;
+    box-shadow:0 -12px 30px #0009}
+  #player #playerReactions #bl,#player #playerReactions #bd{display:none}
+  #player #playerReactions #bh{flex:none;min-width:48px;padding:0 3px}
+  #player #playerReactions #playerStars{flex:0 1 auto;min-width:0}
+  #player #playerReactions #rep,#player #playerReactions #playlistAdd{
+    flex:none;display:grid;place-items:center;width:42px;height:42px;min-width:0}
+  #player #playerReactions #repT{top:0;right:0}
+  /* The drawer contains only reactions, repeat and Add to Playlist. */
+  #player #playerReactions .tip::after{display:none}
+  /* Lyric/queue windows are dismissed by their icon in the persistent player;
+     remove the unnecessary title/close bar, highlighted in user screenshots. */
+  #upnext .uph,#lyrics .uph{display:none!important}
+  #upnext,#lyrics,#lyrics.full{padding-top:max(22px,env(safe-area-inset-top))}
+  #upnext #uplist{padding-top:6px}
+  #lyrics.full .lybody{padding:18px 0;text-align:center}
+  /* The volume control remains above its icon; visually reflect zero volume. */
+  #player.mobile-volume-open .vol .volume-slider-wrap{right:-4px;bottom:calc(100% + 9px)}
+  /* Touchscreens shouldn't render hover tooltip bubbles atop player panels. */
+  #player .tip:hover::after{opacity:0}
+}
+@media(max-width:370px){
+  #player.player{gap:4px 0}
+  #player .p-left .info{gap:8px}
+  #player .p-left #pc .art.lg{height:50px;width:50px}
+  #player .p-left #pt{font-size:13px}
+  #player .ib:not(.react){width:42px;height:42px}
+  #player .p-mid .ctl #pp{width:50px;height:50px}
+}
