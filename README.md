@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-8-0-MOBILE-BROWSER-IMPROVEMENT.md">Latest feature guide (v18.8.0)</a>
+    <a href="docs/V18-8-0A-MOBILE-BROWSER-REFINEMENT.md">Latest feature guide (v18.8.0a)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source version: v18.8.0 — Mobile Browser Improvement.** See the [v18.8.0 update guide](docs/V18-8-0-MOBILE-BROWSER-IMPROVEMENT.md), the [v18.7.0c listening-performance guide](docs/V18-7-0C-LISTENED-PERFORMANCE.md), or the [feature documentation links below](#feature-documentation).
+**Current source version: v18.8.0a — Mobile Browser Refinement.** See the [v18.8.0a update guide](docs/V18-8-0A-MOBILE-BROWSER-REFINEMENT.md), the [v18.7.0c listening-performance guide](docs/V18-7-0C-LISTENED-PERFORMANCE.md), or the [feature documentation links below](#feature-documentation).
 
 
 ## Administrator login and security warning
@@ -137,6 +137,7 @@ These are **direct links to the documentation bundled with the repository**. The
 
 | Release | Feature documentation |
 | --- | --- |
+| v18.8.0a — Mobile Browser Refinement | [Mobile Home icon, guest-only navigation, three-column listening/rankings, full-window panels, volume and reaction tray](docs/V18-8-0A-MOBILE-BROWSER-REFINEMENT.md) |
 | v18.8.0 — Mobile Browser Improvement | [Hamburger drawer, three-column artist/playlist cards, compact search header, footer branding, regression testing](docs/V18-8-0-MOBILE-BROWSER-IMPROVEMENT.md) |
 | v18.7.0c — Recently Listened Performance Hotfix | [Indexed recently listened lookup, reduced redraws and peer batching](docs/V18-7-0C-LISTENED-PERFORMANCE.md) |
 

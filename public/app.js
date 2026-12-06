@@ -1,11 +1,11 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0a';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0a";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0a";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0a";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -61,7 +61,7 @@ const store = {
 const audio = $("#audio");
 const TABS = { recent: "Recently added", top: "Most listened", listened: "Recently listened", artists: "Artists", playlists: "Playlists", radio: "Radio", hearts: "Most hearted", stars: "Most starred", user: "My playlists", settings: "Account settings", request: "Request" };
 // Icon assets are the original user-supplied images; dark glyphs get a light CSS treatment.
-const NAV_ICONS = Object.fromEntries(Object.keys(TABS).map((key) => [key, key === "stars" ? "/star.png" : `/nav-icons/${key}.png`]));
+const NAV_ICONS = {home:'/nav-icons/home.webp',...Object.fromEntries(Object.keys(TABS).map((key) => [key, key === "stars" ? "/star.png" : `/nav-icons/${key}.png`]))};
 let sidebarCollapsed = store.get('sidebarCollapsed', false) === true;
 const sidebarTooltip = $('#sidebarHoverTip');
 function hideSidebarTooltip() { if(sidebarTooltip) sidebarTooltip.hidden=true; }
@@ -118,8 +118,7 @@ document.addEventListener('keydown',event=>{
 });
 function updateMobileNavBreakpoint(){
   setMobileNavOpen(false);
-  // Account and My Playlists are discoverable in the mobile menu, even before sign-in.
-  // Desktop retains its original signed-in-only navigation.
+  // Keep guest-only menu entries hidden on both mobile and desktop.
   if(typeof renderNav==='function'){
     const {a}=parse();
     renderNav(a==='artist'||a==='similar'?'artists':a==='playlist'?'playlists':a==='album'?'recent':a);
@@ -805,8 +804,9 @@ function updatePublishNoticeBadges(){
 }
 let lastNavMarkup = null;
 function renderNav(tab) {
-  const markup = Object.entries(TABS).filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated || mobileNavMedia.matches).map(([k, v]) =>
-    `<a class="nav-item" href="#${k}" aria-label="${esc(v)}" data-label="${esc(v)}"${k === tab ? ' aria-current="page"' : ""}><span class="nav-icon-frame" aria-hidden="true"><img class="nav-icon${["hearts","stars"].includes(k) ? " nav-icon-color" : ""}" src="${NAV_ICONS[k]}" alt=""></span><span class="nav-label">${esc(v)}</span></a>`).join("");
+  const entries=mobileNavMedia.matches?[['home','Home'],...Object.entries(TABS)]:Object.entries(TABS);
+  const markup = entries.filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated).map(([k, v]) =>
+    `<a class="nav-item" href="#${k}" aria-label="${esc(v)}" data-label="${esc(v)}"${(k === tab || (k === "home" && tab === "")) ? ' aria-current="page"' : ""}><span class="nav-icon-frame" aria-hidden="true"><img class="nav-icon${["hearts","stars"].includes(k) ? " nav-icon-color" : ""}" src="${NAV_ICONS[k]}" alt=""></span><span class="nav-label">${esc(v)}</span></a>`).join("");
   if(markup!==lastNavMarkup){
     hideSidebarTooltip();
     $("#nav").innerHTML=markup;
@@ -1688,15 +1688,17 @@ function livePreview(){
     const data=activeStreamSong(row);
     return `${data.title} ${data.artist}`.toLowerCase().includes(query);
   }).map(activeStreamSong);
-  // Reserve one last cell for the overflow button when the full active list
-  // doesn't fit a row. The number of cells adapts to available screen width.
+  // Mobile: show exactly the first three active songs; the View all link
+  // sits below rather than consuming one of those three slots.
+  const mobile=mobileNavMedia.matches;
   const width=Math.max(300,$('#list').clientWidth||window.innerWidth-250);
-  const cols=Math.max(2,Math.floor((width+14)/(170+14)));
+  const cols=mobile?3:Math.max(2,Math.floor((width+14)/(170+14)));
   const more=songs.length>cols;
-  const display=more?songs.slice(0,cols-1):songs;
-  const overflow=more?`<a class="live-more-tile" href="#listened/streaming" aria-label="View currently streaming"><span class="live-more-circle" aria-hidden="true"><span>•••</span></span><b>View currently streaming</b></a>`:'';
+  const display=mobile?songs.slice(0,3):more?songs.slice(0,cols-1):songs;
+  const overflow=more?mobile?`<a class="live-mobile-view-all" href="#listened/streaming">View all currently streaming (${songs.length})</a>`:
+    `<a class="live-more-tile" href="#listened/streaming" aria-label="View currently streaming"><span class="live-more-circle" aria-hidden="true"><span>•••</span></span><b>View currently streaming</b></a>`:'';
   return `<section class="live-preview" aria-label="Currently Streaming">${liveSectionHeader(false)}
-    ${songs.length?`<div class="live-preview-grid" style="--live-cols:${cols}">${display.map(liveSongCard).join('')}${overflow}</div>`:
+    ${songs.length?`<div class="live-preview-grid" style="--live-cols:${cols}">${display.map(liveSongCard).join('')}${mobile?'':overflow}</div>${mobile?overflow:''}`:
       '<p class="muted live-empty">No songs are being streamed right now.</p>'}</section>`;
 }
 function streamingView(){
@@ -3177,6 +3179,34 @@ setInterval(async()=>{
   }catch{}
 },15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCurrentReaction();});
+// Mobile reaction sheet: two-line pull handle opens the Heart/Stars tray.
+// A simple upward swipe on the handle opens it; a downward swipe closes it.
+const reactionHandle=$('#mobileReactionHandle');
+let suppressReactionClick=false, reactionTouchY=null;
+function setMobileReactionsOpen(open){
+  const active=Boolean(open && mobileNavMedia.matches);
+  $('#player').classList.toggle('mobile-reactions-open',active);
+  reactionHandle.setAttribute('aria-expanded',String(active));
+  reactionHandle.setAttribute('aria-label',active?'Hide song reactions':'Show song reactions');
+  requestAnimationFrame(updatePlayingTitleScroll);
+}
+reactionHandle.addEventListener('click',()=>{
+  if(suppressReactionClick){suppressReactionClick=false;return;}
+  setMobileReactionsOpen(!$('#player').classList.contains('mobile-reactions-open'));
+});
+reactionHandle.addEventListener('touchstart',event=>{
+  reactionTouchY=event.touches.length===1?event.touches[0].clientY:null;
+},{passive:true});
+reactionHandle.addEventListener('touchend',event=>{
+  if(reactionTouchY===null || !event.changedTouches.length)return;
+  const shift=event.changedTouches[0].clientY-reactionTouchY;
+  reactionTouchY=null;
+  if(Math.abs(shift)>22){
+    suppressReactionClick=true;
+    setMobileReactionsOpen(shift<0);
+  }
+},{passive:true});
+mobileNavMedia.addEventListener?.('change',()=>setMobileReactionsOpen(false));
 // ---------- reactions ----------
 function paintReact() {
   const t=cur(),remote=!!t?.origin;
@@ -3370,10 +3400,24 @@ $("#rep").addEventListener("click", () => {
 const volEl = $("#vol");
 audio.volume = volEl.value = store.get("vol", 1);
 volEl.addEventListener("input", () => { audio.volume = +volEl.value; audio.muted = false; store.set("vol", +volEl.value); paintVol(); });
-$("#mute").addEventListener("click", () => { audio.muted = !audio.muted; paintVol(); });
+const mobileVolumeWrap=$('#player');
+function setMobileVolumeOpen(open){
+  const active=Boolean(open && mobileNavMedia.matches);
+  mobileVolumeWrap.classList.toggle('mobile-volume-open',active);
+  $('#mute').setAttribute('aria-expanded',String(active));
+  $('#mute').setAttribute('aria-label',active?'Close volume control':mobileNavMedia.matches?'Volume':'Mute');
+}
+$('#mute').addEventListener('click',()=>{
+  if(mobileNavMedia.matches){setMobileVolumeOpen(!mobileVolumeWrap.classList.contains('mobile-volume-open'));return;}
+  audio.muted=!audio.muted;paintVol();
+});
+document.addEventListener('pointerdown',event=>{
+  if(mobileVolumeWrap.classList.contains('mobile-volume-open')&&!event.target.closest('.vol'))setMobileVolumeOpen(false);
+});
+mobileNavMedia.addEventListener?.('change',()=>setMobileVolumeOpen(false));
 function paintVol() {
   $("#muteI").innerHTML = `<use href="#i-${audio.muted || audio.volume === 0 ? "mute" : "vol"}"/>`;
-  setTip("#mute", audio.muted ? "Unmute" : "Mute");
+  setTip("#mute",mobileNavMedia.matches?"Volume":audio.muted?"Unmute":"Mute");
 }
 
 // Lyrics: 1st click opens a side panel, 2nd makes it full screen (everything except the player bar), 3rd closes it.
@@ -3384,7 +3428,7 @@ function paintPanels() {
   $("#lyrics").classList.toggle("full", lyMode === "full");
   $("#upnext").classList.toggle("hidden", !upOpen);
   const c = document.body.classList;
-  c.toggle("q-open", lyMode === "side" || (upOpen && lyMode !== "full"));
+  c.toggle("q-open", !mobileNavMedia.matches && (lyMode === "side" || (upOpen && lyMode !== "full")));
   c.toggle("ly-full", lyMode === "full"); c.toggle("up-open", upOpen);
   $("#lybtn").setAttribute("aria-expanded", lyMode !== "closed");
   setTip("#lybtn", lyMode === "closed" ? "Lyrics" : lyMode === "side" ? "Lyrics full screen" : "Close lyrics");
@@ -3393,20 +3437,29 @@ function paintPanels() {
 $("#qbtn").addEventListener("click", () => {
   upOpen = !upOpen;
   try{sessionStorage.setItem('wasp:upnext-open:v1820',upOpen?'1':'0');}catch{}
-  if (upOpen && lyMode === "side") lyMode = "closed"; // a side panel and Up next would not fit together
+  if(upOpen && (mobileNavMedia.matches || lyMode === 'side'))lyMode='closed';
   paintPanels();
 });
+$('#uqx').addEventListener('click',()=>{upOpen=false;paintPanels();});
 $("#lybtn").addEventListener("click", () => {
   const was = lyMode;
-  lyMode = was === "closed" ? "side" : was === "side" ? "full" : "closed";
-  if (lyMode === "side") upOpen = false;
+  lyMode = mobileNavMedia.matches ? (was === 'closed' ? 'full' : 'closed') :
+    was === "closed" ? "side" : was === "side" ? "full" : "closed";
+  if (lyMode !== 'closed' && mobileNavMedia.matches || lyMode === 'side') upOpen = false;
   paintPanels();
   if (was === "closed") loadLyrics(); else if (lyMode === "full") syncLyrics(true);
 });
 $("#lyx").addEventListener("click", () => { lyMode = "closed"; paintPanels(); });
-document.addEventListener("keydown", (e) => { // Esc steps back: full screen -> side panel -> closed
-  if (e.key !== "Escape" || lyMode === "closed" || document.querySelector("dialog[open]")) return;
-  lyMode = lyMode === "full" ? "side" : "closed"; paintPanels();
+mobileNavMedia.addEventListener?.('change',()=>{
+  if(mobileNavMedia.matches && lyMode==='side')lyMode='full';
+  if(mobileNavMedia.matches && lyMode!=='closed')upOpen=false;
+  paintPanels();
+});
+document.addEventListener("keydown", (e) => { // Desktop steps back; mobile closes in one action.
+  if(e.key!=="Escape" || document.querySelector("dialog[open]"))return;
+  if(upOpen && mobileNavMedia.matches){upOpen=false;paintPanels();return;}
+  if(lyMode==='closed')return;
+  lyMode=mobileNavMedia.matches?'closed':lyMode==='full'?'side':'closed';paintPanels();
 });
 
 // ---------- lyrics ----------
@@ -3566,7 +3619,12 @@ $("#loginForm").addEventListener("submit", async (e) => {
 // User playlists, including remote tracks. All actions are explicitly initiated by the signed-in user.
 let currentAccount=null;
 async function refreshAccount(){
+  const beforeAuth=Boolean(currentAccount?.authenticated);
   try {const r=await fetch("/api/me");currentAccount=await r.json();}catch{currentAccount=null;}
+  if(beforeAuth!==Boolean(currentAccount?.authenticated)){
+    const {a}=parse();
+    renderNav(a==='home'?'':a==='artist'||a==='similar'?'artists':a==='playlist'?'playlists':a==='album'?'recent':a);
+  }
   $("#whoami").textContent=currentAccount?.authenticated?currentAccount.username:"Sign In";
   $("#accountMenu").classList.toggle("signed-in",!!currentAccount?.authenticated);
   if(!currentAccount?.authenticated)$("#accountDrop").classList.add("hidden");

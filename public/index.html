@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.8.0">
+<link rel="stylesheet" href="/style.css?v=18.8.0a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -45,11 +45,11 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.8.0 — Mobile Browser Improvement"
-           title="WASP v18.8.0 — Mobile Browser Improvement">
+           aria-label="Current WASP release: WASP v18.8.0a — Mobile Browser Refinement"
+           title="WASP v18.8.0a — Mobile Browser Refinement">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.8.0 — Mobile Browser Improvement</span>
-          <span class="sidebar-release-item">WASP v18.8.0 — Mobile Browser Improvement</span>
+          <span class="sidebar-release-item">WASP v18.8.0a — Mobile Browser Refinement</span>
+          <span class="sidebar-release-item">WASP v18.8.0a — Mobile Browser Refinement</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
@@ -77,7 +77,7 @@
 </div>
 
 <aside id="upnext" class="upnext hidden" aria-label="Up next">
-  <div class="uph"><b>Up next</b><span class="muted" id="uql"></span></div>
+  <div class="uph"><div class="uht"><b>Up next</b><span class="muted" id="uql"></span></div><button class="ib mobile-panel-close" id="uqx" type="button" aria-label="Close up next">×</button></div>
   <div id="uplist"></div>
 </aside>
 
@@ -87,9 +87,10 @@
 </aside>
 
 <div class="player" id="player">
+  <button type="button" id="mobileReactionHandle" class="mobile-reaction-handle" aria-expanded="false" aria-controls="playerReactions" aria-label="Show song reactions"><span></span><span></span></button>
   <div class="p-left">
     <div class="info"><span id="pc"></span><span class="txt"><span class="player-title-window" id="playerTitleWindow"><b id="pt">Nothing playing</b></span><br><a class="muted playing-artists" id="pa" href="#artists" title="Open contributing artists">Pick a song</a><small id="routeStatus" role="status" aria-live="polite"></small></span></div>
-    <div class="reacts">
+    <div class="reacts" id="playerReactions" aria-label="Song reactions">
       <button class="ib react tip" id="bh" data-tip="Heart this song" aria-label="Heart" aria-pressed="false"><svg><use href="#i-heart"/></svg><small id="ch">0</small></button>
       <span id="playerStars" class="player-star-wrap"></span>
       <button class="ib react tip" id="bl" data-tip="Like" aria-label="Like" aria-pressed="false"><svg><use href="#i-up"/></svg><small id="cl">0</small></button>
@@ -116,7 +117,7 @@
   <div class="p-right">
     <button class="ib tip" id="lybtn" data-tip="Lyrics" aria-label="Lyrics" aria-expanded="false" aria-controls="lyrics"><svg><use href="#i-mic"/></svg></button>
     <button class="ib tip" id="qbtn" data-tip="Up next" aria-label="Up next list" aria-expanded="false" aria-controls="upnext"><svg><use href="#i-list"/></svg></button>
-    <div class="vol"><button class="ib tip" id="mute" data-tip="Mute" aria-label="Mute"><svg id="muteI"><use href="#i-vol"/></svg></button><input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div>
+    <div class="vol"><button class="ib tip" id="mute" data-tip="Mute" aria-label="Mute" aria-expanded="false" aria-controls="mobileVolumePopover"><svg id="muteI"><use href="#i-vol"/></svg></button><div class="volume-slider-wrap" id="mobileVolumePopover"><input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div></div>
   </div>
 </div>
 <div id="serverAnnouncements" class="server-announcements" aria-live="polite" aria-label="Server announcements"></div>
@@ -162,6 +163,6 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.8.0" type="module"></script>
+<script src="/app.js?v=18.8.0a" type="module"></script>
 </body>
 </html>
