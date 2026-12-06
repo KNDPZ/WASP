@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.7.0a">
+<link rel="stylesheet" href="/style.css?v=18.7.0b">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -94,6 +94,7 @@
       <div class="tabs sub" role="tablist" aria-label="Duplicate management views">
         <button type="button" class="tab active" id="duplicateExactTab" aria-selected="true">Exact duplicates</button>
         <button type="button" class="tab" id="duplicateFilenameTab" aria-selected="false">File name</button>
+        <button type="button" class="tab" id="duplicateRecycleTab" aria-selected="false">Recycle Bin</button>
       </div>
       <section id="duplicateExactPanel">
       <div class="card">
@@ -115,6 +116,30 @@
         <div id="duplicateList">Open this page to review duplicate groups.</div>
         <p class="msg" id="duplicateMsg" role="status"></p>
       </div>
+      </section>
+      <section id="duplicateRecyclePanel" hidden>
+        <div class="card">
+          <h2>Recycle Bin</h2>
+          <p class="muted">Recoverable cleanup for exact folder duplicates only. Disabled by default. Files are never removed when selecting a Master or consolidating references. Uploads are not eligible for folder recycling.</p>
+          <label class="duplicate-recycle-toggle"><input id="duplicateRecycleEnabled" type="checkbox"> <b>Enable Recycle Bin</b> (off by default)</label>
+          <p class="muted">Recycle storage is configured through the existing Portainer Stack: set <code>WASP_RECYCLE_FOLDER</code> to a writable host directory, mounted inside WASP as <code>/wasp-recycle</code>. To allow moving music, explicitly authorize a writable source using <code>WASP_RECYCLE_WRITABLE_ROOTS</code> and a corresponding read/write music bind. The current read-only music mounts remain protected.</p>
+          <p class="muted" id="duplicateRecycleStatus">Checking mounted recycle storage…</p>
+          <p class="msg" id="duplicateRecycleMsg" role="status"></p>
+        </div>
+        <div class="card">
+          <h2>Recycled files</h2>
+          <p class="muted">Only files deliberately moved here by WASP appear. Missing files are removed from the active list; an audit record is retained. Recovery never overwrites an occupied original path.</p>
+          <p class="muted" id="duplicateRecyclePending" hidden></p>
+          <div style="overflow-x:auto"><table class="duplicate-recycle-table"><thead><tr>
+            <th><button type="button" data-recycle-sort="title">Title</button></th>
+            <th><button type="button" data-recycle-sort="artist">Artist</button></th>
+            <th><button type="button" data-recycle-sort="size">Size</button></th>
+            <th><button type="button" data-recycle-sort="original_path">Original location</button></th>
+            <th><button type="button" data-recycle-sort="created_at">Date deleted</button></th>
+            <th>Recover</th>
+          </tr></thead><tbody id="duplicateRecycleRows"><tr><td colspan="6" class="muted">No recycled files.</td></tr></tbody></table></div>
+          <div class="duplicate-recycle-pages"><span id="duplicateRecyclePageInfo" class="muted"></span><button class="btn ghost" id="duplicateRecyclePrev" type="button" disabled>Previous</button><button class="btn ghost" id="duplicateRecycleNext" type="button" disabled>Next</button></div>
+        </div>
       </section>
       <section id="duplicateFilenamePanel" hidden>
         <div class="card">
@@ -809,6 +834,6 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.7.0a"></script>
+<script type="module" src="/admin.js?v=18.7.0b"></script>
 </body>
 </html>

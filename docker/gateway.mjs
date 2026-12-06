@@ -12,10 +12,11 @@ import {unchanged,loadFileIndex,saveFileIndex} from './file-index-cache.mjs';
 import {createOfflineMetadata} from './offline-metadata.mjs';
 import {validMusicRoot,verifyMusicRoot,readMusicRoots,saveMusicRoots,combinedMusicRoots,optionalDmxDownloadsRoot,scanBaseline} from './music-folders.mjs';
 import {deleteVerifiedFolderDuplicate,allowedDuplicateRoots} from './duplicate-cleanup.mjs';
+import {recycleFile,restoreFile,recycleStorageStatus,initializeRecycleStorage,storedFilesPresent} from './recycle-bin.mjs';
 import {isIP} from 'node:net';
 import {inspectIndexedFile,verifySurvivingBytes} from './track-source-inspection.mjs';
 
-const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(Boolean);
+const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(x=>x&&x!=='/wasp-recycle'&&!x.startsWith('/wasp-recycle/'));
 const dmxDownloadMount=await optionalDmxDownloadsRoot();
 if(dmxDownloadMount&&!baseRoots.includes(dmxDownloadMount)){
   baseRoots.push(dmxDownloadMount);
@@ -306,6 +307,53 @@ const server=http.createServer(async(req,res)=>{
    if(answer?.ok!==true||!Array.isArray(answer.accepted)){respond(502,{error:'Receiver did not acknowledge request IDs.'});return;}
    respond(200,{ok:true,accepted:answer.accepted});
   }catch(e){respond(502,{error:String(e.message||e).slice(0,200)});}return;
+ }
+ // Private, scanner-secret-guarded recycle operations. The public API passes
+ // IDs; filesystem paths are resolved from the server's trusted catalogue.
+ if(u.pathname.startsWith('/_internal/recycle/')&&req.method==='POST'){
+   const send=(status,data)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(data));};
+   if(!secret||req.headers['x-scanner-secret']!==secret){send(403,{error:'Forbidden'});return;}
+   try{
+     let raw='';for await(const part of req){raw+=part;if(raw.length>18000)throw Error('Request too large.');}
+     const body=JSON.parse(raw),configured=!!String(process.env.WASP_RECYCLE_FOLDER||'').trim();
+     const opts={configured,writableRoots:process.env.WASP_RECYCLE_WRITABLE_ROOTS||'',
+       readableRoots:activeRoots()};
+     if(u.pathname==='/_internal/recycle/initialize'){
+       send(200,await initializeRecycleStorage({configured}));return;
+     }
+     if(u.pathname==='/_internal/recycle/status'){
+       send(200,await recycleStorageStatus({configured}));return;
+     }
+     if(u.pathname==='/_internal/recycle/present'){
+       if(!Array.isArray(body.records)||body.records.length>100)throw Error('Invalid recovery records.');
+       send(200,await storedFilesPresent(body.records,{configured}));return;
+     }
+     if(u.pathname==='/_internal/recycle/move'){
+       if(scanning||hashInProgress)throw Error('Wait until music and fingerprint scanning finish.');
+       const source=catalogue.get(body.source_id);
+       if(!source||source.path!==body.original_path)throw Error('The source is not in the current music catalogue.');
+       const master=body.master_id?.startsWith('folder-')?catalogue.get(body.master_id):null;
+       if(master&&master.path!==body.master_path)throw Error('The Master path changed.');
+       if(body.master_id?.startsWith('folder-')&&!master)throw Error('Master is missing from the live catalogue.');
+       if(source.id===body.master_id)throw Error('The Master must never be recycled.');
+       const result=await recycleFile({id:body.recycle_id,full:source.path,sha:body.sha,size:Number(body.size),
+         masterFull:master?.path||'',uploadMaster:body.master_id&&!master},opts);
+       catalogue.delete(source.id);covers.delete(source.id);persisted.tracks.delete(source.id);
+       await saveFileIndex(cacheFile,persisted.tracks,persisted.token);
+       send(200,result);return;
+     }
+     if(u.pathname==='/_internal/recycle/restore'){
+       if(scanning||hashInProgress)throw Error('Wait until scanning finishes.');
+       const result=await restoreFile({id:body.id,name:body.name,original:body.original_path,
+         sha:body.sha,size:Number(body.size)},opts);
+       // Re-index only the original music root; the main audio player does
+       // not reload. Never include recycle storage in active scanner roots.
+       const musicRoot=activeRoots().find(r=>result.restored_path.startsWith(r+'/'));
+       if(musicRoot)void scan(musicRoot).catch(e=>console.error('Recovery re-index failed:',e.message));
+       send(200,{...result,reindex_scheduled:!!musicRoot});return;
+     }
+     send(404,{error:'Unknown recycle operation.'});return;
+   }catch(error){send(409,{error:String(error.message||error).slice(0,220)});return;}
  }
  if(u.pathname==='/_internal/duplicates/delete'&&req.method==='POST'){
   if(!secret||req.headers['x-scanner-secret']!==secret){res.writeHead(403);res.end();return;}

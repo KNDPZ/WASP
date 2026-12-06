@@ -1468,3 +1468,11 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .duplicate-select{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text,#ddd);cursor:pointer}
 .duplicate-select input{accent-color:var(--accent);width:16px;height:16px}
 .duplicate-select:has(input:disabled){opacity:.45;cursor:default}
+
+/* v18.7.0b: compact opt-in recycle storage controls */
+.duplicate-recycle-toggle{display:inline-flex;align-items:center;gap:9px;margin:12px 0}
+.duplicate-recycle-table{width:100%;min-width:750px}
+.duplicate-recycle-table th button{font:inherit;font-weight:700;color:inherit;background:transparent;border:0;cursor:pointer;padding:6px 0}
+.duplicate-recycle-table th button:hover,.duplicate-recycle-table th button:focus-visible{color:var(--accent,#c8f169)}
+.duplicate-recycle-table td{vertical-align:middle;overflow-wrap:anywhere}
+.duplicate-recycle-pages{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px}

@@ -2640,7 +2640,9 @@ async function loadDuplicates(){
     // Preserve only group selections still visible and having a designated Master.
     const eligibleShas=new Set((result.groups||[]).filter(g=>(g.items||[]).some(i=>i.is_master)).map(g=>g.sha));
     for(const sha of consolidationSelected)if(!eligibleShas.has(sha))consolidationSelected.delete(sha);
-    $('#duplicateList').innerHTML=result.groups?.length?result.groups.map(g=>`<section class="card" style="background:transparent"><div class="duplicate-group-heading"><b>${g.qty} identical files</b><label class="duplicate-select"><input type="checkbox" data-consolidation-select="${esc(g.sha)}" ${consolidationSelected.has(g.sha)?'checked':''} ${(g.items||[]).some(i=>i.is_master)?'':'disabled'} aria-label="Select exact-duplicate group for bulk consolidation"> Select</label><button type="button" class="btn ghost" data-duplicate-consolidate="${esc(g.sha)}" ${(g.items||[]).some(i=>i.is_master)?'':'disabled title="Select Make Master before consolidating"'}>Consolidate into Master</button></div><p class="muted">SHA-256: <code>${esc(g.sha)}</code></p><table><thead><tr><th>Song</th><th>Source</th><th>Size</th><th>Action</th></tr></thead><tbody>${(g.items||[]).map(item=>`<tr><td>${esc(item.title||item.id)}<br><span class="muted">${esc(item.source_path||item.artist||'')}</span></td><td>${esc(item.source)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px"><div class="duplicate-actions"><button class="btn danger" data-duplicate-delete="${esc(item.id)}" ${item.can_delete?'':'disabled'} title="${esc(item.reason||'Delete this duplicate after confirming a surviving copy')}">Delete duplicate</button><button type="button" class="btn ${item.is_master?'':'ghost'} duplicate-master-button" data-duplicate-master="${esc(item.id)}" data-duplicate-sha="${esc(g.sha)}" ${item.is_master?'disabled aria-current="true"':''} title="${item.is_master?'Selected protected master':'Retain this verified exact file as the master'}">${item.is_master?'★ Master':'Make Master'}</button></div>${item.can_delete?'':`<small class="muted" style="max-width:265px;line-height:1.35">${esc(item.reason||'Deletion is not eligible for this file')}</small>`}</div></td></tr>`).join('')}</tbody></table></section>`).join(''):'<p class="muted">No exact duplicates indexed yet. Schedule a scan or scan now.</p>';
+    const recycleOn=result.recycle_enabled===true;
+    $('#duplicateList').innerHTML=result.groups?.length?result.groups.map(g=>`<section class="card" style="background:transparent"><div class="duplicate-group-heading"><b>${g.qty} identical files</b><label class="duplicate-select"><input type="checkbox" data-consolidation-select="${esc(g.sha)}" ${consolidationSelected.has(g.sha)?'checked':''} ${(g.items||[]).some(i=>i.is_master)?'':'disabled'} aria-label="Select exact-duplicate group for bulk consolidation"> Select</label><button type="button" class="btn ghost" data-duplicate-consolidate="${esc(g.sha)}" ${(g.items||[]).some(i=>i.is_master)?'':'disabled title="Select Make Master before consolidating"'}>Consolidate into Master</button></div><p class="muted">SHA-256: <code>${esc(g.sha)}</code></p><table><thead><tr><th>Song</th><th>Source</th><th>Size</th><th>Action</th></tr></thead><tbody>${(g.items||[]).map(item=>`<tr><td>${esc(item.title||item.id)}<br><span class="muted">${esc(item.source_path||item.artist||'')}</span></td><td>${esc(item.source)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px"><div class="duplicate-actions"><button class="btn danger" data-duplicate-delete="${esc(item.id)}" ${item.can_delete||item.can_recycle?'':'disabled'} title="${esc(item.reason||'Delete this duplicate after confirming a surviving copy')}">${recycleOn?'Move to Recycle Bin':'Delete duplicate'}</button><button type="button" class="btn ${item.is_master?'':'ghost'} duplicate-master-button" data-duplicate-master="${esc(item.id)}" data-duplicate-sha="${esc(g.sha)}" ${item.is_master?'disabled aria-current="true"':''} title="${item.is_master?'Selected protected master':'Retain this verified exact file as the master'}">${item.is_master?'★ Master':'Make Master'}</button></div>${item.can_delete||item.can_recycle?'':`<small class="muted" style="max-width:265px;line-height:1.35">${esc(item.reason||'Deletion is not eligible for this file')}</small>`}</div></td></tr>`).join('')}</tbody></table></section>`).join(''):'<p class="muted">No exact duplicates indexed yet. Schedule a scan or scan now.</p>';
+  recycleEnabledCached=result.recycle_enabled===true;
   syncConsolidationBulk();
   }catch(e){flashMsg('#duplicateMsg',e.message,true);}finally{duplicateRefreshBusy=false;}
 }
@@ -2746,6 +2748,13 @@ $('#duplicateList').onclick=async e=>{
   }
   const btn=e.target.closest('button[data-duplicate-delete]');if(!btn)return;
   const id=btn.dataset.duplicateDelete;
+  if((await recycleIsEnabled())){
+    if(!confirm('Move this verified duplicate into the mounted Recycle Bin? The Master must survive and all references must already be consolidated. No file will be permanently deleted.'))return;
+    const r=await post('/api/admin/duplicates/recycle/move',{track_id:id,confirm:'move to recycle bin'});
+    const data=await r.json().catch(()=>({}));flashMsg('#duplicateMsg',r.ok?'Duplicate transferred to Recycle Bin.':(data.error||'Recycle refused'),!r.ok);
+    if(r.ok){await loadDuplicates();void loadRecycleItems();refresh();}
+    return;
+  }
   if(!confirm('Permanently delete this exact duplicate from its storage only after verifying a surviving identical copy? Read-only /music files and the last copy are protected. This cannot be undone.'))return;
   const word=prompt('To confirm, type: delete duplicate');if(word!=='delete duplicate')return;
   const r=await fetch('/api/admin/duplicates/'+encodeURIComponent(id),{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({confirm:word})});
@@ -2755,18 +2764,75 @@ $('#duplicateList').onclick=async e=>{
 // v18.4.0f: filename search does not treat numbered file names as proof
 // of duplicate content. Every delete re-enters the existing verified backend.
 let fileNameRows=[],fileNameNext=null,fileNameBusy=false;
+let recycleSort='created_at',recycleDirection='desc',recycleOffset=0,recycleEnabledCached=false;
+async function recycleIsEnabled(){return recycleEnabledCached;}
+async function loadRecycleSettings(){
+  try{
+    const r=await fetch('/api/admin/duplicates/recycle/settings',{cache:'no-store'});
+    const j=await r.json();if(!r.ok)throw Error(j.error||'Storage status unavailable');
+    recycleEnabledCached=j.enabled===true;
+    $('#duplicateRecycleEnabled').checked=recycleEnabledCached;
+    const storage=j.storage||{};
+    $('#duplicateRecycleStatus').textContent=`Mount: ${j.container_path||'/wasp-recycle'} · ${storage.ready?'Ready':storage.reason||'Not configured'} · Authorized writable sources: ${(j.writable_roots||[]).join(', ')||'none'}`;
+  }catch(e){$('#duplicateRecycleStatus').textContent=e.message;}
+}
+async function loadRecycleItems(){
+  const tbody=$('#duplicateRecycleRows');if(!tbody)return;
+  try{
+    const q=new URLSearchParams({sort:recycleSort,direction:recycleDirection,offset:String(recycleOffset)});
+    const r=await fetch('/api/admin/duplicates/recycle/items?'+q,{cache:'no-store'}),j=await r.json();
+    if(!r.ok)throw Error(j.error||'Cannot list recycled files');
+    if(j.storage_warning)flashMsg('#duplicateRecycleMsg',j.storage_warning,true);
+    const pending=j.pending||[];
+    const note=$('#duplicateRecyclePending');note.hidden=!j.pending_count;note.textContent=j.pending_count?`${j.pending_count} interrupted transfer(s) require inspection. Recover available transferred copies below; never re-run a pending transfer automatically.`:'';
+    const viewRows=[...(j.items||[]),...pending];
+    tbody.innerHTML=viewRows.length?viewRows.map(item=>`<tr><td>${esc(item.title)}${item.state==='pending'?' <small class="muted">(interrupted transfer)</small>':''}</td><td>${esc(item.artist)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><small>${esc(item.original_path)}</small></td><td>${new Date(Number(item.created_at)).toLocaleString()}</td><td><button class="btn ghost" type="button" data-recycle-recover="${esc(item.id)}">Recover</button></td></tr>`).join(''):'<tr><td colspan="6" class="muted">No recycled files in this page.</td></tr>';
+    $('#duplicateRecyclePageInfo').textContent=`${j.total} recycled file(s) · showing ${recycleOffset+1}–${Math.min(recycleOffset+(j.items||[]).length,j.total)}`;
+    $('#duplicateRecyclePrev').disabled=recycleOffset===0;
+    $('#duplicateRecycleNext').disabled=recycleOffset+100>=j.total;
+  }catch(e){tbody.innerHTML=`<tr><td colspan="6" class="muted">${esc(e.message)}</td></tr>`;}
+}
+$('#duplicateRecycleEnabled').onchange=async e=>{
+  const checkbox=e.target;checkbox.disabled=true;
+  try{
+    const r=await fetch('/api/admin/duplicates/recycle/settings',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:checkbox.checked})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to update Recycle Bin');
+    flashMsg('#duplicateRecycleMsg',j.enabled?'Recycle Bin enabled. File moves still require authorized writable source mounts.':'Recycle Bin disabled. Previously recycled files remain recoverable.');
+    await loadRecycleSettings();await loadDuplicates();
+  }catch(err){flashMsg('#duplicateRecycleMsg',err.message,true);await loadRecycleSettings();}
+  finally{checkbox.disabled=false;}
+};
+$('#duplicateRecyclePanel').onclick=async e=>{
+  const sort=e.target.closest('[data-recycle-sort]');
+  if(sort){const name=sort.dataset.recycleSort;if(recycleSort===name)recycleDirection=recycleDirection==='asc'?'desc':'asc';else{recycleSort=name;recycleDirection=name==='created_at'||name==='size'?'desc':'asc';}recycleOffset=0;await loadRecycleItems();return;}
+  const btn=e.target.closest('[data-recycle-recover]');if(!btn)return;
+  if(!confirm('Recover this exact file to its original folder? An existing file will NEVER be overwritten.'))return;
+  btn.disabled=true;
+  try{
+    const res=await post('/api/admin/duplicates/recycle/recover',{id:btn.dataset.recycleRecover,confirm:'recover'});
+    const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Recovery failed');
+    flashMsg('#duplicateRecycleMsg','File restored. WASP is re-indexing the original music folder.');await loadRecycleItems();
+  }catch(error){flashMsg('#duplicateRecycleMsg',error.message,true);btn.disabled=false;}
+};
+$('#duplicateRecyclePrev').onclick=()=>{recycleOffset=Math.max(0,recycleOffset-100);loadRecycleItems();};
+$('#duplicateRecycleNext').onclick=()=>{recycleOffset+=100;loadRecycleItems();};
 function duplicateView(which){
-  const files=which==='filename';
-  $('#duplicateExactPanel').hidden=files;
+  const files=which==='filename',recycle=which==='recycle';
+  $('#duplicateExactPanel').hidden=files||recycle;
+  $('#duplicateRecyclePanel').hidden=!recycle;
   $('#duplicateFilenamePanel').hidden=!files;
-  $('#duplicateExactTab').classList.toggle('active',!files);
+  $('#duplicateExactTab').classList.toggle('active',!files&&!recycle);
+  $('#duplicateRecycleTab').classList.toggle('active',recycle);
+  $('#duplicateRecycleTab').setAttribute('aria-selected',String(recycle));
   $('#duplicateFilenameTab').classList.toggle('active',files);
-  $('#duplicateExactTab').setAttribute('aria-selected',String(!files));
+  $('#duplicateExactTab').setAttribute('aria-selected',String(!files&&!recycle));
   $('#duplicateFilenameTab').setAttribute('aria-selected',String(files));
   if(files&&$('#duplicateFilenameQuery').value.trim().length>=2&&!fileNameRows.length)void loadFileNameDuplicates();
+  if(recycle){void loadRecycleSettings();void loadRecycleItems();}
 }
 $('#duplicateExactTab').onclick=()=>duplicateView('exact');
 $('#duplicateFilenameTab').onclick=()=>duplicateView('filename');
+$('#duplicateRecycleTab').onclick=()=>duplicateView('recycle');
 async function loadFileNameDuplicates(more=false){
   if(fileNameBusy)return;
   const q=$('#duplicateFilenameQuery').value.trim(),result=$('#duplicateFilenameResults');
@@ -2778,12 +2844,13 @@ async function loadFileNameDuplicates(more=false){
     const j=await r.json();if(!r.ok)throw Error(j.error||'Filename lookup failed');
     if(!more)fileNameRows=[];
     fileNameRows.push(...(j.items||[]));fileNameNext=j.next_offset;
-    result.innerHTML=fileNameRows.length?`<table><thead><tr><th>Stored file name</th><th>Exact SHA-256 copies</th><th>Size</th><th>Action</th></tr></thead><tbody>${fileNameRows.map(i=>`<tr class="${Number(i.copies)<=1?'filename-unique':'filename-copy'}" data-filename-id="${esc(i.id)}"><td><b>${esc(i.filename)}</b>${i.is_master?'<span class="duplicate-master-flag">★ Master</span>':''}<small class="muted filename-path">${esc(i.source_path)}</small><small class="muted">${esc(i.title||'')} · ${esc(i.artist||'')}</small></td><td>${Number(i.copies)||0}${Number(i.copies)<=1?' · no duplicate':''}</td><td>${(Number(i.size)||0).toLocaleString()} bytes</td><td><button type="button" class="btn danger" data-filename-delete="${esc(i.id)}" ${i.can_delete?'':'disabled'} title="${esc(i.reason||'Delete verified extra copy')}">Delete</button>${i.reason?`<small class="muted filename-reason">${esc(i.reason)}</small>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No scanned filenames match this search.</p>';
+    result.innerHTML=fileNameRows.length?`<table><thead><tr><th>Stored file name</th><th>Exact SHA-256 copies</th><th>Size</th><th>Action</th></tr></thead><tbody>${fileNameRows.map(i=>`<tr class="${Number(i.copies)<=1?'filename-unique':'filename-copy'}" data-filename-id="${esc(i.id)}"><td><b>${esc(i.filename)}</b>${i.is_master?'<span class="duplicate-master-flag">★ Master</span>':''}<small class="muted filename-path">${esc(i.source_path)}</small><small class="muted">${esc(i.title||'')} · ${esc(i.artist||'')}</small></td><td>${Number(i.copies)||0}${Number(i.copies)<=1?' · no duplicate':''}</td><td>${(Number(i.size)||0).toLocaleString()} bytes</td><td><button type="button" class="btn danger" data-filename-delete="${esc(i.id)}" ${i.can_delete&&!recycleOn?'':'disabled'} title="${esc(i.reason||'Delete verified extra copy')}">Delete</button>${i.reason?`<small class="muted filename-reason">${esc(i.reason)}</small>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No scanned filenames match this search.</p>';
+    const recycleOn=await recycleIsEnabled();
     const eligible=fileNameRows.filter(x=>x.can_delete).length;
     $('#duplicateFilenameSummary').textContent=`${fileNameRows.length} matching files (${eligible} currently eligible for deletion, ${fileNameRows.filter(x=>x.copies<=1).length} without exact duplicates). Only results shown here are considered.`;
-    $('#duplicateFilenameBulk').disabled=eligible===0;
+    $('#duplicateFilenameBulk').disabled=recycleOn||eligible===0;
     $('#duplicateFilenameMore').hidden=fileNameNext==null;
-    $('#duplicateFilenameMsg').textContent='Deleting a copy is permanent. A SHA-256-identical survivor is required and checked again by the server.';
+    $('#duplicateFilenameMsg').textContent=recycleOn?'Recycle Bin enabled: use Exact duplicates to select a Master and move a verified folder copy. Filename-only deletion is disabled.':'Deleting a copy is permanent. A SHA-256-identical survivor is required and checked again by the server.';
   }catch(error){$('#duplicateFilenameMsg').textContent=error.message;}
   finally{fileNameBusy=false;$('#duplicateFilenameSearch').disabled=false;$('#duplicateFilenameMore').disabled=false;}
 }

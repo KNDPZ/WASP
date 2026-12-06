@@ -20,13 +20,14 @@ import {parseAlbumReactionKey} from "../public/album-reactions.mjs";
 import {dmxAdminApi,pushPendingDmx} from "./dmx-push.js";
 import {searchFilenameDuplicates,writableDuplicateRoots} from './filename-duplicates.js';
 import {ensureConsolidationSchema,consolidationPreview,consolidationStatements} from './duplicate-consolidation.js';
+import {ensureRecycleSchema,recycleEnabled,readRecycleItems,shaValid,folderValid,uuidValid} from './recycle-bin.js';
 import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingRows} from './peer-interactions.js';
 // Music app Worker: public listening + admin management.
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.7.0a";
-const BUILD_LABEL = "Master Reference Consolidation";
+const BUILD_VERSION = "18.7.0b";
+const BUILD_LABEL = "Recycle Bin & Safe Duplicate Removal";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -4689,6 +4690,166 @@ async function api(req, env, url, ctx) {
     await DB.prepare("INSERT INTO settings(key,value) VALUES('fingerprint_status',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify({state:"queued",total:0,scanned:0,changed:0,updated_at:Date.now()})).run();
     return json({ok:true,request});
   }
+  // v18.7.0b: Recycle bin is local-Docker-only, administrator-controlled,
+  // disabled by default. The configured host bind is NEVER a scanner root.
+  if(path.startsWith('/api/admin/duplicates/recycle')){
+    const who=await sessionInfo(req,env);
+    if(who?.role!=='admin')return json({error:'Administrator required'},403);
+    if(m==='POST'||m==='PUT'){
+      const origin=req.headers.get('origin');
+      if(origin&&origin!==new URL(req.url).origin)return json({error:'Same-origin administrator request required.'},403);
+      if(!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))
+        return json({error:'JSON request required.'},415);
+    }
+    await ensureRecycleSchema(DB);
+    const enabled=await recycleEnabled(DB);
+    const configured=env.WASP_RUNTIME==='docker'&&!!String(env.WASP_RECYCLE_FOLDER||'').trim();
+    const mountId=(await DB.prepare("SELECT value FROM settings WHERE key='duplicate_recycle_mount_id'").first())?.value||'';
+    const gateway=async(action,data={},timeout=30000)=>{
+      if(env.WASP_RUNTIME!=='docker'||!env.SCANNER_SECRET)throw Error('Recycle operations require a local Docker WASP gateway.');
+      const r=await fetch('http://127.0.0.1:8788/_internal/recycle/'+action,{
+        method:'POST',headers:{'x-scanner-secret':env.SCANNER_SECRET,'content-type':'application/json'},
+        body:JSON.stringify(data),signal:AbortSignal.timeout(timeout)});
+      const result=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(result.error||'Recycle gateway refused the operation.');
+      return result;
+    };
+    if(path==='/api/admin/duplicates/recycle/settings'){
+      if(m==='GET'){
+        let storage={ready:false,reason:'Recycle is available only on Docker.'};
+        if(env.WASP_RUNTIME==='docker')try{storage=await gateway('status');}catch(e){storage={ready:false,reason:String(e.message).slice(0,160)};}
+        if(storage.ready&&mountId&&storage.marker!==mountId)storage={ready:false,reason:'Recycle drive identity changed. Restore the original mount.'};
+        return json({enabled,configured,storage,container_path:'/wasp-recycle',
+          writable_roots:String(env.WASP_RECYCLE_WRITABLE_ROOTS||'').split(',').map(x=>x.trim()).filter(Boolean)},200,{'cache-control':'private, no-store'});
+      }
+      if(m==='PUT'){
+        const b=await req.json().catch(()=>null);
+        if(typeof b?.enabled!=='boolean')return json({error:'Select enabled or disabled.'},400);
+        if(b.enabled){
+          if(!configured)return json({error:'Set WASP_RECYCLE_FOLDER in Portainer and redeploy before enabling recycling.'},409);
+          try{const st=await gateway('initialize');if(!st.ready||!uuidValid(st.marker))return json({error:st.reason||'Recycle destination unavailable.'},409);
+            if(mountId&&mountId!==st.marker)return json({error:'Recycle mount has changed. Restore the original storage; existing recovery records must not be discarded.'},409);
+            if(!mountId)await DB.prepare("INSERT INTO settings(key,value) VALUES('duplicate_recycle_mount_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(st.marker).run();}
+
+          catch(e){return json({error:String(e.message).slice(0,180)},503);}
+        }
+        await DB.prepare("INSERT INTO settings(key,value) VALUES('duplicate_recycle_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+          .bind(b.enabled?'1':'0').run();
+        return json({ok:true,enabled:b.enabled},200,{'cache-control':'private, no-store'});
+      }
+    }
+    if(path==='/api/admin/duplicates/recycle/items'&&m==='GET'){
+      const page=await readRecycleItems(DB,{sort:url.searchParams.get('sort'),direction:url.searchParams.get('direction'),offset:url.searchParams.get('offset')});
+      let storageWarning='';
+      if(!configured)storageWarning='The recycle mount is not configured.';
+      else try{const st=await gateway('status');if(!st.ready||st.marker!==mountId)storageWarning='The original recycle storage is unavailable or its identity changed. Journal entries are preserved.';}
+      catch{storageWarning='Recycle storage cannot be reached. Journal entries are preserved.';}
+      if(storageWarning){page.items=[];return json({...page,enabled,configured,storage_warning:storageWarning,pending:[],pending_count:0},200,{'cache-control':'private, no-store'});}
+
+      // The journal is authoritative: random files dropped into the mounted
+      // directory NEVER appear. Missing storage entries are marked missing.
+      if(page.items.length&&configured){
+        try{
+          const check=await gateway('present',{records:page.items.map(r=>({id:r.id,name:r.storage_name,original_path:r.original_path,size:r.size}))});
+          if(check.ready&&check.marker===mountId){
+            const available=new Set(check.present||[]);
+            for(const r of page.items.filter(x=>!available.has(x.id)))
+              await DB.prepare("UPDATE duplicate_recycle_items SET state='missing',updated_at=? WHERE id=? AND state='recycled'").bind(Date.now(),r.id).run();
+            page.items=page.items.filter(r=>available.has(r.id));
+          }
+        }catch{/* Keep journal entries if gateway or storage is unreachable. */}
+      }
+      const pending=(await DB.prepare("SELECT * FROM duplicate_recycle_items WHERE state='pending' ORDER BY created_at DESC LIMIT 30").all()).results||[];
+      let pendingPresent=[];
+      if(pending.length&&configured){
+        try{const check=await gateway('present',{records:pending.map(r=>({id:r.id,name:r.storage_name,original_path:r.original_path,size:r.size}))});
+          if(check.ready&&check.marker===mountId)pendingPresent=pending.filter(p=>check.present.includes(p.id));}
+        catch{}
+      }
+      return json({...page,enabled,configured,pending:pendingPresent,pending_count:pending.length},200,{'cache-control':'private, no-store'});
+    }
+    if(path==='/api/admin/duplicates/recycle/move'&&m==='POST'){
+      if(!enabled||!configured)return json({error:'Recycle Bin is disabled or has no mounted storage.'},409);
+      try{const st=await gateway('status');if(!st.ready||st.marker!==mountId)return json({error:'Recycle storage is missing or has changed identity.'},409);}
+      catch(error){return json({error:'Recycle storage verification failed: '+String(error.message).slice(0,130)},503);}
+      const b=await req.json().catch(()=>null),id=String(b?.track_id||'');
+      if(!folderValid(id)||b?.confirm!=='move to recycle bin')return json({error:'Select a folder duplicate and explicitly confirm recycling.'},400);
+      await ensureDuplicateMasterSchema(DB);await ensureConsolidationSchema(DB);await ensureTelemetrySchemaForMetadata(env);
+      const row=await DB.prepare(`SELECT f.track_id,f.sha256,f.size,f.source_path,t.title,t.artist,t.plays
+        FROM file_fingerprints f JOIN tracks t ON t.id=f.track_id WHERE f.track_id=?`).bind(id).first();
+      if(!row||!shaValid(row.sha256)||!row.source_path)return json({error:'Fingerprint missing. Run a fresh SHA-256 scan.'},409);
+      const master=(await DB.prepare('SELECT track_id FROM duplicate_masters WHERE sha256=?').bind(row.sha256).first())?.track_id;
+      if(!master||master===id)return json({error:'Choose a different Master and consolidate references before recycling.'},409);
+      const old=(await DB.prepare("SELECT id FROM duplicate_recycle_items WHERE track_id=? AND state IN ('pending','recycled') LIMIT 1").bind(id).first());
+      if(old)return json({error:'This copy already has a pending or completed recycle operation. Check Recycle Bin.'},409);
+      const roots=String(env.WASP_RECYCLE_WRITABLE_ROOTS||'').split(',').map(x=>x.trim()).filter(x=>/^\/(?:music\d*|dmx-(?:auto|manual))$/.test(x));
+      if(!roots.some(root=>row.source_path.startsWith(root+'/')))
+        return json({error:'Source mount is not authorized for recycling. Set WASP_RECYCLE_WRITABLE_ROOTS and mount it read/write explicitly.'},403);
+      try{
+        const preview=await consolidationPreview(DB,row.sha256);
+        if(preview.master_id!==master||preview.has_work)return json({error:'Consolidate all local references into the selected Master first.'},409);
+        if(preview.active_sessions)return json({error:'This recording group is currently streaming.'},409);
+        const refs=await DB.prepare(`SELECT
+          (SELECT COUNT(*) FROM playlist_tracks WHERE track_id=?)+
+          (SELECT COUNT(*) FROM user_playlist_tracks WHERE track_id=?)+
+          (SELECT COUNT(*) FROM reactions WHERE track_id=?)+
+          (SELECT COUNT(*) FROM user_song_reactions WHERE track_id=?)+
+          (SELECT COUNT(*) FROM recent_listens WHERE track_id=? AND origin='') AS n`)
+          .bind(id,id,id,id,id).first();
+        if(Number(refs?.n||0)||Number(row.plays||0))return json({error:'This duplicate still has protected references. Consolidate it first.'},409);
+        const masterFile=folderValid(master)
+          ?await DB.prepare('SELECT source_path,sha256 FROM file_fingerprints WHERE track_id=?').bind(master).first():null;
+        if(masterFile&&masterFile.sha256!==row.sha256)return json({error:'Master fingerprint changed; rescan.'},409);
+        if(!masterFile && !(await env.MUSIC.head(master).catch(()=>null)))return json({error:'The selected Master is unavailable.'},409);
+        const recycleId=crypto.randomUUID(),now=Date.now(),name=recycleId+(row.source_path.match(/\.[a-z0-9]+$/i)?.[0]||'').toLowerCase();
+        await DB.prepare(`INSERT INTO duplicate_recycle_items(id,track_id,master_id,sha256,size,title,artist,original_path,storage_name,created_at,updated_at,state)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')`)
+          .bind(recycleId,id,master,row.sha256,Number(row.size),row.title||'',row.artist||'',row.source_path,name,now,now).run();
+        let moved;
+        try{moved=await gateway('move',{recycle_id:recycleId,source_id:id,original_path:row.source_path,
+          master_id:master,master_path:masterFile?.source_path||'',sha:row.sha256,size:Number(row.size)},90000);}
+        catch(error){
+          // A network timeout can occur AFTER the gateway moved a file. Keep
+          // a durable pending journal for explicit repair/recovery; never
+          // mark it deleted or retry automatically on an unknown outcome.
+          return json({error:'Recycle operation could not be confirmed. Files are not automatically retried: '+String(error.message).slice(0,130),recycle_id:recycleId},503);
+        }
+        if(moved.name!==name)return json({error:'Recycle storage name mismatch; journal retained for recovery.',recycle_id:recycleId},503);
+        try{
+          await ensureDuplicateRouteTable(DB);
+          await DB.batch([
+            DB.prepare("UPDATE duplicate_recycle_items SET state='recycled',updated_at=? WHERE id=? AND state='pending'").bind(Date.now(),recycleId),
+            DB.prepare('INSERT INTO deleted_duplicate_routes(old_id,new_id,sha256,created_at) VALUES(?,?,?,?) ON CONFLICT(old_id) DO UPDATE SET new_id=excluded.new_id,sha256=excluded.sha256,created_at=excluded.created_at').bind(id,master,row.sha256,Date.now()),
+            DB.prepare('DELETE FROM file_fingerprints WHERE track_id=? AND sha256=?').bind(id,row.sha256),
+            DB.prepare('DELETE FROM track_artist_map WHERE track_id=?').bind(id),
+            DB.prepare('DELETE FROM tracks WHERE id=? AND hash IS NULL').bind(id)
+          ]);
+        }catch(error){
+          // Journal remains pending; the administrator must reconcile it if
+          // the database transaction failed after the file transfer.
+          return json({error:'Audio was transferred, but catalogue update failed. Preserve files and contact the administrator before retrying.',recycle_id:recycleId},503);
+        }
+        await touchCatalogue(DB);
+        return json({ok:true,recycle_id:recycleId,deleted_id:id,storage:'recycle'},200,{'cache-control':'private, no-store'});
+      }catch(error){return json({error:String(error.message||error).slice(0,200)},409);}
+    }
+    if(path==='/api/admin/duplicates/recycle/recover'&&m==='POST'){
+      const b=await req.json().catch(()=>null),id=String(b?.id||'');
+      if(!uuidValid(id)||b?.confirm!=='recover')return json({error:'Explicit recovery confirmation required.'},400);
+      const row=await DB.prepare("SELECT * FROM duplicate_recycle_items WHERE id=? AND state IN ('recycled','pending')").bind(id).first();
+      if(!row)return json({error:'The stored recycle record is not available.'},404);
+      if(!configured)return json({error:'The original recycle mount is not configured.'},409);
+      try{const st=await gateway('status');if(!st.ready||st.marker!==mountId)return json({error:'The original recycle drive is missing or changed.'},409);}
+      catch(error){return json({error:'Recycle storage verification failed: '+String(error.message).slice(0,130)},503);}
+      try{
+        const result=await gateway('restore',{id:row.id,name:row.storage_name,original_path:row.original_path,sha:row.sha256,size:Number(row.size)},90000);
+        await DB.prepare("UPDATE duplicate_recycle_items SET state='restored',updated_at=? WHERE id=? AND state IN ('recycled','pending')").bind(Date.now(),id).run();
+        await touchCatalogue(DB);
+        return json({ok:true,...result,note:'File restored. The original music folder is being re-indexed.'},200,{'cache-control':'private, no-store'});
+      }catch(error){return json({error:String(error.message||error).slice(0,200)},409);}
+    }
+    return json({error:'Unknown recycle endpoint or HTTP method.'},405);
+  }
   if(path==='/api/admin/duplicates/filenames' && m==='GET'){
     await ensureDuplicateMasterSchema(DB);
     try{
@@ -4714,13 +4875,16 @@ async function api(req, env, url, ctx) {
     const summary=await DB.prepare(cte+" SELECT COALESCE(SUM(qty-1),0) AS duplicates, COUNT(*) AS groups FROM dup").first();
     const groups=(await DB.prepare(cte+" SELECT d.sha,d.qty,COALESCE(SUM(s.size),0) AS total_bytes FROM dup d JOIN sources s ON s.sha=d.sha GROUP BY d.sha,d.qty ORDER BY d.qty DESC,d.sha LIMIT 100").all()).results;
     const entries=(await DB.prepare(cte+" SELECT s.id,s.sha,s.size,s.source,s.source_path,t.title,t.artist,t.plays, (SELECT COUNT(*) FROM playlist_tracks p WHERE p.track_id=s.id)+(SELECT COUNT(*) FROM user_playlist_tracks u WHERE u.track_id=s.id) AS references_count FROM sources s JOIN dup d ON s.sha=d.sha LEFT JOIN tracks t ON t.id=s.id ORDER BY s.sha,s.source DESC LIMIT 1000").all()).results;
+    const recycleOn=env.WASP_RUNTIME==='docker'&&await recycleEnabled(DB);
+    const recycleRoots=String(env.WASP_RECYCLE_WRITABLE_ROOTS||'').split(',').map(x=>x.trim()).filter(Boolean);
     return json({groups:groups.map(g=>({...g,items:entries.filter(e=>e.sha===g.sha).map(item=>{
       const is_master=masters.get(g.sha)===item.id;
       const eligible=!is_master&&Number(g.qty)>1&&Number(item.plays||0)===0&&Number(item.references_count||0)===0;
       const writable=item.source==='folder'&&env.WASP_RUNTIME==='docker'&&writableRoots.some(root=>item.source_path?.startsWith(root+'/'));
       const reason=is_master?'Protected master copy (choose another master to change this)':Number(g.qty)<=1?'Last copy is protected':Number(item.plays||0)>0?'Cannot delete: this track has listening history':Number(item.references_count||0)>0?'Cannot delete: track is referenced by a playlist':item.source==='folder'&&!writable?'Read-only or not authorized: mount folder read/write AND set WASP_DUPLICATE_WRITABLE_ROOTS':null;
-      return {...item,is_master,can_delete:eligible&&(item.source==='upload'||writable),reason};
-    })})),duplicate_count:summary?.duplicates||0,duplicate_groups:summary?.groups||0,status:status?JSON.parse(status):{state:"not_run"},note:"Master selection protects one verified copy without moving references or files. Duplicate deletion still follows the existing history, playlist, last-copy and mount-permission restrictions."});
+      const can_recycle=recycleOn&&!is_master&&item.source==='folder'&&!!masters.get(g.sha)&&eligible&&recycleRoots.some(root=>item.source_path?.startsWith(root+'/'));
+      return {...item,is_master,can_delete:!recycleOn&&eligible&&(item.source==='upload'||writable),can_recycle,reason:recycleOn&&!can_recycle?(is_master?reason:'Select a Master, consolidate references, and authorize a writable source to recycle'):reason};
+    })})),recycle_enabled:recycleOn,duplicate_count:summary?.duplicates||0,duplicate_groups:summary?.groups||0,status:status?JSON.parse(status):{state:"not_run"},note:"Master selection protects one verified copy without moving references or files. Duplicate deletion still follows the existing history, playlist, last-copy and mount-permission restrictions."});
   }
   // v18.7.0a: Preview and explicitly confirm local-only reference transfers.
   // Bulk mode calls this same endpoint once per selected SHA group, so one
@@ -4796,7 +4960,7 @@ async function api(req, env, url, ctx) {
   }
   // Master selection is non-destructive. A saved master is immune to the
   // duplicate cleanup APIs (and ordinary uploaded-track delete). Existing
-  // references on OTHER copies are deliberately NOT migrated in v18.7.0.
+  // references on OTHER copies require explicit consolidation before cleanup.
   if(path==='/api/admin/duplicates/master' && m==='POST'){
     const body=await req.json().catch(()=>({}));
     const id=String(body.id||'');
@@ -4834,6 +4998,7 @@ async function api(req, env, url, ctx) {
   if((x=path.match(/^\/api\/admin\/duplicates\/folder-(?<hashid>[a-f0-9]{40})$/)) && m==='DELETE'){
     const body=await req.json().catch(()=>({}));
     if(body.confirm!=='delete duplicate')return json({error:'Explicit confirmation required.'},400);
+    if(await recycleEnabled(DB))return json({error:'Recycle Bin is enabled. Use Move to Recycle Bin instead of permanent deletion.'},409);
     if(env.WASP_RUNTIME!=='docker'||!env.SCANNER_SECRET)return json({error:'Only authorized Docker folders support cleanup.'},403);
     const id='folder-'+x.groups.hashid;
     const row=await DB.prepare(`SELECT f.track_id,f.sha256,f.size,f.source_path,t.plays FROM file_fingerprints f
@@ -4877,6 +5042,7 @@ async function api(req, env, url, ctx) {
   if((x=path.match(/^\/api\/admin\/duplicates\/([0-9a-f-]+)$/)) && m==="DELETE") {
     const b=await req.json().catch(()=>({}));
     if(b.confirm!=="delete duplicate")return json({error:"Explicit confirmation required."},400);
+    if(await recycleEnabled(DB))return json({error:'Recycle Bin is enabled. Permanent duplicate deletion is disabled.'},409);
     const track=await DB.prepare("SELECT id,hash,size,plays FROM tracks WHERE id=? AND hash IS NOT NULL").bind(x[1]).first();
     if(!track)return json({error:"Only WASP-managed uploaded files can be deleted here. Original /music files stay read-only."},400);
     if(await masterProtectedTrack(DB,track.id))return json({error:'This is the selected master copy. Choose another master before cleanup.'},409);
