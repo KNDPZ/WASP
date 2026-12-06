@@ -1,10 +1,11 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.7.0b';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.7.0c';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.7.0b";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.7.0b";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.7.0c";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.7.0c";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.7.0c";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -24,11 +25,17 @@ function registerPeerRelay(peer) {
   if (!peer || !peer.url) return;
   const origin=String(peer.url).replace(/\/$/,'');
   const base=peer.relay_base || origin;
+  let lookupChanged=peerRelays.get(origin)!==base || peerSourceOrigins.get(origin)!==origin;
   peerRelays.set(origin,base);
   peerSourceOrigins.set(origin,origin);
   for (const alias of (Array.isArray(peer.origin_aliases) ? peer.origin_aliases : [])) {
-    try { const canonical=new URL(alias).origin;peerRelays.set(canonical,base);peerSourceOrigins.set(canonical,origin);if(!peerCanonicalOrigins.has(origin))peerCanonicalOrigins.set(origin,canonical); } catch {}
+    try { const canonical=new URL(alias).origin;
+      if(peerRelays.get(canonical)!==base||peerSourceOrigins.get(canonical)!==origin)lookupChanged=true;
+      peerRelays.set(canonical,base);peerSourceOrigins.set(canonical,origin);
+      if(!peerCanonicalOrigins.has(origin))peerCanonicalOrigins.set(origin,canonical);
+    } catch {}
   }
+  if(lookupChanged)listeningTrackIndexCache=null;
 }
 // Prefix peer origin so remote artwork and audio are fetched from Docker's
 // local gateway when available, rather than from a browser-blocked Tailscale IP.
@@ -143,12 +150,14 @@ setInterval(()=>{if(!document.hidden)void refreshDelists({rerender:true});},3000
 // Artist cards never scan the entire local/HIVE library one by one.
 let artistIndexCache = null;
 let searchIndexCache = null;
+let listeningTrackIndexCache = null;
 let recentAlbumCache = null;
 let homeAlbumCache = null;
 let homePlaylistCache = null;
 function invalidateArtistIndex() {
   artistIndexCache=null;
   searchIndexCache=null;
+  listeningTrackIndexCache=null;
   recentAlbumCache=null;
   homeAlbumCache=null;
   homePlaylistCache=null;
@@ -201,7 +210,7 @@ try{
     }
   }
 }catch{}
-let liveEventStream=null,liveEventStreamFailed=false,liveRefreshRequestedAt=0;
+let liveEventStream=null,liveEventStreamFailed=false,liveRefreshTimer=null;
 let listeningSourcesCache=null,listeningSourcesAt=0,listeningSourcesPromise=null;
 let lastLiveRenderSignature="";
 const lastLivePeerPoll=new Map();
@@ -1466,6 +1475,19 @@ async function listeningFetch(source,path,timeout=5500){
     return r.ok?await r.json():null;
   }catch{return null;}
 }
+function getListeningTrackIndex(){
+  if(!listeningTrackIndexCache)
+    listeningTrackIndexCache=createListeningTrackIndex(tracks,location.origin,registeredPeerOrigin);
+  return listeningTrackIndexCache;
+}
+function resolveListeningTrack(origin,id){
+  const found=findListeningTrack(getListeningTrackIndex(),origin,id);
+  if(found)return found;
+  // Borrowed playlist records may be playable even when deduplicated out of
+  // the main catalogue. Preserve these existing peer/local fallback paths.
+  if(origin===location.origin && byId[id] && !byId[id].origin)return byId[id];
+  return peerTrackLookup.get(origin+'|'+id)||byId[origin+'|'+id]||null;
+}
 function paintRecentListening(){
   if(parse().a!=='listened'||parse().arg.split('/')[0]==='streaming')return;
   const host=document.querySelector('#recentListeningMount');
@@ -1485,10 +1507,14 @@ function paintLiveListening(){
 function rebuildRecentListens(){
   const all=[...recentSourceEvents.values()].flat();
   const seen=new Set();
-  recentListens=all.sort((x,y)=>Number(y.played_at)-Number(x.played_at)).filter(x=>{
+  const next=all.sort((x,y)=>Number(y.played_at)-Number(x.played_at)).filter(x=>{
     const key=listenKey(x)+'|'+Math.round(Number(x.played_at)/15000);
     if(seen.has(key))return false;seen.add(key);return true;
   }).slice(0,50);
+  // The 5-second network polling often returns identical history. Avoid
+  // destroying and rebuilding 50 covers when nothing visible has changed.
+  if(JSON.stringify(next)===JSON.stringify(recentListens))return;
+  recentListens=next;
   try{sessionStorage.setItem(recentSessionKey,JSON.stringify({at:Date.now(),events:recentListens}));}catch{}
   paintRecentListening();
 }
@@ -1497,14 +1523,21 @@ async function refreshRecentListens(){
   recentBusy=true;
   try{
     const sources=await listeningSources();
-    // Each peer completes independently. One slow/offline peer must not hold
-    // the local history or remove the last good snapshot.
+    // Local history paints as soon as it arrives. Batch all peer responses
+    // into one final repaint, rather than repainting 50 images per peer.
+    const allowed=new Set(sources.map(s=>s.origin));
+    let peerChanged=false;
+    for(const origin of recentSourceEvents.keys())if(!allowed.has(origin)){
+      recentSourceEvents.delete(origin);peerChanged=true;
+    }
     await Promise.all(sources.map(async source=>{
       const raw=await listeningFetch(source,'/api/recent-listens',4500);
-      if(!Array.isArray(raw))return;
+      if(!Array.isArray(raw))return; // retain last good result for offline peers
       recentSourceEvents.set(source.origin,raw.map(e=>({...e,source_server:source.origin})).slice(0,50));
-      rebuildRecentListens();
+      if(!source.base)rebuildRecentListens();
+      else peerChanged=true;
     }));
+    if(peerChanged)rebuildRecentListens();
   }catch{}finally{recentBusy=false;}
 }
 function applyLiveSnapshots(){
@@ -1564,10 +1597,13 @@ function managePresenceEvents(){
   liveEventStream=stream;
   stream.addEventListener('changed',()=>{
     if(parse().a==='listened'&&!document.hidden){
-      // Debounce a burst of near-simultaneous playback starts/stops.
-      const now=Date.now(),delay=Math.max(0,350-(now-liveRefreshRequestedAt));
-      liveRefreshRequestedAt=now+delay;
-      setTimeout(()=>void refreshActiveStreams({force:true,localOnly:true}),delay);
+      // A single trailing refresh for any burst. The previous calculation
+      // queued overlapping timers and redundant network requests per event.
+      if(liveRefreshTimer===null)liveRefreshTimer=setTimeout(()=>{
+        liveRefreshTimer=null;
+        if(parse().a==='listened'&&!document.hidden)
+          void refreshActiveStreams({force:true,localOnly:true});
+      },350);
     }
   });
   stream.onerror=()=>{
@@ -1583,9 +1619,7 @@ function managePresenceEvents(){
 function activeStreamSong(row){
   const server=registeredPeerOrigin(row.origin);
   const id=row.track_id;
-  const t=server===location.origin
-    ? byId[id]||tracks.find(t=>!t.origin&&t.id===id)
-    : peerTrackLookup.get(server+'|'+id)||byId[server+'|'+id]||tracks.find(t=>t.origin&&registeredPeerOrigin(t.origin)===server&&(t.remote_id||t.id)===id);
+  const t=resolveListeningTrack(server,id);
   const recent=recentListens.find(e=>listenKey(e)===row.key);
   return {row,t,title:t?.title||recent?.title||'Unknown song',
     artist:t?canonicalArtistLine(t):recent?.artist||'Unknown artist',
@@ -1640,8 +1674,7 @@ function recentSongsGrid(){
   const l=recentListens.filter(x=>!query||`${x.title} ${x.artist} ${x.album}`.toLowerCase().includes(query));
   const resolved=l.map(event=>{
     const server=registeredPeerOrigin(event.origin||event.source_server);
-    let t=tracks.find(t=>(t.origin||location.origin)===server && (t.remote_id||t.id)===(event.remote_id||event.track_id));
-    if(!t)t=tracks.find(t=>!t.origin&&server===location.origin&&t.id===event.track_id);
+    const t=resolveListeningTrack(server,event.remote_id||event.track_id);
     return {event,t};
   });
   view={ids:resolved.filter(x=>x.t).map(x=>x.t.id),label:'Recently listened',pl:null};
