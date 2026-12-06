@@ -10,8 +10,8 @@ function setup(){
  const env={DB:db,SCANNER_SECRET:'scanner-secret',WASP_RUNTIME:'docker',WASP_RECYCLE_FOLDER:'',WASP_RECYCLE_WRITABLE_ROOTS:'/music2',
   MUSIC:{head:async()=>null,get:async()=>null,list:async()=>({objects:[]})},ASSETS:{fetch:async()=>new Response('missing',{status:404})}};
  const state={moved:0,restored:0,present:true,marker:'00000000-0000-4000-8000-000000000001'};
- async function api(method,p,b,token=''){
-  const r=await worker.fetch(new Request('https://wasp.test'+p,{method,headers:{...(token?{cookie:'sid='+token}:{}),...(b?{'content-type':'application/json'}:{})},body:b?JSON.stringify(b):undefined}),env,{waitUntil:()=>{}});
+ async function api(method,p,b,token='',extraHeaders={}){
+  const r=await worker.fetch(new Request('https://wasp.test'+p,{method,headers:{...(token?{cookie:'sid='+token}:{}),...(b?{'content-type':'application/json'}:{}),...extraHeaders},body:b?JSON.stringify(b):undefined}),env,{waitUntil:()=>{}});
   return {status:r.status,data:await r.json().catch(()=>null)};
  }
  async function admin(){const token=crypto.randomUUID();const digest=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))).toString('hex');sql.prepare('INSERT INTO sessions(token,expires,role,user_id) VALUES(?,?,?,NULL)').run(digest,Date.now()+900000,'admin');return token;}
@@ -77,5 +77,23 @@ test('only consolidated non-master exact folder duplicates are recycled and reco
   const changed=await f.api('GET','/api/admin/duplicates/recycle/settings',null,token);
   assert.equal(changed.data.storage.ready,false);
   assert.equal((await f.api('POST','/api/admin/duplicates/recycle/move',{track_id:source,confirm:'move to recycle bin'},token)).status,409);
+ }finally{globalThis.fetch=f.oldFetch;}
+});
+
+test('recycle writes accept only explicitly trusted public bridge origins',async()=>{
+ const f=setup();await f.api('GET','/api/tracks');const admin=await f.admin();globalThis.fetch=f.gateway;
+ try{
+   const real={'origin':'http://nullsec.site:8080','sec-fetch-site':'same-origin'};
+   const evil={'origin':'https://untrusted.example','sec-fetch-site':'same-origin'};
+   const cross={'origin':'http://nullsec.site:8080','sec-fetch-site':'cross-site'};
+   assert.equal((await f.api('PUT','/api/admin/duplicates/recycle/settings',{enabled:false},admin,real)).status,403);
+   f.env.WASP_ADMIN_TRUSTED_ORIGINS='https://s1.playy.online,http://nullsec.site:8080';
+   assert.equal((await f.api('PUT','/api/admin/duplicates/recycle/settings',{enabled:false},admin,real)).status,200);
+   assert.equal((await f.api('PUT','/api/admin/duplicates/recycle/settings',{enabled:false},admin,evil)).status,403);
+   assert.equal((await f.api('PUT','/api/admin/duplicates/recycle/settings',{enabled:false},admin,cross)).status,403);
+   assert.equal((await f.api('PUT','/api/admin/duplicates/recycle/settings',{enabled:false},admin,{'origin':'https://wasp.test'})).status,200);
+   // Invalid administrator configuration never grants additional origins.
+   f.env.WASP_ADMIN_TRUSTED_ORIGINS='javascript:alert(1),https://untrusted.example/other';
+   assert.equal((await f.api('PUT','/api/admin/duplicates/recycle/settings',{enabled:false},admin,evil)).status,403);
  }finally{globalThis.fetch=f.oldFetch;}
 });

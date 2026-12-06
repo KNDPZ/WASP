@@ -4697,7 +4697,23 @@ async function api(req, env, url, ctx) {
     if(who?.role!=='admin')return json({error:'Administrator required'},403);
     if(m==='POST'||m==='PUT'){
       const origin=req.headers.get('origin');
-      if(origin&&origin!==new URL(req.url).origin)return json({error:'Same-origin administrator request required.'},403);
+      // The public browser origin can differ from the internal Worker origin when
+      // a trusted reverse proxy (e.g. AWS bridge -> Cloudflare -> Docker) rewrites
+      // Host. Keep strict same-origin by default. Administrators may explicitly
+      // allow exact public origins in their local deployment configuration.
+      const trusted=origin&&String(env.WASP_ADMIN_TRUSTED_ORIGINS||'').split(',').some(entry=>{
+        try{
+          const value=entry.trim();if(!value)return false;
+          const allowed=new URL(value);
+          return (allowed.protocol==='https:'||allowed.protocol==='http:')&&
+            !allowed.username&&!allowed.password&&allowed.pathname==='/'&&
+            !allowed.search&&!allowed.hash&&allowed.origin===origin;
+        }catch{return false;}
+      });
+      const fetchSite=req.headers.get('sec-fetch-site');
+      if(origin&&origin!==new URL(req.url).origin&&
+        (!trusted||(fetchSite&&fetchSite!=='same-origin')))
+        return json({error:'Same-origin administrator request required.'},403);
       if(!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))
         return json({error:'JSON request required.'},415);
     }

@@ -27,6 +27,9 @@ services:
       # Source folders that may be moved AFTER Master consolidation.
       # Explicitly opt in, AND change only those music binds to :rw manually.
       WASP_RECYCLE_WRITABLE_ROOTS: ${WASP_RECYCLE_WRITABLE_ROOTS:-}
+      # Exact browser origins authorized to make admin recycle requests via a
+      # trusted reverse proxy. Leave blank for ordinary same-origin installs.
+      WASP_ADMIN_TRUSTED_ORIGINS: ${WASP_ADMIN_TRUSTED_ORIGINS:-}
       MUSIC_SCAN_INTERVAL: ${MUSIC_SCAN_INTERVAL:-300}
       # Existing WASP peer listening sync; no private-network bridge is required.
       PEER_PLAY_SYNC: ${PEER_PLAY_SYNC:-1}
