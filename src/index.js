@@ -19,13 +19,14 @@ import {readDelists,markDelisted,evaluateDelist,addDelist,removeDelist,setDelist
 import {parseAlbumReactionKey} from "../public/album-reactions.mjs";
 import {dmxAdminApi,pushPendingDmx} from "./dmx-push.js";
 import {searchFilenameDuplicates,writableDuplicateRoots} from './filename-duplicates.js';
+import {ensureConsolidationSchema,consolidationPreview,consolidationStatements} from './duplicate-consolidation.js';
 import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingRows} from './peer-interactions.js';
 // Music app Worker: public listening + admin management.
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.7.0";
-const BUILD_LABEL = "Master Track Management";
+const BUILD_VERSION = "18.7.0a";
+const BUILD_LABEL = "Master Reference Consolidation";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -4720,6 +4721,78 @@ async function api(req, env, url, ctx) {
       const reason=is_master?'Protected master copy (choose another master to change this)':Number(g.qty)<=1?'Last copy is protected':Number(item.plays||0)>0?'Cannot delete: this track has listening history':Number(item.references_count||0)>0?'Cannot delete: track is referenced by a playlist':item.source==='folder'&&!writable?'Read-only or not authorized: mount folder read/write AND set WASP_DUPLICATE_WRITABLE_ROOTS':null;
       return {...item,is_master,can_delete:eligible&&(item.source==='upload'||writable),reason};
     })})),duplicate_count:summary?.duplicates||0,duplicate_groups:summary?.groups||0,status:status?JSON.parse(status):{state:"not_run"},note:"Master selection protects one verified copy without moving references or files. Duplicate deletion still follows the existing history, playlist, last-copy and mount-permission restrictions."});
+  }
+  // v18.7.0a: Preview and explicitly confirm local-only reference transfers.
+  // Bulk mode calls this same endpoint once per selected SHA group, so one
+  // failing group cannot partially migrate the others. No files are touched.
+  if(path==='/api/admin/duplicates/consolidate/preview'&&m==='GET'){
+    try{
+      await ensureDuplicateMasterSchema(DB);
+      await ensureConsolidationSchema(DB);
+      await ensureTelemetrySchemaForMetadata(env);
+      const result=await consolidationPreview(DB,String(url.searchParams.get('sha')||''));
+      return json({ok:true,...result},200,{'cache-control':'private, no-store'});
+    }catch(error){return json({error:String(error.message||error).slice(0,220)},409);}
+  }
+  if(path==='/api/admin/duplicates/consolidate'&&m==='POST'){
+    const body=await req.json().catch(()=>({}));
+    if(body?.confirm!=='consolidate into master'||typeof body?.sha!=='string'||
+      !/^[0-9a-f]{64}$/.test(body.sha)||typeof body?.master_id!=='string')
+      return json({error:'Review the group and explicitly confirm consolidation first.'},400);
+    try{
+      await ensureDuplicateMasterSchema(DB);
+      await ensureConsolidationSchema(DB);
+      await ensureTelemetrySchemaForMetadata(env);
+      const preview=await consolidationPreview(DB,body.sha);
+      if(body.master_id!==preview.master_id)
+        return json({error:'Master selection changed. Preview this group again before continuing.'},409);
+      if(preview.active_sessions)
+        return json({error:'A copy in this group is currently streaming. Try again after playback stops.'},409);
+      const selected=preview.master_id;
+      // Verify EVERY indexed copy before changing references; a stale SHA
+      // record or disconnected storage device must never cause an unsafe merge.
+      // Process one group per request to bound concurrent hash work on Docker.
+      const verifying=[selected,...preview.source_ids];
+      const folders=verifying.filter(id=>id.startsWith('folder-'));
+      if(folders.length){
+        if(env.WASP_RUNTIME!=='docker'||!env.SCANNER_SECRET)
+          return json({error:'Exact-byte verification requires the Docker music scanner.'},409);
+        const status=await folderTrackAvailability(env,folders);
+        if(folders.some(id=>status?.[id]?.available!==true))
+          return json({error:'An indexed duplicate is missing. Restore storage or rescan before consolidating.'},409);
+      }
+      for(const id of verifying){
+        if(!id.startsWith('folder-')){
+          let head=null;try{head=await env.MUSIC.head(id);}catch{}
+          if(!head)return json({error:'An indexed uploaded copy is unavailable. Nothing was transferred.'},409);
+          continue;
+        }
+        let verified=false;
+        try{
+          const check=await fetch('http://127.0.0.1:8788/_internal/duplicate-survivor-verify',{
+            method:'POST',headers:{'content-type':'application/json','x-scanner-secret':env.SCANNER_SECRET},
+            body:JSON.stringify({id,sha:preview.sha}),signal:AbortSignal.timeout(30000)});
+          verified=check.ok&&(await check.json())?.verified===true;
+        }catch{/* Fail closed: no database changes. */}
+        if(!verified)return json({error:'A file did not pass its current-byte SHA-256 verification. No references transferred.'},409);
+      }
+      if(!preview.has_work)return json({ok:true,unchanged:true,master_id:selected,sha:preview.sha,summary:preview.summary,
+        note:'No remaining references or listening totals on other copies.'},200,{'cache-control':'private, no-store'});
+      // Re-check immediately before committing: hashing may have taken time.
+      const fresh=await consolidationPreview(DB,preview.sha);
+      if(fresh.master_id!==selected||fresh.active_sessions||
+        JSON.stringify(fresh.source_ids)!==JSON.stringify(preview.source_ids))
+        return json({error:'Master, indexed copies, or playback changed during verification. Preview again.'},409);
+      const localOrigin=(await DB.prepare("SELECT value FROM settings WHERE key='telemetry_instance_id'").first())?.value||'';
+      await DB.batch(consolidationStatements(DB,fresh,{auditId:crypto.randomUUID(),now:Date.now(),localOrigin}));
+      recentHistoryCache.delete(DB);
+      await touchCatalogue(DB).catch(e=>console.warn('Consolidation succeeded; catalogue revision update delayed:',e.message));
+      return json({ok:true,sha:preview.sha,master_id:selected,source_count:preview.source_ids.length,
+        summary:preview.summary,note:'Local references consolidated; music files unchanged.'},200,{'cache-control':'private, no-store'});
+    }catch(error){
+      console.warn('Duplicate consolidation refused/failed',String(error.message||error).slice(0,200));
+      return json({error:'Consolidation was not completed: '+String(error.message||error).slice(0,180)},409);
+    }
   }
   // Master selection is non-destructive. A saved master is immune to the
   // duplicate cleanup APIs (and ordinary uploaded-track delete). Existing

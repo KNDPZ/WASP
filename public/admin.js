@@ -2619,6 +2619,15 @@ $('#docsSelect').onchange=e=>showDoc(e.target.value);
 // WASP v15: read-only exact-file duplicate audit. Deletion is allowed only
 // for an unreferenced, unplayed, web-uploaded duplicate; /music stays read-only.
 let duplicateRefreshBusy=false;
+const consolidationSelected=new Set();
+let consolidationBusy=false;
+const consolidationBulkButton=()=>$('#duplicateBulkConsolidate');
+function syncConsolidationBulk(){
+  const btn=consolidationBulkButton();if(!btn)return;
+  btn.textContent=`Bulk consolidation (${consolidationSelected.size})`;
+  btn.disabled=consolidationBusy||consolidationSelected.size===0;
+}
+
 async function loadDuplicates(){
   if(duplicateRefreshBusy)return;duplicateRefreshBusy=true;
   try{
@@ -2628,7 +2637,11 @@ async function loadDuplicates(){
     const st=result.status||{},pct=st.total?Math.round((st.scanned||0)*100/st.total):0;
     $('#hashScanProgress').value=Math.max(0,Math.min(100,pct));
     $('#hashScanState').textContent=`${st.state||'not_run'} · ${(st.scanned||0).toLocaleString()} / ${(st.total||0).toLocaleString()} files · ${(st.changed||0).toLocaleString()} newly hashed`+(st.error?' · '+st.error:'');
-    $('#duplicateList').innerHTML=result.groups?.length?result.groups.map(g=>`<section class="card" style="background:transparent"><b>${g.qty} identical files</b><p class="muted">SHA-256: <code>${esc(g.sha)}</code></p><table><thead><tr><th>Song</th><th>Source</th><th>Size</th><th>Action</th></tr></thead><tbody>${(g.items||[]).map(item=>`<tr><td>${esc(item.title||item.id)}<br><span class="muted">${esc(item.source_path||item.artist||'')}</span></td><td>${esc(item.source)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px"><div class="duplicate-actions"><button class="btn danger" data-duplicate-delete="${esc(item.id)}" ${item.can_delete?'':'disabled'} title="${esc(item.reason||'Delete this duplicate after confirming a surviving copy')}">Delete duplicate</button><button type="button" class="btn ${item.is_master?'':'ghost'} duplicate-master-button" data-duplicate-master="${esc(item.id)}" data-duplicate-sha="${esc(g.sha)}" ${item.is_master?'disabled aria-current="true"':''} title="${item.is_master?'Selected protected master':'Retain this verified exact file as the master'}">${item.is_master?'★ Master':'Make Master'}</button></div>${item.can_delete?'':`<small class="muted" style="max-width:265px;line-height:1.35">${esc(item.reason||'Deletion is not eligible for this file')}</small>`}</div></td></tr>`).join('')}</tbody></table></section>`).join(''):'<p class="muted">No exact duplicates indexed yet. Schedule a scan or scan now.</p>';
+    // Preserve only group selections still visible and having a designated Master.
+    const eligibleShas=new Set((result.groups||[]).filter(g=>(g.items||[]).some(i=>i.is_master)).map(g=>g.sha));
+    for(const sha of consolidationSelected)if(!eligibleShas.has(sha))consolidationSelected.delete(sha);
+    $('#duplicateList').innerHTML=result.groups?.length?result.groups.map(g=>`<section class="card" style="background:transparent"><div class="duplicate-group-heading"><b>${g.qty} identical files</b><label class="duplicate-select"><input type="checkbox" data-consolidation-select="${esc(g.sha)}" ${consolidationSelected.has(g.sha)?'checked':''} ${(g.items||[]).some(i=>i.is_master)?'':'disabled'} aria-label="Select exact-duplicate group for bulk consolidation"> Select</label><button type="button" class="btn ghost" data-duplicate-consolidate="${esc(g.sha)}" ${(g.items||[]).some(i=>i.is_master)?'':'disabled title="Select Make Master before consolidating"'}>Consolidate into Master</button></div><p class="muted">SHA-256: <code>${esc(g.sha)}</code></p><table><thead><tr><th>Song</th><th>Source</th><th>Size</th><th>Action</th></tr></thead><tbody>${(g.items||[]).map(item=>`<tr><td>${esc(item.title||item.id)}<br><span class="muted">${esc(item.source_path||item.artist||'')}</span></td><td>${esc(item.source)}</td><td>${(Number(item.size)||0).toLocaleString()} bytes</td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:5px"><div class="duplicate-actions"><button class="btn danger" data-duplicate-delete="${esc(item.id)}" ${item.can_delete?'':'disabled'} title="${esc(item.reason||'Delete this duplicate after confirming a surviving copy')}">Delete duplicate</button><button type="button" class="btn ${item.is_master?'':'ghost'} duplicate-master-button" data-duplicate-master="${esc(item.id)}" data-duplicate-sha="${esc(g.sha)}" ${item.is_master?'disabled aria-current="true"':''} title="${item.is_master?'Selected protected master':'Retain this verified exact file as the master'}">${item.is_master?'★ Master':'Make Master'}</button></div>${item.can_delete?'':`<small class="muted" style="max-width:265px;line-height:1.35">${esc(item.reason||'Deletion is not eligible for this file')}</small>`}</div></td></tr>`).join('')}</tbody></table></section>`).join(''):'<p class="muted">No exact duplicates indexed yet. Schedule a scan or scan now.</p>';
+  syncConsolidationBulk();
   }catch(e){flashMsg('#duplicateMsg',e.message,true);}finally{duplicateRefreshBusy=false;}
 }
 $('#hashScanClear').onclick=async()=>{
@@ -2648,7 +2661,76 @@ $('#hashScanNow').onclick=async()=>{
   flashMsg('#hashScanMsg',r.ok?'Folder scan queued; progress updates here.':(data.error||'Failed to queue scan'),!r.ok);
   if(r.ok)loadDuplicates();
 };
+function consolidationSummaryText(group){
+  const s=group.summary||{};
+  return `${group.master_title||'Master'} (${group.copies||0} exact copies)\n`+
+    `Server playlist references: ${s.playlist_references||0}\n`+
+    `User playlist references: ${s.user_playlist_references||0}\n`+
+    `Listening totals transferred: ${s.plays_to_transfer||0}\n`+
+    `Recent/history events: ${(s.recent_events||0)+(s.telemetry_events||0)}\n`+
+    `Reactions: ${(s.reactions||0)+(s.user_reactions||0)}\n`+
+    `Star votes: ${s.star_votes||0}`;
+}
+async function consolidatePreview(sha){
+  const res=await fetch('/api/admin/duplicates/consolidate/preview?sha='+encodeURIComponent(sha),{cache:'no-store'});
+  const body=await res.json().catch(()=>({}));if(!res.ok)throw Error(body.error||'Cannot preview consolidation');
+  return body;
+}
+async function consolidateConfirm(group){
+  const res=await post('/api/admin/duplicates/consolidate',{
+    sha:group.sha,master_id:group.master_id,confirm:'consolidate into master'});
+  const body=await res.json().catch(()=>({}));if(!res.ok)throw Error(body.error||'Cannot consolidate this group');
+  return body;
+}
+async function consolidateOne(sha){
+  if(consolidationBusy)return;
+  try{
+    const preview=await consolidatePreview(sha);
+    if(preview.active_sessions){flashMsg('#duplicateMsg','This recording is being played. Consolidate after playback stops.',true);return;}
+    if(!preview.has_work){flashMsg('#duplicateMsg','Nothing to transfer: references and listening totals are already consolidated.');return;}
+    if(!confirm('Consolidate local references into the selected Master?\n\n'+consolidationSummaryText(preview)+'\n\nNO music files will be moved or deleted.'))return;
+    consolidationBusy=true;syncConsolidationBulk();
+    const done=await consolidateConfirm(preview);
+    flashMsg('#duplicateMsg',done.unchanged?'Already consolidated.':'References transferred to the protected Master; no files deleted.');
+    consolidationSelected.delete(sha);
+    await loadDuplicates();
+  }catch(error){flashMsg('#duplicateMsg',error.message,true);}finally{consolidationBusy=false;syncConsolidationBulk();}
+}
+consolidationBulkButton().onclick=async()=>{
+  if(consolidationBusy||!consolidationSelected.size)return;
+  const requested=[...consolidationSelected];
+  const ready=[],skipped=[];
+  consolidationBusy=true;syncConsolidationBulk();
+  try{
+    // Preview each selected group. One group per request bounds D1 work and
+    // leaves unrelated groups untouched if a peer or folder becomes unavailable.
+    for(const sha of requested){
+      try{const v=await consolidatePreview(sha);
+        if(v.active_sessions)skipped.push('Active playback: '+sha.slice(0,12));
+        else if(v.has_work)ready.push(v);
+        else skipped.push('Already consolidated: '+sha.slice(0,12));
+      }catch(error){skipped.push(sha.slice(0,12)+': '+error.message);}
+    }
+    if(!ready.length){flashMsg('#duplicateMsg','No selected groups eligible for consolidation. '+skipped.join(' | '),true);return;}
+    const total=ready.reduce((v,g)=>v+Number(g.summary?.playlist_references||0)+Number(g.summary?.user_playlist_references||0),0);
+    if(!confirm(`Bulk consolidate ${ready.length} selected groups into their existing Masters?\n\n${total} local playlist links will be processed. Listening history, counts and reactions also transfer.\n${skipped.length} groups will be skipped.\n\nNO audio will be moved or deleted.\n\nContinue?`))return;
+    let completed=0;const errors=[...skipped];
+    for(let i=0;i<ready.length;i++){
+      const g=ready[i];$('#hashScanMsg').textContent=`Consolidating group ${i+1} of ${ready.length}…`;
+      try{await consolidateConfirm(g);completed++;consolidationSelected.delete(g.sha);}
+      catch(error){errors.push(g.sha.slice(0,12)+': '+error.message);}
+    }
+    $('#hashScanMsg').textContent='';
+    flashMsg('#duplicateMsg',`${completed} group(s) consolidated; ${errors.length} skipped or failed.`+(errors.length?' '+errors.slice(0,5).join(' | '):''),errors.length>0);
+    await loadDuplicates();
+  }catch(error){flashMsg('#duplicateMsg',error.message,true);}finally{consolidationBusy=false;syncConsolidationBulk();$('#hashScanMsg').textContent='';}
+};
+
 $('#duplicateList').onclick=async e=>{
+  const selected=e.target.closest('input[data-consolidation-select]');
+  if(selected){const sha=selected.dataset.consolidationSelect;if(selected.checked)consolidationSelected.add(sha);else consolidationSelected.delete(sha);syncConsolidationBulk();return;}
+  const individual=e.target.closest('button[data-duplicate-consolidate]');
+  if(individual){void consolidateOne(individual.dataset.duplicateConsolidate);return;}
   const master=e.target.closest('button[data-duplicate-master]');
   if(master){
     const id=master.dataset.duplicateMaster,sha=master.dataset.duplicateSha;

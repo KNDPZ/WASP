@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-7-0-MASTER-TRACK-MANAGEMENT.md">Latest feature guide (v18.7.0)</a>
+    <a href="docs/V18-7-0A-MASTER-REFERENCE-CONSOLIDATION.md">Latest feature guide (v18.7.0a)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source version: v18.7.0 — Master Track Management.** See the [v18.7.0 update guide](docs/V18-7-0-MASTER-TRACK-MANAGEMENT.md) or the [feature documentation links below](#feature-documentation).
+**Current source version: v18.7.0a — Master Reference Consolidation.** See the [v18.7.0a update guide](docs/V18-7-0A-MASTER-REFERENCE-CONSOLIDATION.md) or the [feature documentation links below](#feature-documentation).
 
 
 ## Administrator login and security warning
@@ -137,6 +137,7 @@ These are **direct links to the documentation bundled with the repository**. The
 
 | Area | Guide |
 |---|---|
+| v18.7.0a — Master Reference Consolidation | [Individual/bulk consolidation of playlist references, listening history and votes](docs/V18-7-0A-MASTER-REFERENCE-CONSOLIDATION.md) |
 | v18.7.0 — Master Track Management | [Select and protect an exact-duplicate master; no file or reference migrations](docs/V18-7-0-MASTER-TRACK-MANAGEMENT.md) |
 
 ### v18.6 — Real-Time Listening Presence

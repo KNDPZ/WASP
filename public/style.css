@@ -1461,3 +1461,10 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .duplicate-actions .btn{white-space:nowrap;min-height:38px;padding:0 13px}
 .duplicate-master-button[aria-current="true"]{opacity:1;background:var(--accent);color:#131211;border-color:var(--accent);cursor:default;filter:none}
 .duplicate-master-flag{display:inline-block;margin-left:9px;color:var(--accent);font-weight:700;font-size:12px}
+
+/* v18.7.0a — selectable exact-hash groups with individual/bulk master consolidation. */
+.duplicate-group-heading{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.duplicate-group-heading .btn{min-height:32px;padding:0 12px}
+.duplicate-select{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text,#ddd);cursor:pointer}
+.duplicate-select input{accent-color:var(--accent);width:16px;height:16px}
+.duplicate-select:has(input:disabled){opacity:.45;cursor:default}

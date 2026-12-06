@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.7.0">
+<link rel="stylesheet" href="/style.css?v=18.7.0a">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -102,6 +102,7 @@
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <button class="btn" id="hashScanNow" type="button">Scan music folder now</button>
           <button class="btn secondary" id="hashScanClear" type="button" title="Clear saved SHA-256 scan results only; MP3 files will not be deleted">Clear previous scan</button>
+          <button class="btn ghost" id="duplicateBulkConsolidate" type="button" disabled title="Select duplicate groups with Masters below, then preview their reference consolidation">Bulk consolidation (0)</button>
         </div>
         <p class="msg" id="hashScanMsg" role="status"></p>
         <progress id="hashScanProgress" max="100" value="0" style="width:100%"></progress>
@@ -110,7 +111,7 @@
       <div class="card">
         <h2>Exact duplicates <span id="duplicateCount">0</span></h2>
         <p class="muted">Only identical SHA-256 fingerprints are grouped. Delete is available only for unplayed, unreferenced copies in authorized writable storage, and WASP protects the last copy. The default /music folder is never deleted. Disabled buttons explain why.</p>
-        <p class="muted">Choose <b>Make Master</b> to protect the copy you want to retain. This first stage does not merge playlists, listening history or reactions. Existing deletion restrictions remain in force.</p>
+        <p class="muted">Choose <b>Make Master</b> to protect the copy you want to retain, then select <b>Consolidate into Master</b> for one group or check multiple Master groups and click <b>Bulk consolidation</b>. Preview and confirm before changing references. Audio files will not be moved or deleted.</p>
         <div id="duplicateList">Open this page to review duplicate groups.</div>
         <p class="msg" id="duplicateMsg" role="status"></p>
       </div>
@@ -808,6 +809,6 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.7.0"></script>
+<script type="module" src="/admin.js?v=18.7.0a"></script>
 </body>
 </html>
