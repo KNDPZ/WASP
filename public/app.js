@@ -1,11 +1,11 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.7.0c';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.7.0c";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.7.0c";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.7.0c";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -87,6 +87,47 @@ function setSidebarCollapsed(value) {
 }
 setSidebarCollapsed(sidebarCollapsed);
 $('#sidebarToggle').addEventListener('click',()=>setSidebarCollapsed(!sidebarCollapsed));
+
+// WASP v18.8 — separate mobile menu state; the existing desktop sidebar
+// collapse preference and audio/player DOM must remain untouched.
+const mobileNavMedia=window.matchMedia('(max-width:760px)');
+const mobileNavToggle=$('#mobileNavToggle');
+const mobileNavClose=$('#mobileNavClose');
+const mobileNav=$('#mobileNav');
+function setMobileNavOpen(open,{restoreFocus=false}={}) {
+  const active=Boolean(open && mobileNavMedia.matches);
+  document.body.classList.toggle('mobile-nav-open',active);
+  mobileNavToggle.setAttribute('aria-expanded',String(active));
+  mobileNavToggle.setAttribute('aria-label',active?'Close navigation menu':'Open navigation menu');
+  mobileNavToggle.title=active?'Close menu':'Open menu';
+  // Hide the menu from keyboard/screen-reader navigation when not displayed.
+  mobileNav.inert=mobileNavMedia.matches && !active;
+  if(active)mobileNavClose.focus();
+  else if(restoreFocus && mobileNavMedia.matches)mobileNavToggle.focus();
+}
+mobileNavToggle.addEventListener('click',()=>setMobileNavOpen(!document.body.classList.contains('mobile-nav-open'),{restoreFocus:true}));
+mobileNavClose.addEventListener('click',()=>setMobileNavOpen(false,{restoreFocus:true}));
+mobileNav.addEventListener('click',event=>{
+  if(event.target.closest('a[href^="#"]'))setMobileNavOpen(false);
+});
+window.addEventListener('hashchange',()=>setMobileNavOpen(false));
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&document.body.classList.contains('mobile-nav-open')){
+    event.preventDefault();setMobileNavOpen(false,{restoreFocus:true});
+  }
+});
+function updateMobileNavBreakpoint(){
+  setMobileNavOpen(false);
+  // Account and My Playlists are discoverable in the mobile menu, even before sign-in.
+  // Desktop retains its original signed-in-only navigation.
+  if(typeof renderNav==='function'){
+    const {a}=parse();
+    renderNav(a==='artist'||a==='similar'?'artists':a==='playlist'?'playlists':a==='album'?'recent':a);
+  }
+}
+mobileNavMedia.addEventListener?.('change',updateMobileNavBreakpoint);
+setMobileNavOpen(false);
+
 $('#nav').addEventListener('pointerover',e=>{
   const item=e.target.closest('.nav-item');
   if(item)showSidebarTooltip(item.dataset.label,e.clientX,e.clientY);
@@ -764,7 +805,7 @@ function updatePublishNoticeBadges(){
 }
 let lastNavMarkup = null;
 function renderNav(tab) {
-  const markup = Object.entries(TABS).filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated).map(([k, v]) =>
+  const markup = Object.entries(TABS).filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated || mobileNavMedia.matches).map(([k, v]) =>
     `<a class="nav-item" href="#${k}" aria-label="${esc(v)}" data-label="${esc(v)}"${k === tab ? ' aria-current="page"' : ""}><span class="nav-icon-frame" aria-hidden="true"><img class="nav-icon${["hearts","stars"].includes(k) ? " nav-icon-color" : ""}" src="${NAV_ICONS[k]}" alt=""></span><span class="nav-label">${esc(v)}</span></a>`).join("");
   if(markup!==lastNavMarkup){
     hideSidebarTooltip();
@@ -1042,7 +1083,7 @@ function renderPage() {
         const grid=pls.map(p=>{const current=status.get(p.id),extra=current?.state==='draft'?`<span class="spotify-import-pending">Recreating · ${current.matched}/${current.total}${current.partial?'+':''} · ${current.missing} missing</span>`:'';
           return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#userplaylist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${ownedPlaylistCover(p)}</a></div><a class="ttl" href="#userplaylist/${enc(p.id)}"><b>${esc(p.name)}</b><span class="muted">${plural((p.tracks||[]).length,"song")}</span>${extra}</a></div>`;
         }).join("");
-        if(place.isConnected)place.innerHTML=grid?`<div class="grid s">${grid}</div>`:empty("No playlists yet. Use + in the player to create one.");
+        if(place.isConnected)place.innerHTML=grid?`<div class="grid s my-playlists-grid">${grid}</div>`:empty("No playlists yet. Use + in the player to create one.");
       } catch {if(place.isConnected)place.textContent='Unable to load playlists.';}
     })();return;
   }
@@ -1238,7 +1279,7 @@ function renderRecentBatches(el, entries, card, emptyMessage, options={}) {
   releaseBrowseGridObserver();
   entries=entries.slice(0,RECENT_MAX_ITEMS);
   if(!entries.length){el.innerHTML=empty(emptyMessage);return;}
-  el.innerHTML='<div class="grid s browse-recent-grid"></div><div class="artist-more-holder browse-recent-more"><button type="button" class="btn browse-recent-button">Load more</button></div>';
+  el.innerHTML='<div class="grid s browse-recent-grid '+(options.gridClass||'')+'"></div><div class="artist-more-holder browse-recent-more"><button type="button" class="btn browse-recent-button">Load more</button></div>';
   const grid=el.querySelector('.browse-recent-grid'), holder=el.querySelector('.browse-recent-more'), button=holder.querySelector('button');
   let count=0;
   const addMore=()=>{
@@ -2516,7 +2557,7 @@ function playlistGrid(el, recent) {
   let l = playlists.filter((p) => !query || p.name.toLowerCase().includes(query));
   if (recent) l = [...l].sort((x, y) => (y.updated_at || y.created_at) - (x.updated_at || x.created_at));
   noView();
-  if(recent)renderRecentBatches(el,l,p=>playlistTile(p),"No playlists yet.");
+  if(recent)renderRecentBatches(el,l,p=>playlistTile(p),"No playlists yet.",{gridClass:"mobile-playlist-grid"});
   else renderPlaylistPages(el,l,p=>playlistTile(p),"No playlists yet.");
 }
 

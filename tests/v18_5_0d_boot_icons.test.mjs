@@ -68,9 +68,9 @@ test('18.5.0d refresh image preserves live-only manual refresh behavior',()=>{
 });
 
 test('18.5.0d version and Portainer stack identity stay consistent',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'18.7.0c');
- assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.7\.0c"/);
- assert.match(read('public/index.html'),/WASP v18\.7\.0c — Recently Listened Performance Hotfix/);
+ assert.equal(JSON.parse(read('package.json')).version,'18.8.0');
+ assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.8\.0"/);
+ assert.match(read('public/index.html'),/WASP v18\.8\.0 — Mobile Browser Improvement/);
  const compose=read('docker-compose.yml');
  assert.match(compose,/container_name: wasp-v16-staging/);
  assert.match(compose,/  wasp-v16:/);

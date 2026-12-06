@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.7.0c">
+<link rel="stylesheet" href="/style.css?v=18.8.0">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -33,7 +33,8 @@
 </div>
 
 <div class="app">
-  <aside class="side">
+  <aside class="side" id="mobileNav" aria-label="WASP navigation">
+    <button type="button" id="mobileNavClose" class="mobile-nav-close" aria-label="Close navigation menu" title="Close menu">&times;</button>
     <a class="brand" id="brand" href="#home" aria-label="Home">WASP<img class="mini-brand-icon" src="/wasp-icon.png" alt=""></a>
     <div class="side-nav-controls">
       <button type="button" id="sidebarToggle" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="nav sidebarCredits" title="Collapse sidebar">
@@ -44,11 +45,11 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.7.0c — Recently Listened Performance Hotfix"
-           title="WASP v18.7.0c — Recently Listened Performance Hotfix">
+           aria-label="Current WASP release: WASP v18.8.0 — Mobile Browser Improvement"
+           title="WASP v18.8.0 — Mobile Browser Improvement">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.7.0c — Recently Listened Performance Hotfix</span>
-          <span class="sidebar-release-item">WASP v18.7.0c — Recently Listened Performance Hotfix</span>
+          <span class="sidebar-release-item">WASP v18.8.0 — Mobile Browser Improvement</span>
+          <span class="sidebar-release-item">WASP v18.8.0 — Mobile Browser Improvement</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
@@ -58,6 +59,7 @@
   <div class="main">
     <div class="stick">
       <div class="top">
+        <button type="button" id="mobileNavToggle" class="mobile-nav-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileNav" title="Open menu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
         <label for="q" class="hidden">Search</label>
         <input id="q" type="search" placeholder="Search songs, artists, albums" style="flex:1;min-width:180px;max-width:420px">
         <div class="account-menu" id="accountMenu" style="margin-left:auto">
@@ -160,6 +162,6 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.7.0c" type="module"></script>
+<script src="/app.js?v=18.8.0" type="module"></script>
 </body>
 </html>

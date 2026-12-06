@@ -1476,3 +1476,91 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .duplicate-recycle-table th button:hover,.duplicate-recycle-table th button:focus-visible{color:var(--accent,#c8f169)}
 .duplicate-recycle-table td{vertical-align:middle;overflow-wrap:anywhere}
 .duplicate-recycle-pages{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px}
+
+/* === WASP v18.8 — Mobile Browser Improvement ===
+   Desktop sidebar and full-width page layouts are intentionally unchanged. */
+.mobile-nav-toggle,.mobile-nav-close{display:none}
+@media(max-width:760px){
+  /* One compact sticky header: burger · search · account. */
+  .app{display:block;min-width:0}
+  .app>.main{padding:10px 12px 22px;min-width:0}
+  .app>.main>.stick{padding:6px 0 7px;margin:0 0 12px;top:0;z-index:12}
+  .app .stick .top{display:flex;align-items:center;flex-wrap:nowrap;gap:7px;margin:0 0 8px;min-width:0}
+  .app .stick #q{flex:1 1 0!important;width:0!important;max-width:none!important;min-width:0!important;height:44px;padding:0 12px;font-size:13px;border-radius:24px;text-overflow:ellipsis}
+  .app .stick #q::placeholder{font-size:12px}
+  .app .stick .account-menu{margin-left:0!important;min-width:unset;flex:none}
+  .app .stick .account-menu #gear{padding:4px;min-height:42px;min-width:42px;gap:5px}
+  .app .stick .account-menu .whoami{font-size:12px}
+  .app .stick .account-menu #gear svg{width:19px;height:19px}
+  .mobile-nav-toggle{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:44px;height:44px;padding:10px;background:transparent;color:var(--text);border:0;border-radius:10px;cursor:pointer}
+  .mobile-nav-toggle span{display:block;width:24px;height:2px;background:currentColor;border-radius:2px}
+  .mobile-nav-toggle:hover,.mobile-nav-toggle:focus-visible{background:var(--panel);color:var(--accent)}
+  /* Menu lives in the existing sidebar, opened above the fixed player. */
+  .app>.side{display:none;position:fixed;inset:0 0 var(--ph,155px);z-index:19;width:100%;height:auto;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:#151514;border:0;padding:16px max(14px,env(safe-area-inset-right)) 18px max(14px,env(safe-area-inset-left));box-shadow:0 12px 36px #000b}
+  body.mobile-nav-open{overflow:hidden}
+  body.mobile-nav-open .app>.side{display:flex;flex-direction:column}
+  .app>.side .side-nav-controls{display:none}
+  .mobile-nav-close{display:grid;place-items:center;align-self:flex-end;flex:none;width:44px;height:44px;background:transparent;border:0;color:var(--text);font-size:36px;line-height:1;border-radius:9px;cursor:pointer;margin:0 0 8px}
+  .mobile-nav-close:hover,.mobile-nav-close:focus-visible{color:var(--accent);background:var(--panel)}
+  .app>.side #nav{order:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 5px;overflow:visible;align-items:start;padding:0 0 28px;min-width:0;flex:none}
+  .app>.side #nav .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-width:0;min-height:98px;height:auto;margin:0;padding:5px 2px 8px;white-space:normal;text-align:center;color:var(--text);border-radius:12px;background:transparent;box-shadow:none}
+  .app>.side #nav .nav-item[aria-current=page]{color:var(--text);background:transparent;box-shadow:none}
+  .app>.side #nav .nav-icon-frame{display:grid;place-items:center;width:49px;height:49px;border-radius:12px;border:1px solid var(--line2);background:#232321;position:relative}
+  .app>.side #nav .nav-item[aria-current=page] .nav-icon-frame{border-color:var(--accent);background:#29301d}
+  .app>.side #nav .nav-item:hover .nav-icon-frame{border-color:var(--accent)}
+  .app>.side #nav .nav-icon{display:block;width:28px;height:28px;object-fit:contain;filter:brightness(0) invert(.86)}
+  .app>.side #nav .nav-icon.nav-icon-color{filter:none}
+  .app>.side #nav .nav-label{display:block;max-width:100%;font-size:12px;line-height:1.22;font-weight:700;overflow-wrap:normal;white-space:normal;text-align:center;text-wrap:balance}
+  .app>.side #nav .nav-notice-dot.notice-expanded{display:none}
+  .app>.side #nav .nav-notice-dot.notice-compact{display:block;position:absolute;right:1px;top:1px}
+  /* Existing site brand and administrator BBCode credits move below navigation. */
+  .app>.side #brand{order:2;display:flex!important;align-items:center;justify-content:center;gap:9px;min-height:42px;margin:auto 0 0;padding:12px 6px 3px;font-size:14px;text-align:center;color:var(--text)}
+  .app>.side #brand .brand-image{max-width:150px;max-height:34px}
+  .app>.side #brand .brand-icon,.app>.side #brand .brand-image{display:none}
+  .app>.side #brand .mini-brand-icon{display:block;order:-1;width:30px;height:30px;object-fit:contain}
+  .app>.side #sidebarFooter{order:3;margin:0;padding:0 0 5px;text-align:center}
+  .app>.side .sidebar-release{max-width:min(95%,370px);margin:3px auto 8px}
+  .app>.side #sidebarCredits{display:block;max-width:100%;padding:10px 7px 0;margin:0 auto;text-align:center}
+  .app>.side #sidebarCredits[hidden]{display:none}
+  /* Three-column artist, playlist and discography browsing. */
+  #list .artist-progressive-grid,
+  #list .browse-page-grid,
+  #list .mobile-playlist-grid,
+  #list .artist-releases.grid,
+  #list .artist-featured .grid,
+  #list .my-playlists-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 6px}
+  #list .artist-progressive-grid>.tile,
+  #list .browse-page-grid>.tile,
+  #list .mobile-playlist-grid>.tile,
+  #list .artist-releases.grid>.tile,
+  #list .artist-featured .grid>.tile,
+  #list .my-playlists-grid>.tile{min-width:0;padding:3px}
+  #list .artist-progressive-grid .tile .art,
+  #list .browse-page-grid .tile .art,
+  #list .mobile-playlist-grid .tile .art{width:100%;height:auto;aspect-ratio:1}
+  #list .artist-progressive-grid .tile b,
+  #list .browse-page-grid .tile b,
+  #list .mobile-playlist-grid .tile b,
+  #list .artist-releases.grid .tile b,
+  #list .artist-featured .grid .tile b,
+  #list .my-playlists-grid .tile b{margin-top:6px;font-size:12px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #list .artist-progressive-grid .tile .muted,
+  #list .browse-page-grid .tile .muted,
+  #list .mobile-playlist-grid .tile .muted,
+  #list .artist-releases.grid .tile .muted,
+  #list .artist-featured .grid .tile .muted,
+  #list .my-playlists-grid .tile .muted{font-size:10px;line-height:1.35;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px}
+  #list .pltile .fabcell{width:44%;height:44%}
+  #list .pltile .fab{opacity:1;transform:none;width:70%}
+  #list .hrow .tile{width:calc((100vw - 44px)/3);padding:3px;min-width:0}
+  #list .hrow{gap:7px}
+  #list .hrow .tile b{font-size:12px;margin-top:7px}
+  #list .hrow .tile .muted{font-size:10px}
+}
+@media(max-width:370px){
+  .app>.side #nav{gap:11px 2px}
+  .app>.side #nav .nav-label{font-size:11px}
+  .app .stick #q{padding:0 9px;font-size:12px}
+  .app .stick .account-menu .whoami{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.mobile-nav-toggle span{transition:none}}

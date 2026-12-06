@@ -61,7 +61,7 @@ test('browser integrates uncapped release selection and album-detail fallback',(
  assert.match(app,/completeRelease\.tracks\.length>group\.tracks\.length/);
  assert.match(app,/state\.visible=releases/);
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
- assert.match(html,/app\.js\?v=18\.7\.0/);
+ assert.match(html,/app\.js\?v=18\.8\.0/);
 });
 
 import {runInNewContext} from 'node:vm';
