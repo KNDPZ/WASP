@@ -1,11 +1,11 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0c';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0d';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0c";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0c";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0c";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0d";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0d";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0d";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -1866,6 +1866,43 @@ function findReactableAlbum(key){return reactableAlbums().find(group=>albumGroup
 function albumReactionControls(group){const key=albumGroupKey(group);return key?`<span class="album-rating">${reactCircles('album',key)}</span>`:'';}
 function artistReleaseGroup(release){return reactableAlbums().find(group=>albumIdentity(group.name)===albumIdentity(release.name)&&group.tracks.some(t=>release.tracks.some(rt=>rt.id===t.id)))||{name:release.name,artist:primaryArtist(release.coverTrack),tracks:release.tracks};}
 function albumHref(group,preferredArtist){const a=preferredArtist&&group.tracks.some(t=>artistsOf(t).some(n=>canonicalArtistKey(n,t)===artistIdentity(preferredArtist)))?preferredArtist:group.artist;return '#album/'+enc(a)+'/'+enc(group.name);}
+// Each album tile expands its tracks directly underneath its own grid row.
+// This state is scoped to the current albums page, not to the global queue.
+let albumGridEntries=[];
+let selectedAlbumGridKey=null;
+function insertAlbumDetailBelowRow(tile,panel){
+  const grid=tile.parentElement;
+  if(!grid||!panel)return;
+  // Grid order is measurable after layout: place the panel after the last card
+  // sharing the selected card's row. The panel spans every grid column.
+  let last=tile;
+  for(let next=tile.nextElementSibling;next&&next.matches('[data-album-expand], [data-artist-release]');next=next.nextElementSibling){
+    if(Math.abs(next.offsetTop-tile.offsetTop)>2)break;
+    last=next;
+  }
+  last.after(panel);
+}
+function openAlbumGridTile(tile){
+  const index=Number(tile.dataset.albumExpand);
+  const group=albumGridEntries[index];if(!group)return;
+  const grid=tile.parentElement;
+  const key=albumGroupKey(group);
+  const previous=grid?.querySelector('.album-grid-detail');
+  previous?.remove();
+  grid?.querySelectorAll('[data-album-expand]').forEach(x=>{
+    x.classList.remove('selected');x.setAttribute('aria-expanded','false');
+  });
+  if(selectedAlbumGridKey===key){selectedAlbumGridKey=null;return;}
+  selectedAlbumGridKey=key;
+  tile.classList.add('selected');tile.setAttribute('aria-expanded','true');
+  const songs=[...group.tracks].sort(byTrack);
+  const panel=document.createElement('section');panel.className='album-grid-detail artist-release-expanded';
+  panel.dataset.albumGridIndex=String(index);
+  panel.innerHTML=`<h3><a class="album-title-link" href="${albumHref(group)}">${esc(group.name)}</a> <small class="muted">${plural(songs.length,'song')}</small></h3>
+     <div class="artist-release-buttons"><button class="pill" type="button" data-album-grid-play="${index}">▶ Play album</button>${albumReactionControls(group)}</div>
+     ${songs.map((t,i)=>row(t,numLabel(t,i,songs))).join('')}`;
+  insertAlbumDetailBelowRow(tile,panel);
+}
 function albumGrid(el) {
   // Recent albums are grouped/sorted once, not rebuilt for every visit.
   // Search still groups the matching songs (the pre-v18.5 behavior), so a
@@ -1873,7 +1910,9 @@ function albumGrid(el) {
   const l=query?buildAlbums(tracks.filter(match)).sort((x,y)=>latest(y.tracks)-latest(x.tracks)||x.name.localeCompare(y.name))
     :(recentAlbumCache||(recentAlbumCache=buildAlbums(tracks).sort((x,y)=>latest(y.tracks)-latest(x.tracks)||x.name.localeCompare(y.name))));
   noView();
-  renderRecentBatches(el,l,al=>`<a class="tile sq" href="#album/${enc(al.artist)}/${enc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></a>`,
+  albumGridEntries=l;
+  selectedAlbumGridKey=null;
+  renderRecentBatches(el,l,(al,index)=>`<button type="button" class="tile sq album-grid-tile" data-album-expand="${l.indexOf(al)}" aria-expanded="false" aria-label="Show tracks on ${esc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></button>`,
     'No albums yet. Albums appear when songs have an album tag.');
 }
 
@@ -1962,10 +2001,17 @@ function paintArtistDiscography() {
     decades.get(label).push({release:r,index:i});
   });
   const body=releases.length?[...decades].map(([decade,rows])=>`<section class="artist-decade-section"><h3 class="artist-decade-heading">${esc(decade)}</h3><div class="artist-releases ${state.display==='grid'?'grid s':'artist-release-list'}">${rows.map(({release:r,index:i})=>artistReleaseMarkup(r,i,state.display,r.key===state.expanded)).join('')}</div></section>`).join(''):empty('No releases in this category.');
-  const detail=state.display==='grid'&&expanded>=0?`<div class="artist-release-expanded" aria-live="polite"><h3><a class="album-title-link" href="${albumHref(artistReleaseGroup(releases[expanded]),state.name)}">${esc(releases[expanded].name)}</a> <span class="muted">${plural(releases[expanded].tracks.length,'available song')}</span></h3><div class="artist-release-buttons"><button class="pill" type="button" data-artist-release-play="${expanded}">▶ Play release</button>${albumReactionControls(artistReleaseGroup(releases[expanded]))}</div>${releases[expanded].tracks.map((t,i)=>row(t,numLabel(t,i,releases[expanded].tracks))).join('')}</div>`:'';
+  const detail=state.display==='grid'&&expanded>=0?`<div class="artist-release-expanded artist-release-inline" data-release-expanded-index="${expanded}" aria-live="polite"><h3><a class="album-title-link" href="${albumHref(artistReleaseGroup(releases[expanded]),state.name)}">${esc(releases[expanded].name)}</a> <span class="muted">${plural(releases[expanded].tracks.length,'available song')}</span></h3><div class="artist-release-buttons"><button class="pill" type="button" data-artist-release-play="${expanded}">▶ Play release</button>${albumReactionControls(artistReleaseGroup(releases[expanded]))}</div>${releases[expanded].tracks.map((t,i)=>row(t,numLabel(t,i,releases[expanded].tracks))).join('')}</div>`:'';
   const allLink=state.full?`<span class="artist-discography-count">${releases.length} indexed releases · <a class="artist-discography-all" href="#artist/${enc(state.name)}">← Artist overview</a></span>`:
     `<span class="artist-discography-count">${releases.length} shown of ${state.releases.length} indexed releases · <a class="artist-discography-all" href="#artist/${enc(state.name)}/discography">Discography page</a></span>`;
   el.innerHTML=`<div class="artist-section-head"><h2>Discography</h2>${allLink}</div>${controls}${body}${detail}`;
+  // The expanded panel belongs to the selected album's grid row, rather than
+  // being appended after every album/decade. Applies on mobile and desktop.
+  if(expanded>=0&&state.display==='grid'){
+    const tile=el.querySelector(`[data-artist-release="${expanded}"]`);
+    const panel=el.querySelector('.artist-release-inline');
+    if(tile&&panel)insertAlbumDetailBelowRow(tile,panel);
+  }
   state.visible=releases;
 }
 function openArtistImage(src,alt='Artist picture'){
@@ -2138,6 +2184,33 @@ async function startRadio(name) {
   startQueue(ids, ids[0], `Radio · ${name}`, null, "radio");
   if (!matched) popup("Radio is mixing your whole library", `We don't have genre information for ${name} yet, or nothing else in the library matches it, so this radio mixes songs from everywhere.`);
 }
+// Instant track radio creates a temporary queue, never a persistent playlist.
+// The exact currently playing track is first; other catalogue songs are
+// selected by artist/genre relevance (with a random fallback).
+async function startTrackRadio(track=cur()){
+  if(!track||!byId[track.id])return false;
+  const artist=primaryArtist(track);
+  let genres={};
+  try{const r=await fetch('/api/genres',{cache:'no-store'});if(r.ok)genres=await r.json();}catch{}
+  genres={...genres,...genreCache};
+  const tagged=trackGenres(track,genres);
+  if(tagged.length)genres[artist]=[...new Set([...(genres[artist]||[]),...tagged])];
+  const candidates=tracks.filter(t=>t&&!t.delisted&&!t.peer_offline&&byId[t.id]);
+  const {ids}=radioIds(candidates,genres,artist,{target:30,min:12,seedCount:1,first:track});
+  const ordered=[track.id,...ids.filter(id=>id!==track.id)];
+  // If this server has no genre metadata, still include other available
+  // recordings (including tracks by the same artist) rather than refusing a
+  // radio with many songs but only one tagged artist.
+  const seen=new Set(ordered);
+  for(const candidate of shuffled(candidates)){
+    if(ordered.length>=Math.min(12,candidates.length))break;
+    if(!seen.has(candidate.id)){seen.add(candidate.id);ordered.push(candidate.id);}
+  }
+  if(ordered.length===1){popup('Not enough songs','Add more music to your WASP catalogue to make a track radio.');return false;}
+  startQueue(ordered,track.id,`Track radio · ${track.title}`,null,'radio');
+  return true;
+}
+window.waspMobileTrackRadio=()=>startTrackRadio(cur());
 // "Surprise me" on the front-page slider: a random song and 9 more that follow its genre
 async function surpriseMe() {
   if (!tracks.length) return;
@@ -3313,6 +3386,7 @@ async function react(kind) {
   // Update the Most hearted/liked/disliked chart without requiring navigation.
   if (RX.includes(parse().a)) render();
 }
+$("#trackRadio")?.addEventListener("click",()=>void startTrackRadio(cur()));
 $("#bh").addEventListener("click", () => react("heart"));
 $("#bl").addEventListener("click", () => react("like"));
 $("#bd").addEventListener("click", () => react("dislike"));
@@ -3375,8 +3449,40 @@ $("#list").addEventListener("click", (e) => {
     else { const q = shuffled(view.ids); startQueue(q, q[0], `Shuffling ${view.label}`, view.pl, "list"); }
     return;
   }
+  const expandAlbum=e.target.closest('[data-album-expand]');
+  if(expandAlbum){e.preventDefault();openAlbumGridTile(expandAlbum);return;}
+  const playAlbum=e.target.closest('[data-album-grid-play]');
+  if(playAlbum){const g=albumGridEntries[Number(playAlbum.dataset.albumGridPlay)];
+    if(g){const ids=g.tracks.map(t=>t.id).filter(id=>byId[id]&&!byId[id].delisted);
+      if(ids.length)startQueue(ids,ids[0],`Release “${g.name}”`,null);}
+    return;
+  }
   const r = e.target.closest(".row, .tile[data-id]");
-  if (r){if(byId[r.dataset.id]?.delisted){popup("Delisted", "Playback is disabled on this server.");return;}startQueue(view.ids, r.dataset.id, view.label, view.pl);}
+  if (r){
+    const chosen=r.dataset.id;
+    if(byId[chosen]?.delisted){popup("Delisted", "Playback is disabled on this server.");return;}
+    // Artist pages have a Popular queue in `view`. Album tracks must not
+    // inherit it: clicking a release song should play THAT track.
+    const albumPanel=r.closest('[data-release-expanded-index], [data-release-item], [data-album-grid-index]');
+    if(albumPanel){
+      let groupTracks=[], label='Album';
+      if(albumPanel.hasAttribute('data-album-grid-index')){
+        const g=albumGridEntries[Number(albumPanel.dataset.albumGridIndex)];
+        if(g){groupTracks=g.tracks;label=g.name;}
+      }else if(artistDiscographyView){
+        const ix=Number(albumPanel.dataset.releaseExpandedIndex??albumPanel.dataset.releaseItem);
+        const rel=artistDiscographyView.visible[ix];
+        if(rel){groupTracks=rel.tracks;label=rel.name;}
+      }
+      const albumIds=groupTracks.map(t=>t.id).filter(id=>byId[id]&&!byId[id].delisted);
+      if(!albumIds.includes(chosen)){
+        popup('Track unavailable','This album track is not currently playable from your WASP catalogue.');return;
+      }
+      startQueue(albumIds,chosen,`Release “${label}”`,null);
+      return;
+    }
+    startQueue(view.ids,chosen,view.label,view.pl);
+  }
 });
 $("#list").addEventListener('keydown',e=>{if(e.target.matches('[data-artist-link]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();location.hash='#artist/'+enc(e.target.dataset.artistLink);}});
 $("#list").addEventListener("change",e=>{if(e.target.matches('[data-artist-sort]')&&artistDiscographyView){artistDiscographyView.sort=e.target.value==='name'?'name':'date';artistDiscographyView.expanded=null;paintArtistDiscography();}});

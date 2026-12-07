@@ -1780,3 +1780,14 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
   /* The right-side arrow can still display song options even while collapsed. */
   #player.mobile-player-collapsed.mobile-reactions-open #playerReactions{display:flex;pointer-events:auto}
 }
+
+/* WASP v0.4.9 — Inline album expansion in the selected grid row. */
+.album-grid-tile{border:1px solid transparent;background:transparent;text-align:left;font:inherit;cursor:pointer;width:100%}
+.album-grid-tile.selected,.album-grid-tile[aria-expanded="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.album-grid-detail,.artist-release-inline{grid-column:1/-1;min-width:0;margin:0 0 14px;width:100%}
+.album-grid-detail .row,.artist-release-inline .row{max-width:100%}
+.album-grid-detail .artist-release-buttons{margin-bottom:12px}
+@media(max-width:760px){
+ .album-grid-detail,.artist-release-inline{padding:11px;max-width:100%}
+ .album-grid-detail .row,.artist-release-inline .row{min-width:0}
+}

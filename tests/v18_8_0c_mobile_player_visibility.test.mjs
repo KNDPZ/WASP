@@ -49,10 +49,10 @@ test('desktop restores original controls and mobile-only rules are breakpoint sc
 });
 
 test('WASP release metadata and existing Portainer identity are retained',()=>{
-  assert.equal(JSON.parse(read('package.json')).version,'18.8.0c');
-  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.8\.0c"/);
-  assert.match(read('src/index.js'),/const BUILD_LABEL = "Mobile Player Visibility Controls"/);
-  assert.match(html,/WASP v18\.8\.0c — Mobile Player Visibility Controls/);
+  assert.equal(JSON.parse(read('package.json')).version,'18.8.0d');
+  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.8\.0d"/);
+  assert.match(read('src/index.js'),/const BUILD_LABEL = "Inline Albums & Track Radio"/);
+  assert.match(html,/WASP v18\.8\.0d — Inline Albums & Track Radio/);
   assert.match(read('docker-compose.yml'),/container_name: wasp-v16-staging/);
   assert.match(read('docker-compose.yml'),/  wasp-v16:/);
 });

@@ -38,9 +38,9 @@ test('18.8 three-column artists and playlists retain original audio player, volu
  assert.match(css,/\.app>\.side\{display:none;position:fixed/);
 });
 test('18.8 version metadata, public cache keys and Portainer identity are consistent',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'18.8.0c');
- assert.match(read('src/index.js'),/const BUILD_LABEL = "Mobile Player Visibility Controls"/);
- for(const s of ['public/index.html','public/admin.html','public/telemetry.html','public/app.js'])assert.ok(read(s).includes('18.8.0c'),s);
+ assert.equal(JSON.parse(read('package.json')).version,'18.8.0d');
+ assert.match(read('src/index.js'),/const BUILD_LABEL = "Inline Albums & Track Radio"/);
+ for(const s of ['public/index.html','public/admin.html','public/telemetry.html','public/app.js'])assert.ok(read(s).includes('18.8.0d'),s);
  assert.match(read('docker-compose.yml'),/container_name: wasp-v16-staging/);
  assert.match(read('docker-compose.yml'),/  wasp-v16:/);
 });

@@ -29,7 +29,7 @@ test('Multi-artist soundtrack is a single album tile and opens with all performe
   assert.equal(grouped[0].tracks.length,3);
   assert.equal(grouped[0].artist,'Various Artists');
   const el={innerHTML:''};albumGrid(el);
-  assert.equal((el.innerHTML.match(/Tony Hawk/g)||[]).length,1);
+  assert.equal((el.innerHTML.match(/aria-label="Show tracks on Tony Hawk/g)||[]).length,1);
   const opened={innerHTML:''};albumPage(opened,'Various Artists',"Tony Hawk's American Wasteland");
   assert.match(opened.innerHTML,/Song One/);
   assert.match(opened.innerHTML,/Song Two/);
