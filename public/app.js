@@ -1,11 +1,11 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0b';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0c';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0b";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0b";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0b";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0c";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0c";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0c";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -2994,6 +2994,7 @@ function play(id,opts={}) {
     } catch (e) { console.warn("Unable to set media-session artwork", e); }
   }
   paintReact(); paintShuffle(); markRows(); renderQueue();rememberPlaybackQueue(true);
+  syncMobilePlayerTrackState();
   if (!$("#lyrics").classList.contains("hidden")) loadLyrics();
 }
 const step = (d) => {
@@ -3179,10 +3180,40 @@ setInterval(async()=>{
   }catch{}
 },15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCurrentReaction();});
-// Mobile reaction sheet: two-line pull handle opens the Heart/Stars tray.
-// A simple upward swipe on the handle opens it; a downward swipe closes it.
+// v18.8.0c: two distinct mobile arrows. Left collapses/restores the entire
+// player, right opens reactions only while an active or paused track exists.
 const reactionHandle=$('#mobileReactionHandle');
-// v18.8.0b: Use the REAL reaction, repeat and playlist controls in the mobile
+const mobilePlayerToggle=$('#mobilePlayerToggle');
+const mobilePlayer=$('#player');
+function syncMobilePlayerTrackState(){
+  const hasTrack=Boolean(cur() && !audio.ended);
+  mobilePlayer.classList.toggle('mobile-track-ready',hasTrack);
+  mobilePlayer.classList.toggle('mobile-player-idle',!hasTrack);
+  reactionHandle.hidden=!hasTrack;
+  if(!hasTrack){setMobileReactionsOpen(false);setMobileVolumeOpen(false);}
+  requestAnimationFrame(updatePlayingTitleScroll);
+}
+function setMobilePlayerCollapsed(collapsed){
+  const active=Boolean(collapsed && mobileNavMedia.matches);
+  mobilePlayer.classList.toggle('mobile-player-collapsed',active);
+  mobilePlayerToggle.setAttribute('aria-expanded',String(!active));
+  mobilePlayerToggle.setAttribute('aria-label',active?'Show music player':'Hide music player');
+  mobilePlayerToggle.title=active?'Show music player':'Hide music player';
+  mobilePlayerToggle.querySelector('path').setAttribute('d',active?'M12 21V5m-7 7 7-7 7 7':'M12 3v16m-7-7 7 7 7-7');
+  if(active){
+    setMobileReactionsOpen(false);
+    setMobileVolumeOpen(false);
+    // When the player is tucked down, dismiss any open full-window panel.
+    if(lyMode!=='closed'||upOpen){lyMode='closed';upOpen=false;paintPanels();}
+  }
+  requestAnimationFrame(updatePlayingTitleScroll);
+}
+mobilePlayerToggle.addEventListener('click',()=>setMobilePlayerCollapsed(!mobilePlayer.classList.contains('mobile-player-collapsed')));
+mobileNavMedia.addEventListener?.('change',()=>{
+  if(!mobileNavMedia.matches)setMobilePlayerCollapsed(false);
+  syncMobilePlayerTrackState();
+});
+// v18.8.0c: Use the REAL reaction, repeat and playlist controls in the mobile
 // pull-up drawer. On desktop, put them back in their original DOM positions so
 // the desktop layout, click handlers, keyboard behavior and play state stay intact.
 const playerExtras=$('#playerReactions');
@@ -3207,10 +3238,10 @@ arrangePlayerExtras();
 mobileNavMedia.addEventListener?.('change',arrangePlayerExtras);
 let suppressReactionClick=false, reactionTouchY=null;
 function setMobileReactionsOpen(open){
-  const active=Boolean(open && mobileNavMedia.matches);
+  const active=Boolean(open && mobileNavMedia.matches && cur() && !audio.ended);
   $('#player').classList.toggle('mobile-reactions-open',active);
   reactionHandle.setAttribute('aria-expanded',String(active));
-  reactionHandle.setAttribute('aria-label',active?'Hide song reactions':'Show song reactions');
+  reactionHandle.setAttribute('aria-label',active?'Hide song options':'Show song options');
   requestAnimationFrame(updatePlayingTitleScroll);
 }
 reactionHandle.addEventListener('click',()=>{
@@ -3443,6 +3474,7 @@ function paintVol() {
   setTip("#mute",mobileNavMedia.matches?(audio.muted||audio.volume===0?"Muted · Volume":"Volume"):audio.muted?"Unmute":"Mute");
   if(mobileNavMedia.matches && !mobileVolumeWrap.classList.contains('mobile-volume-open'))$('#mute').setAttribute('aria-label',audio.muted||audio.volume===0?'Volume muted, open volume control':'Open volume control');
 }
+syncMobilePlayerTrackState();
 
 // Lyrics: 1st click opens a side panel, 2nd makes it full screen (everything except the player bar), 3rd closes it.
 // Up next opens on the right; next to full-screen lyrics it simply sits beside them and the lyrics make room.
@@ -3565,7 +3597,7 @@ audio.addEventListener('playing',()=>syncLiveStream(true));
 audio.addEventListener('play',()=>syncLiveStream());
 audio.addEventListener('pause',()=>syncLiveStream());
 audio.addEventListener('ended',()=>syncLiveStream());
-audio.addEventListener('emptied',()=>syncLiveStream());
+audio.addEventListener('emptied',()=>{syncLiveStream();syncMobilePlayerTrackState();});
 setInterval(()=>syncLiveStream(),5000);
 window.addEventListener('pagehide',()=>{
   if(reportedStream){
@@ -3613,6 +3645,7 @@ audio.addEventListener("timeupdate", () => {
 audio.addEventListener("play", () => { setTip("#pp", "Pause"); $("#ppi").innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'; });
 audio.addEventListener("pause", () => { setTip("#pp", "Play"); $("#ppi").innerHTML = '<path d="M7 4v16l13-8z"/>'; });
 audio.addEventListener("ended", () => {
+  syncMobilePlayerTrackState();
   const route=playbackRoute,expected=Number(cur()?.duration)||0;
   if(route&&routingIntent&&expected>0&&Number(audio.duration)>0&&Number(audio.duration)<expected-5&&route.sources.length>1){recoverRoute('Source ended early');return;}
   clearRouteTimer();

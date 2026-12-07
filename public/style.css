@@ -1565,7 +1565,7 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 }
 @media(prefers-reduced-motion:reduce){.mobile-nav-toggle span{transition:none}}
 
-/* WASP v18.8.0b — mobile-only browser refinements. Desktop stays unchanged. */
+/* WASP v18.8.0c — mobile-only browser refinements. Desktop stays unchanged. */
 .mobile-reaction-handle,.mobile-panel-close{display:none}
 @media(max-width:760px){
   /* Compact cards across discovery, listening, reaction and playlist grids. */
@@ -1596,7 +1596,7 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
   .player .p-left .player-title-window{width:100%;max-width:100%;overflow:hidden}
   .player .p-left #pt{font-size:13px}
   .player .p-left #pa{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* Pull tab with two short white bars; heart/stars live in an overlay tray. */
+  /* Mobile reactions are an overlay tray; v18.8.0c arrow controls are defined below. */
   .mobile-reaction-handle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
     position:absolute;z-index:26;left:50%;top:-19px;transform:translateX(-50%);
     width:86px;height:28px;padding:5px;border:1px solid var(--line2);border-bottom:0;
@@ -1647,7 +1647,7 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 @media(prefers-reduced-motion:reduce){.player-title-window #pt.player-title-moving{animation:none}}
 
 
-/* WASP v18.8.0b — mobile music-player controls only. Everything here is
+/* WASP v18.8.0c — mobile music-player controls only. Everything here is
    scoped to the 760px browser breakpoint; desktop player styles are untouched. */
 @media(max-width:760px){
   /* Row 1: art, title/artist and volume. Row 2: six primary buttons.
@@ -1726,4 +1726,57 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
   #player .p-left #pt{font-size:13px}
   #player .ib:not(.react){width:42px;height:42px}
   #player .p-mid .ctl #pp{width:50px;height:50px}
+}
+
+/* WASP v18.8.0c — Mobile-only dual-arrow player collapse / options controls.
+   Desktop markup, control positions and styling remain untouched. */
+.mobile-player-handles,.mobile-player-toggle{display:none}
+@media(max-width:760px){
+  #player .mobile-player-handles{
+    display:flex;position:absolute;z-index:31;left:50%;top:-24px;
+    transform:translateX(-50%);align-items:center;justify-content:center;
+    gap:12px;pointer-events:auto
+  }
+  #player .mobile-player-toggle,#player .mobile-reaction-handle{
+    display:grid;position:static;inset:auto;transform:none;
+    place-items:center;width:48px;height:39px;min-width:48px;padding:5px;
+    background:#171716;border:1px solid var(--line2);border-radius:15px;
+    color:var(--text);cursor:pointer;touch-action:manipulation
+  }
+  #player .mobile-player-toggle svg,#player .mobile-reaction-handle svg{
+    display:block;width:28px;height:28px;fill:none;stroke:currentColor;
+    stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round
+  }
+  #player .mobile-player-toggle:focus-visible,#player .mobile-reaction-handle:focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px
+  }
+  /* A single down arrow is centered until a song has been selected. */
+  #player:not(.mobile-track-ready) #mobileReactionHandle,
+  #player #mobileReactionHandle[hidden]{display:none!important}
+  #player.mobile-reactions-open #mobileReactionHandle{background:#292725;border-color:var(--accent)}
+  /* Initial/empty state: keep transport/seek accessible but tuck away
+     unused artwork, title, artist and volume controls. */
+  #player.mobile-player-idle:not(.mobile-player-collapsed){grid-template-rows:54px auto}
+  #player.mobile-player-idle .p-left,#player.mobile-player-idle .vol{display:none!important}
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-mid .ctl .shufwrap,
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-mid .ctl #prev,
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-mid .ctl #pp,
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-mid .ctl #next,
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-right #lybtn,
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-right #qbtn{grid-row:1}
+  #player.mobile-player-idle:not(.mobile-player-collapsed) .p-mid .seek{grid-row:2}
+  /* Collapse leaves only the arrow controls at the bottom of the viewport,
+     making browsing space usable without stopping or pausing playback. */
+  #player.player.mobile-player-collapsed{
+    display:flex;height:45px;min-height:45px;padding:0!important;gap:0;
+    background:transparent;border:0;box-shadow:none;pointer-events:none
+  }
+  #player.mobile-player-collapsed>.p-left,
+  #player.mobile-player-collapsed>.p-mid,
+  #player.mobile-player-collapsed>.p-right{display:none!important}
+  #player.mobile-player-collapsed .mobile-player-handles{
+    top:2px;pointer-events:auto
+  }
+  /* The right-side arrow can still display song options even while collapsed. */
+  #player.mobile-player-collapsed.mobile-reactions-open #playerReactions{display:flex;pointer-events:auto}
 }

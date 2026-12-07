@@ -5,7 +5,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const js=read('public/app.js'), css=read('public/style.css'), html=read('public/index.html');
 const telCss=read('public/telemetry.css');
 
-test('v18.8.0b renders Home only before Recently added on mobile, not desktop',()=>{
+test('v18.8.0c renders Home only before Recently added on mobile, not desktop',()=>{
   assert.match(js,/mobileNavMedia\.matches\?\[\['home','Home'\],\.\.\.Object\.entries\(TABS\)\]:Object\.entries\(TABS\)/);
   assert.match(js,/home:'\/nav-icons\/home\.webp'/);
   assert.ok(statSync(new URL('../public/nav-icons/home.webp',import.meta.url)).size>1000);
@@ -41,22 +41,22 @@ test('mobile vertical volume opens on speaker icon; desktop still toggles mute',
   assert.match(css,/\.player\.mobile-volume-open \.vol input#vol/);
   assert.match(css,/writing-mode:vertical-lr;direction:rtl/);
 });
-test('mobile title is unobstructed and reactions open by tap/swipe on two-line handle',()=>{
+test('mobile title is unobstructed and reactions open using the right-side arrow handle',()=>{
   assert.match(html,/id="mobileReactionHandle"[^>]+aria-controls="playerReactions"/);
   assert.match(html,/id="playerReactions"/);
   assert.match(css,/\.player \.p-left \.reacts\{display:none\}/);
   assert.match(css,/#player\.mobile-reactions-open #playerReactions/);
-  assert.match(css,/\.mobile-reaction-handle span\{display:block;width:30px;height:2px/);
+  assert.match(css,/#player \.mobile-player-toggle svg,#player \.mobile-reaction-handle svg/);
   assert.match(js,/reactionHandle\.addEventListener\('touchstart'/);
   assert.match(js,/reactionHandle\.addEventListener\('touchend'/);
   assert.match(js,/requestAnimationFrame\(updatePlayingTitleScroll\)/);
   assert.match(js,/text\.classList\.add\('player-title-moving'\)/);
 });
 test('release and deployment identity changed only in version',()=>{
-  assert.equal(JSON.parse(read('package.json')).version,'18.8.0b');
-  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.8\.0b"/);
-  assert.match(read('src/index.js'),/const BUILD_LABEL = "Mobile Player Controls Refinement"/);
-  assert.match(html,/WASP v18\.8\.0b — Mobile Player Controls Refinement/);
+  assert.equal(JSON.parse(read('package.json')).version,'18.8.0c');
+  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.8\.0c"/);
+  assert.match(read('src/index.js'),/const BUILD_LABEL = "Mobile Player Visibility Controls"/);
+  assert.match(html,/WASP v18\.8\.0c — Mobile Player Visibility Controls/);
   assert.match(read('docker-compose.yml'),/container_name: wasp-v16-staging/);
   assert.match(read('docker-compose.yml'),/  wasp-v16:/);
 });
