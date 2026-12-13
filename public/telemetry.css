@@ -128,3 +128,9 @@
   .browse-tile b,.browse-tile small{font-size:11px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .browse-tile small{font-size:10px;margin-top:3px}
 }
+
+/* Quick facts: independent period selector, same layout and WASP theme as the fingerprint chart. */
+.quick-facts-panel .chart-head{margin-bottom:12px}
+.quick-facts-panel .chart-head>.tile-filters{grid-column:2}
+.quick-facts-panel .tile-body{min-width:0}
+@media(max-width:660px){.quick-facts-panel .chart-head>.tile-filters{grid-column:1}}

@@ -255,7 +255,7 @@ async function changeHeatmapRange(range){
  resized();
 }
 
-const tileNames=['history','clock','artists','albums','tracks','weekdays','fingerprint','genres','decades'];
+const tileNames=['history','clock','artists','albums','tracks','weekdays','fingerprint','facts','genres','decades'];
 const periods=[['week','Week'],['month','Month'],['year','Year'],['all','All time']];
 let overrides={},summaryMemo=new Map();
 function tileControls(id){const current=overrides[id]||state.period;return `<div class="tile-filters" role="group" aria-label="${id} date range">${periods.map(([v,l])=>`<button type="button" data-tile="${id}" data-tile-period="${v}" class="chip${v===current?' active':''}" aria-pressed="${v===current}">${l}</button>`).join('')}</div>`;}
@@ -283,12 +283,21 @@ async function changeTile(id,period){
  if(id==='clock')el.innerHTML=hourChart(d.hours||[]);
  if(id==='weekdays')el.innerHTML=bars(d.weekdays||[],true);
  if(id==='fingerprint')el.innerHTML=fingerprint(d);
+ if(id==='facts')el.innerHTML=quickFacts(d);
  if(id==='genres')el.innerHTML=tagStream(d.topTags||[],d.series||[]);
  if(id==='decades')el.innerHTML=decadesChart(d.decades||[],Number(d.plays)||0,Number(d.yearMetadataPlays)||0);
  card.querySelector('.tile-error')?.remove();}
  resized();
  }catch(e){if(state.request===globalRequest&&tileVersions.get(id)===version&&card.isConnected){let err=card.querySelector('.tile-error');if(!err){err=document.createElement('p');err.className='note tile-error';card.append(err);}err.textContent='Could not load this range. Previous statistics retained.';}}
  finally{if(tileVersions.get(id)===version&&card.isConnected)card.removeAttribute('aria-busy');}
+}
+function quickFacts(data){
+ return `<div class="fact-grid">
+   <div><span>Longest recorded streak</span><b>${n(data.longestStreak)} days</b></div>
+   <div><span>Most active day</span><b>${safe(data.mostActiveDay||'—')}</b><small>${n(data.mostActiveDayPlays)} plays</small></div>
+   <div><span>Busiest listening hour</span><b>${data.busiestHour==null?'—':String(data.busiestHour).padStart(2,'0')+':00'}</b><small>${n(data.busiestHourPlays)} plays</small></div>
+   <div><span>Active days in selected period</span><b>${n(data.activeDays)}</b></div>
+ </div>`;
 }
 function syncLabel(data){return data.lastSynced?'Synced '+new Date(data.lastSynced).toLocaleString():'Local cache · peer sync pending';}
 let telemetryRefreshAt=0,telemetryBusy=false;
@@ -319,12 +328,9 @@ async function showHive({quiet=false,keep=false}={}){
         <div class="panel" data-tile-card="fingerprint"><div class="chart-head"><h2>Music fingerprint</h2>${tileControls('fingerprint')}<small>Recorded activity, not personal profiling</small></div>
           <div class="tile-body fingerprint">${fingerprint(tile('fingerprint'))}</div>
           <p class="note">Repeat rate: replayed tracks / total plays. Concentration: top artist's share. Consistency: active days / days in range.</p></div>
-        <div class="panel"><div class="fact-grid">
-          <div><span>Longest recorded streak</span><b>${n(data.longestStreak)} days</b></div>
-          <div><span>Most active day</span><b>${safe(data.mostActiveDay||'—')}</b><small>${n(data.mostActiveDayPlays)} plays</small></div>
-          <div><span>Busiest listening hour</span><b>${data.busiestHour==null?'—':String(data.busiestHour).padStart(2,'0')+':00'}</b><small>${n(data.busiestHourPlays)} plays</small></div>
-          <div><span>Active days in selected period</span><b>${n(data.activeDays)}</b></div>
-        </div></div></div></div>
+        <div class="panel quick-facts-panel" data-tile-card="facts"><div class="chart-head"><h2>Quick facts</h2>${tileControls('facts')}</div>
+          <div class="tile-body">${quickFacts(tile('facts'))}</div>
+        </div></div></div>
       <div class="section"><div class="panel" data-tile-card="genres"><div class="chart-head"><h2>Top tags · genre trends</h2>${tileControls('genres')}<small>Hover to highlight a genre</small></div><div class="tile-body">${tagStream(tile('genres').topTags||[],tile('genres').series||[])}</div></div></div>
       <div class="two-col section"><div class="panel"><div class="chart-head"><h2>Artist origin heat map</h2><small>Verified country metadata only</small></div>
         <div id="worldMap" class="world-map"><p class="message">Preparing country map…</p></div><div id="countryDetail" class="chart-detail" aria-live="polite">Select a country to see its top artist and album.</div>
