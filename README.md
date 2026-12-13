@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-8-0D-INLINE-ALBUM-TRACK-RADIO.md">Latest feature guide (v18.8.0d)</a>
+    <a href="docs/V18-8-0E-QUICK-FACTS-PERIOD-FILTERS.md">Latest feature guide (v18.8.0e)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source version: v18.8.0d — Inline Albums & Track Radio.** See the [v18.8.0d update guide](docs/V18-8-0D-INLINE-ALBUM-TRACK-RADIO.md), the [v18.7.0c listening-performance guide](docs/V18-7-0C-LISTENED-PERFORMANCE.md), or the [feature documentation links below](#feature-documentation).
+**Current release: v18.8.0e — Independent Quick Facts Telemetry Date Filters.** See the [v18.8.0e feature guide](docs/V18-8-0E-QUICK-FACTS-PERIOD-FILTERS.md), [v18.8.0e release notes](docs/V18-8-0E-GITHUB-RELEASE-NOTES.md), the preceding [v18.8.0d album and track-radio guide](docs/V18-8-0D-INLINE-ALBUM-TRACK-RADIO.md), or the [feature documentation links below](#feature-documentation).
 
 
 ## Administrator login and security warning
@@ -137,6 +137,7 @@ These are **direct links to the documentation bundled with the repository**. The
 
 | Release | Feature documentation |
 | --- | --- |
+| v18.8.0e — Quick Facts Telemetry Date Filters | [Independent Week, Month, Year, All time controls beside Music fingerprint](docs/V18-8-0E-QUICK-FACTS-PERIOD-FILTERS.md) · [Release notes](docs/V18-8-0E-GITHUB-RELEASE-NOTES.md) |
 | v18.8.0d — Inline Albums & Track Radio | [Inline album/release expansion, exact album track playback, and instant current-song radio](docs/V18-8-0D-INLINE-ALBUM-TRACK-RADIO.md) |
 | v18.8.0c — Mobile Player Visibility Controls | [Mobile-only down/up player collapse button, track-dependent reaction arrow, idle state and desktop preservation](docs/V18-8-0C-MOBILE-PLAYER-VISIBILITY.md) |
 | v18.8.0b — Mobile Player Controls Refinement | [Mobile-only six-button player, clickable artist, bold scrolling title, close-button-free lyrics/queue, vertical volume, expanded reaction drawer](docs/V18-8-0B-MOBILE-PLAYER-CONTROLS.md) |
