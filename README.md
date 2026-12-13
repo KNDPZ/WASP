@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-8-0E-QUICK-FACTS-PERIOD-FILTERS.md">Latest feature guide (v18.8.0e)</a>
+    <a href="docs/V18-9-0-PROGRESSIVE-STARTUP-HIVE.md">Latest feature guide (v18.9.0)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current release: v18.8.0e — Independent Quick Facts Telemetry Date Filters.** See the [v18.8.0e feature guide](docs/V18-8-0E-QUICK-FACTS-PERIOD-FILTERS.md), [v18.8.0e release notes](docs/V18-8-0E-GITHUB-RELEASE-NOTES.md), the preceding [v18.8.0d album and track-radio guide](docs/V18-8-0D-INLINE-ALBUM-TRACK-RADIO.md), or the [feature documentation links below](#feature-documentation).
+**Current release: v18.9.0 — Progressive Startup & HIVE Loading Optimization.** See the [v18.9.0 feature guide](docs/V18-9-0-PROGRESSIVE-STARTUP-HIVE.md), [GitHub release notes](docs/V18-9-0-GITHUB-RELEASE-NOTES.md), [safe deployment checklist](docs/V18-9-0-DEPLOYMENT.md), or the [feature documentation links below](#feature-documentation). The earlier v18.8.0e Quick Facts filters are preserved.
 
 
 ## Administrator login and security warning
@@ -132,6 +132,12 @@ docker compose up -d --build
 These are **direct links to the documentation bundled with the repository**. They remain accessible in GitHub, and administrators can read them inside WASP via **Admin → Update documentations**. The source files live in [`docs/`](docs/).
 
 <!-- Release documentation convention: newest two major/minor version families use visible Area/Guide tables (newest first); move older families into collapsible details below. -->
+
+### v18.9 — Startup and HIVE Performance
+
+| Release | Feature documentation |
+| --- | --- |
+| **v18.9.0 — Progressive Startup & HIVE Loading Optimization** | [Technical guide](docs/V18-9-0-PROGRESSIVE-STARTUP-HIVE.md) · [Release notes](docs/V18-9-0-GITHUB-RELEASE-NOTES.md) · [Deployment checklist](docs/V18-9-0-DEPLOYMENT.md) · [Test report](docs/V18-9-0-TEST-REPORT.md) |
 
 ### v18.8 — Mobile Browser Improvement
 

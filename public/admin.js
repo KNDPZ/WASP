@@ -339,7 +339,7 @@ async function show() {
     showPane(); refresh(); loadPlaylists(); loadRequests(); loadSite(); loadNetwork(); syncMode();
     void checkReleases();
     fetch("/api/admin/version",{cache:"no-store"}).then(r=>r.json()).then(v=>{
-      $("#adminBuild").textContent=`WASP v${v.version||"?"} · ${v.label||""}`;
+      $("#adminBuild").textContent=`WASP v${v.version||"?"} · ${v.label||""}${v.sha?' · '+v.sha.slice(0,8):''}`;
     }).catch(()=>{$("#adminBuild").textContent="WASP · Version unavailable";});
   }
 }

@@ -1,11 +1,12 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.8.0d';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.0';
+import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.0';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.8.0d";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.8.0d";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.8.0d";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.0";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.0";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.0";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -361,6 +362,31 @@ function hideBoot() {
   setTimeout(() => { el.classList.add('hide'); el.setAttribute('hidden', ''); }, 220);
 }
 paintBoot(3, 'Songs, artists and playlists');
+// The sidebar must describe the deployed Worker, not a stale HTML asset.
+// Failure leaves the baked-in release label intact (never guesses a new version).
+async function refreshDeployedBuildLabel(){
+  try{
+    const response=await fetch('/api/version',{cache:'no-store'});
+    if(!response.ok)throw new Error('Build version unavailable');
+    const build=await response.json();
+    if(!/^\d+\.\d+\.\d+$/.test(String(build.version||'')))return;
+    const label=`WASP v${build.version}${build.label?' — '+build.label:''}`;
+    const node=$('#sidebarRelease');if(!node)return;
+    node.setAttribute('aria-label','Current WASP release: '+label);
+    node.title=label;
+    node.querySelectorAll('.sidebar-release-item').forEach(el=>{el.textContent=label;});
+    node.dataset.buildSha=build.sha||'';
+  }catch{
+    const node=$('#sidebarRelease');
+    if(node){
+      const label='WASP · Installed version unverified';
+      node.setAttribute('aria-label',label);node.title=label;
+      node.querySelectorAll('.sidebar-release-item').forEach(el=>{el.textContent=label;});
+    }
+  }
+}
+void refreshDeployedBuildLabel();
+
 
 const art = (src, label, cls = "") =>
   `<span class="art ${cls}" data-i="${esc((label || "?").trim().charAt(0).toUpperCase())}">${src ? `<img loading="lazy" alt="" src="${esc(src)}">` : ""}</span>`;
@@ -451,13 +477,10 @@ async function getJson(url, fresh=false) { // { data } or { fail: "what went wro
     return { fail: timedOut ? `${url} did not answer. The Worker is up, but D1 is not responding. In Cloudflare, open the Worker → Settings → Bindings and confirm DB (D1) and MUSIC (R2) are listed.` : `${url}: ${(e && e.message) || "no connection"}` };
   } finally { clearTimeout(timer); }
 }
-async function loadPeers(localIds) {
+async function loadPeers(localIds, knownPeers=null) {
   // Pull catalogues from peer instances (admin-configured). Songs stream from the peer origin.
-  let peers = [];
-  try {
-    const r = await fetch("/api/network/peers");
-    if (r.ok) peers = arr(await r.json());
-  } catch { return []; }
+  let peers = knownPeers;
+  if (!Array.isArray(peers)) peers = arr(await fetchJsonBounded('/api/network/peers', 5000));
   peers.forEach(registerPeerRelay);
   primaryPeerOrigin = peers.find(p=>p.is_primary)?.url?.replace(/\/$/,"") || "";
   const remote = [];
@@ -566,6 +589,88 @@ function dedupeCatalogue(items) {
   for(const group of members.values())for(const t of group)routeCatalogue.set(t.id,group);
   return output;
 }
+// HIVE sync is not a startup gate. Cached metadata is enough to paint a
+// usable page; remote HTTP is deferred and individually time-bounded.
+// Reuse the registry instead of requesting /api/network/peers three times.
+async function loadPeerPlaylists(peers,{cacheOnly=false}={}){
+  await Promise.all(peers.map(async peer=>{
+    if(!peer?.url)return;
+    try{
+      const origin=peer.url.replace(/\/$/,"");
+      registerPeerRelay(peer);
+      const via=(peer.relay_base||origin).replace(/\/$/,"");
+      const peerRev=peerRevisionSnapshot.get(origin);
+      const v=peerRev&&peerRev!=="0"?"?v="+encodeURIComponent(peerRev):"";
+      const saved=peerSnapshots.get(origin);
+      let system=[],users=[];
+      if(cacheOnly||(saved?.synced_at&&!stalePeerSnapshots.has(origin))){
+        system=arr(saved?.playlists);users=arr(saved?.users);
+      }else{
+        const [a,b]=await Promise.all([
+          fetchJsonBounded(via+'/api/playlists'+v,5000),
+          fetchJsonBounded(via+'/api/user-playlists'+v,5000)
+        ]);
+        system=Array.isArray(a)?a:arr(saved?.playlists);
+        users=Array.isArray(b)?b:arr(saved?.users);
+      }
+      const mapped=[...system.map(item=>({...item,kind:'server'})),...users.map(item=>({...item,kind:'user'}))]
+        .map(item=>({...item,origin,id:origin+'|'+item.id,
+          tracks:arr(item.tracks).map(id=>String(id).startsWith('peer:')?id:origin+'|'+id)}));
+      if(origin===primaryPeerOrigin){
+        playlists.push(...mapped.filter(item=>item.kind==='server'));
+        userPublicPlaylists.push(...mapped.filter(item=>item.kind==='user'));
+      }else peerPlaylists.push(...mapped);
+    }catch{/* One failing peer must never delay another peer or the UI. */}
+  }));
+}
+async function loadPeerListeningCounts(peers,remote){
+  try{
+    const urls=['/api/peer-plays',...peers.filter(p=>p?.url).map(p=>(p.relay_base||p.url).replace(/\/$/,'')+'/api/peer-plays')];
+    const rows=(await Promise.all(urls.map(url=>fetchJsonBounded(url,6000)))).flatMap(arr);
+    const totals=new Map();
+    for(const row of rows){
+      const key=String(row.origin||'').replace(/\/$/,'')+'|'+row.remote_id;
+      totals.set(key,(totals.get(key)||0)+Math.max(0,Number(row.plays)||0));
+    }
+    for(const track of [...tracks,...remote]){
+      const origin=track.origin?registeredPeerOrigin(track.origin):location.origin;
+      const key=(peerCanonicalOrigins.get(origin)||origin)+'|'+(track.remote_id||track.id);
+      track.plays=(Number(track.plays)||0)+(totals.get(key)||0);
+    }
+  }catch{}
+}
+// Reuse boot-time D1 snapshots/peer registry on the immediate second pass;
+// there is no reason to read the same remote metadata twice in a few seconds.
+let recentPeerRegistry=null,peerRegistryReadAt=0,peerSnapshotsReadAt=0;
+let startupPeerRefreshQueued=false;
+function schedulePostBootPeerRefresh(){
+  if(startupPeerRefreshQueued)return;
+  startupPeerRefreshQueued=true;
+  // A task boundary allows the initial screen to paint before network work.
+  setTimeout(()=>{startupPeerRefreshQueued=false;if(!loadingCatalogue)void load({background:true});},350);
+}
+async function readPeerRegistry(deadlineMs=5000,force=false){
+  if(!force&&recentPeerRegistry&&Date.now()-peerRegistryReadAt<10000)return recentPeerRegistry;
+  const result=await fetchJsonBounded('/api/network/peers',deadlineMs);
+  const peers=arr(result);
+  if(Array.isArray(result)){recentPeerRegistry=peers;peerRegistryReadAt=Date.now();}
+  peers.forEach(registerPeerRelay);
+  primaryPeerOrigin=peers.find(p=>p.is_primary)?.url?.replace(/\/$/,'')||'';
+  return peers;
+}
+async function readPeerSnapshots(deadlineMs=5000,force=false){
+  if(!force&&peerSnapshotsReadAt&&Date.now()-peerSnapshotsReadAt<10000)return;
+  const rows=await fetchJsonBounded('/api/peer-catalogue',deadlineMs);
+  if(!Array.isArray(rows))return;
+  peerSnapshotsReadAt=Date.now();
+  const previous=peerSnapshots;
+  peerSnapshots=new Map(rows.filter(x=>x?.origin).map(row=>[row.origin.replace(/\/$/,''),row]));
+  for(const [origin,row] of peerSnapshots){
+    if(row.synced_at!==previous.get(origin)?.synced_at||row.revision!==previous.get(origin)?.revision)
+      stalePeerSnapshots.delete(origin);
+  }
+}
+
 async function load({background=false,force=false}={}) {
   if(loadingCatalogue)return false;
   loadingCatalogue=true;
@@ -615,70 +720,32 @@ async function load({background=false,force=false}={}) {
   peerPlaylists=[];
   loadError = t.fail || p.fail || (t.data && !Array.isArray(t.data) ? "/api/tracks returned something unexpected" : "");
   if (s.data && typeof s.data.name === "string") { site = { ...s.data, ad: s.data.ad || { enabled: false, html: "", height: 340 } }; store.set("site", site); applySite(); }
-  if(!background)paintBoot(90, "Network peers");
-  try {
-    const cache=await fetch("/api/peer-catalogue",{cache:"no-store"});
-    if(cache.ok){
-      const old=peerSnapshots;
-      peerSnapshots=new Map(arr(await cache.json()).map(row=>[row.origin.replace(/\/$/,""),row]));
-      for(const [origin,row] of peerSnapshots){
-        if(row.synced_at!==old.get(origin)?.synced_at || row.revision!==old.get(origin)?.revision)stalePeerSnapshots.delete(origin);
-      }
-    }
-  }catch{}
-  const localIds = new Set(tracks.map((x) => x.id));
-  const remote = await loadPeers(localIds);
-  peerTrackLookup = new Map(remote.map(t=>[t.id,t]));
-  await loadPeerReactionCounts();
-  try {
-    const peers=arr(await (await fetch("/api/network/peers")).json());
-    await Promise.all(peers.map(async peer=>{
-      try {
-        const origin=peer.url.replace(/\/$/,"");
-        registerPeerRelay(peer);
-        const via=peer.relay_base || origin;
-        const peerRev=peerRevisionSnapshot.get(origin);
-        const v=peerRev && peerRev!=="0" ? "?v="+encodeURIComponent(peerRev) : "";
-        const saved=peerSnapshots.get(origin);
-        let system=[],users=[];
-        if(saved && saved.synced_at && !stalePeerSnapshots.has(origin)){system=arr(saved.playlists);users=arr(saved.users);}
-        else {
-          const [a,b]=await Promise.allSettled([fetch(via+"/api/playlists"+v),fetch(via+"/api/user-playlists"+v)]);
-          const readList=async job=>{
-            if(job.status!=="fulfilled"||!job.value.ok)return null;
-            try{const value=await job.value.json();return Array.isArray(value)?value:null;}catch{return null;}
-          };
-          system=(await readList(a))??arr(saved?.playlists);
-          users=(await readList(b))??arr(saved?.users);
-        }
-        const lists=[...system.map(p=>({...p,kind:"server"})),...users.map(p=>({...p,kind:"user"}))];
-        const mapped=lists.map(p=>({...p,origin,id:origin+"|"+p.id,
-          tracks:arr(p.tracks).map(id=>String(id).startsWith("peer:")?id:origin+"|"+id)}));
-        if(origin===primaryPeerOrigin){
-          playlists.push(...mapped.filter(p=>p.kind==="server"));
-          userPublicPlaylists.push(...mapped.filter(p=>p.kind==="user"));
-        }else peerPlaylists.push(...mapped);
-      }catch{}
-    }));
-  }catch{}
-  // Cross-server listening summaries: include play counts recorded on this
-  // server for peer tracks, plus summaries from reachable connected peers.
-  try {
-    const peers=arr(await (await fetch("/api/network/peers")).json());
-    const endpoints=["/api/peer-plays",...peers.map(p=>(p.relay_base||p.url)+"/api/peer-plays")];
-    const rows=(await Promise.all(endpoints.map(u=>fetch(u,{signal:AbortSignal.timeout(6000)})
-      .then(r=>r.ok?r.json():[]).catch(()=>[])))).flat();
-    const totals=new Map();
-    for(const row of rows){
-      const key=String(row.origin||"").replace(/\/$/,"")+"|"+row.remote_id;
-      totals.set(key,(totals.get(key)||0)+Math.max(0,Number(row.plays)||0));
-    }
-    for(const t of [...tracks,...remote]){
-      const origin=t.origin ? registeredPeerOrigin(t.origin) : location.origin;
-      const key=(peerCanonicalOrigins.get(origin)||origin)+"|"+(t.remote_id||t.id);
-      t.plays=(Number(t.plays)||0)+(totals.get(key)||0);
-    }
-  }catch{}
+  // Version 18.9.0: only cached peer data may gate the first display.
+  // Warm local catalogue remains useful if the registry, D1 or a peer is slow.
+  if(!background)paintBoot(90, 'Network peers');
+  let remote=[];
+  const localIds=new Set(tracks.map(item=>item.id));
+  if(background){
+    // Full peer synchronization occurs AFTER the player is usable.
+    // The registry is fetched once per pass, and remote fetches are bounded.
+    const [peers]=await Promise.all([
+      readPeerRegistry(5000,force),readPeerSnapshots(5000,force)
+    ]);
+    remote=await loadPeers(localIds,peers);
+    peerTrackLookup=new Map(remote.map(item=>[item.id,item]));
+    await Promise.all([
+      loadPeerReactionCounts(),
+      loadPeerPlaylists(peers),
+      loadPeerListeningCounts(peers,remote)
+    ]);
+  }else{
+    const [peers]=await Promise.all([
+      readPeerRegistry(1800),readPeerSnapshots(1800)
+    ]);
+    remote=cachedPeerTracks(peers,peerSnapshots);
+    peerTrackLookup=new Map(remote.map(item=>[item.id,item]));
+    await loadPeerPlaylists(peers,{cacheOnly:true});
+  }
   if (remote.length) tracks = dedupeCatalogue(tracks.concat(remote));
   else tracks = dedupeCatalogue(tracks);
   byId = Object.fromEntries(tracks.map((x) => [x.id, x]));
@@ -711,7 +778,7 @@ async function load({background=false,force=false}={}) {
   restorePlaybackQueue(); // leaves the current playing queue intact
   if(!background)paintBoot(100, "Songs, artists and playlists");
   render(); // only the current browse content is replaced, never #audio or player controls
-  if(!background)hideBoot();
+  if(!background){hideBoot();schedulePostBootPeerRefresh();}
   return true;
   } catch (e) {
     if(!background){

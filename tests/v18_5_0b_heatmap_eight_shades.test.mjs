@@ -50,9 +50,9 @@ test('calendar and Less/More legend use exactly the same nine CSS levels',()=>{
 });
 
 test('small visual-only release updates version, CSS and JS cache-busting',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'18.8.0d');
- assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.8\.0d"/);
- assert.match(read('public/index.html'),/WASP v18\.8\.0d — Inline Albums & Track Radio/);
- assert.match(read('public/telemetry.html'),/telemetry\.css\?v=18\.8\.0d/);
- assert.match(read('public/telemetry.html'),/telemetry-view\.js\?v=18\.8\.0d/);
+ assert.equal(JSON.parse(read('package.json')).version,'18.9.0');
+ assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.0"/);
+ assert.match(read('public/index.html'),/WASP v18\.9\.0 — Progressive Startup & HIVE Loading Optimization/);
+ assert.match(read('public/telemetry.html'),/telemetry\.css\?v=18\.9\.0/);
+ assert.match(read('public/telemetry.html'),/telemetry-view\.js\?v=18\.9\.0/);
 });

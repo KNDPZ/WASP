@@ -26,8 +26,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.8.0d";
-const BUILD_LABEL = "Inline Albums & Track Radio";
+const BUILD_VERSION = "18.9.0";
+const BUILD_LABEL = "Progressive Startup & HIVE Loading Optimization";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -4084,7 +4084,11 @@ async function api(req, env, url, ctx) {
       return json(body,upstream.status,{'cache-control':'private, no-store'});
     }catch{return json({error:'Native updater is offline; running WASP was not modified'},503);}
   }
-  if(path==="/api/admin/version" && m==="GET") return json({version:BUILD_VERSION,label:BUILD_LABEL},200,{"cache-control":"no-store"});
+  const deployedBuildSha=[env.WASP_BUILD_SHA,env.WORKERS_CI_COMMIT_SHA,env.GITHUB_SHA,BUILD_COMMIT]
+    .find(value=>/^[a-f\d]{40}$/i.test(String(value||'')))||null;
+  // Both the public sidebar and admin screen report the running deployment.
+  if(path==='/api/version'&&m==='GET')return json({version:BUILD_VERSION,label:BUILD_LABEL,sha:deployedBuildSha},200,{'cache-control':'no-store'});
+  if(path==="/api/admin/version" && m==="GET") return json({version:BUILD_VERSION,label:BUILD_LABEL,sha:deployedBuildSha},200,{"cache-control":"no-store"});
   // v18.1.3: release-channel preferences are local to this WASP deployment.
   // Only this fixed pair of public repositories is fetched; no arbitrary URLs,
   // access tokens, repository content execution or automatic installation.
@@ -4100,7 +4104,7 @@ async function api(req, env, url, ctx) {
     const settings=Object.fromEntries(prefs.map(row=>[row.key,row.value]));
     const channel=Object.hasOwn(RELEASE_SOURCES,settings.release_update_channel)?settings.release_update_channel:'stable';
     const source=RELEASE_SOURCES[channel];
-    const deployedSha=[env.WASP_BUILD_SHA,env.WORKERS_CI_COMMIT_SHA,env.GITHUB_SHA,BUILD_COMMIT].find(v=>/^[a-f0-9]{40}$/i.test(v||''))||'';
+    const deployedSha=deployedBuildSha||'';
     const base={channel,repository:`${source.owner}/${source.repo}`,repository_url:`https://github.com/${source.owner}/${source.repo}`,installed_version:BUILD_VERSION,deployed_sha:deployedSha||null};
     try{
       const upstream=await fetchUpstream(channel,{force:url.searchParams.get('refresh')==='1',token:env.GITHUB_UPDATES_TOKEN||''});
@@ -5481,6 +5485,13 @@ export default {
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    // Report the version of this exact running Worker even if D1 initialization
+    // is unavailable. Version identification must not depend on the music DB.
+    if(url.pathname==='/api/version' && req.method==='GET'){
+      const sha=[env.WASP_BUILD_SHA,env.WORKERS_CI_COMMIT_SHA,env.GITHUB_SHA,BUILD_COMMIT]
+        .find(value=>/^[a-f\d]{40}$/i.test(String(value||'')))||null;
+      return json({version:BUILD_VERSION,label:BUILD_LABEL,sha},200,{'cache-control':'no-store'});
+    }
     if (env.DEEZER_API) DZ = env.DEEZER_API;
     if (env.WIKI_API) WIKI = env.WIKI_API;
     if (env.LRCLIB_API) LRC = env.LRCLIB_API;
