@@ -1,12 +1,12 @@
-import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.0';
-import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.0';
+import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.1';
+import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.1';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.0";
-import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.0";
-import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.0";
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.1";
+import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.1";
+import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.1";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
 import { QUEUE_KEY, makeQueueSnapshot, parseQueueSnapshot, recoverQueueSnapshot } from "/queue-session.mjs";
 import { createRadioSelection, duplicateCandidates, artistSearchTokens, trackYear, trackGenres, normal } from "/radio-builder.js";
@@ -720,7 +720,7 @@ async function load({background=false,force=false}={}) {
   peerPlaylists=[];
   loadError = t.fail || p.fail || (t.data && !Array.isArray(t.data) ? "/api/tracks returned something unexpected" : "");
   if (s.data && typeof s.data.name === "string") { site = { ...s.data, ad: s.data.ad || { enabled: false, html: "", height: 340 } }; store.set("site", site); applySite(); }
-  // Version 18.9.0: only cached peer data may gate the first display.
+  // Version 18.9.1: only cached peer data may gate the first display.
   // Warm local catalogue remains useful if the registry, D1 or a peer is slow.
   if(!background)paintBoot(90, 'Network peers');
   let remote=[];

@@ -42,8 +42,8 @@ test('current-song radio exists, remains available, and starts with selected tra
   assert.ok(result.ids.length>=2);
 });
 
-test('release labels and docs are updated to v18.9.0',()=>{
-  assert.match(html,/WASP v18\.9\.0/);
-  assert.match(readFileSync(new URL('../package.json',import.meta.url),'utf8'),/"version": "18\.9\.0"/);
+test('release labels and docs are updated to v18.9.1',()=>{
+  assert.match(html,/WASP v18\.9\.1/);
+  assert.match(readFileSync(new URL('../package.json',import.meta.url),'utf8'),/"version": "18\.9\.1"/);
   assert.ok(existsSync(new URL('../docs/V18-8-0D-INLINE-ALBUM-TRACK-RADIO.md',import.meta.url)));
 });

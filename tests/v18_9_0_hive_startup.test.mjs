@@ -45,14 +45,14 @@ test('UI renders before the long-running peer phase',()=>{
  assert.match(app,/restorePlaybackQueue\(\); \/\/ leaves the current playing queue intact/);
 });
 test('installed release comes from the running Worker and uses numeric versioning',()=>{
- assert.equal(pkg.version,'18.9.0');
- assert.match(worker,/const BUILD_VERSION = "18\.9\.0"/);
+ assert.equal(pkg.version,'18.9.1');
+ assert.match(worker,/const BUILD_VERSION = "18\.9\.1"/);
  assert.match(worker,/if\(path==='\/api\/version'&&m==='GET'\)/);
  assert.match(worker,/sha:deployedBuildSha/);
  assert.match(app,/fetch\('\/api\/version',\{cache:'no-store'\}\)/);
  assert.match(app,/node\.querySelectorAll\('\.sidebar-release-item'\)/);
  assert.match(admin,/v\.sha\?'/);
- assert.match(html,/WASP v18\.9\.0 — Progressive Startup/);
+ assert.match(html,/WASP v18\.9\.1 — Split Music Storage/);
 });
 
 test('running Worker version endpoint works without D1 or R2 bindings',async()=>{
@@ -60,7 +60,7 @@ test('running Worker version endpoint works without D1 or R2 bindings',async()=>
  assert.equal(response.status,200);
  assert.equal(response.headers.get('cache-control'),'no-store');
  const body=await response.json();
- assert.equal(body.version,'18.9.0');
- assert.match(body.label,/Progressive Startup/);
+ assert.equal(body.version,'18.9.1');
+ assert.match(body.label,/Split Music Storage/);
  assert.equal(body.sha,null);
 });

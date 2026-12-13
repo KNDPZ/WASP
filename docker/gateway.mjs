@@ -15,6 +15,7 @@ import {deleteVerifiedFolderDuplicate,allowedDuplicateRoots} from './duplicate-c
 import {recycleFile,restoreFile,recycleStorageStatus,initializeRecycleStorage,storedFilesPresent} from './recycle-bin.mjs';
 import {isIP} from 'node:net';
 import {inspectIndexedFile,verifySurvivingBytes} from './track-source-inspection.mjs';
+import {checkMusicPool} from './music-pool.mjs';
 
 const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(x=>x&&x!=='/wasp-recycle'&&!x.startsWith('/wasp-recycle/'));
 const dmxDownloadMount=await optionalDmxDownloadsRoot();
@@ -76,9 +77,17 @@ async function walk(root,found,force=false,onFile=()=>{}){
 let scanning=false;
 async function scan(onlyRoot=''){
  if(scanning)return false;
+ scanning=true; // acquire the scanner lock before the first await
+ // Opt-in safeguard: never prune music after an SSD/mergerfs pool disappears.
+ const pool=await checkMusicPool();
+ if(!pool.ok){
+   folderProgress.set('/music',{state:'error',processed:0,total:0,percent:null,error:pool.reason});
+   console.error('WASP storage protection:',pool.reason);
+   scanning=false;
+   return false;
+ }
  // New mount registrations and refresh requests must refer to a current root.
- if(onlyRoot&&!activeRoots().includes(onlyRoot))return false;
- scanning=true;
+ if(onlyRoot&&!activeRoots().includes(onlyRoot)){scanning=false;return false;}
  const requestedRoots=onlyRoot?[onlyRoot]:activeRoots();
  for(const root of requestedRoots)folderProgress.set(root,{state:'pending',processed:0,total:0,percent:null});
  let scanRoot='';
@@ -104,10 +113,15 @@ async function scan(onlyRoot=''){
    });
    folderProgress.set(root,{state:'indexing',processed,total,percent:100});
   }
+  // Recheck after walking: a branch can disappear during a large inventory.
+  const postWalkPool=await checkMusicPool();
+  if(!postWalkPool.ok)throw Error('Music storage changed during scan: '+postWalkPool.reason);
   // Never commit the cache until all changed tracks were acknowledged; a failed
   // database write must be retried on the next directory poll.
   const changed=[...found.values()].filter(t=>force||(onlyRoot&&t.path.startsWith(onlyRoot+'/'))||t.tagVersion!==1&&!unchanged(catalogue.get(t.id)||persisted.tracks.get(t.id),{mtimeMs:t.mtime,size:t.size})||(catalogue.get(t.id)||persisted.tracks.get(t.id))?.tagVersion!==2);
   for(let i=0;i<changed.length;i+=250){
+   const duringWritePool=await checkMusicPool();
+   if(!duringWritePool.ok)throw Error('Music storage changed during indexing: '+duringWritePool.reason);
    const response=await fetch(worker+'/api/internal/folder-index',{method:'POST',headers:{'content-type':'application/json','x-scanner-secret':secret},body:JSON.stringify({tracks:changed.slice(i,i+250)})});
    if(!response.ok)throw Error('Index update failed: '+response.status+' '+await response.text());
   }
@@ -116,7 +130,7 @@ async function scan(onlyRoot=''){
   catalogue.clear();for(const [id,t] of found)catalogue.set(id,t);
   for(const root of roots){const p=folderProgress.get(root);if(p?.state==='indexing')folderProgress.set(root,{...p,state:'complete'});}
   console.log('Scanned',roots.join(','),catalogue.size,'server-folder songs; changed',changed.length);
- }catch(e){if(scanRoot){const previous=folderProgress.get(scanRoot)||{};folderProgress.set(scanRoot,{...previous,state:'error',error:String(e.message||e).slice(0,160)});}console.error('Scanner error',e);}finally{scanning=false;}
+ }catch(e){if(scanRoot){const previous=folderProgress.get(scanRoot)||{};folderProgress.set(scanRoot,{...previous,state:'error',error:String(e.message||e).slice(0,160)});}console.error('Scanner error',e);return false;}finally{scanning=false;}
  return true;
 }
 const fingerprintsEndpoint=worker+'/api/internal/fingerprint-index';
@@ -138,7 +152,7 @@ async function hashScan(){
     if(scanning)throw Error('Folder indexing is still running. Please retry the SHA-256 scan.');
     // Always refresh the folder inventory before a manual or scheduled hash
     // scan so files removed since the last 5-minute poll cannot count.
-    await scan();
+    if(!await scan())throw Error('Folder scan blocked by missing music storage; fingerprint prune cancelled.');
     const saved=new Map();let after='';
     while(true){
       const r=await fetch(worker+'/api/internal/fingerprints?after='+encodeURIComponent(after),{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(25000)});

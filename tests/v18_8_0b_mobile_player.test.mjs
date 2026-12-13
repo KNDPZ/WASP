@@ -53,10 +53,10 @@ test('v18.8.0c: vertical volume popup and mute glyph keep their previous behavio
 });
 
 test('v18.8.0c release identity is consistent with unchanged Docker service and ports',()=>{
-  assert.equal(JSON.parse(read('package.json')).version,'18.9.0');
-  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.0"/);
-  assert.match(read('src/index.js'),/const BUILD_LABEL = "Progressive Startup & HIVE Loading Optimization"/);
-  assert.match(html,/WASP v18\.9\.0 — Progressive Startup & HIVE Loading Optimization/);
+  assert.equal(JSON.parse(read('package.json')).version,'18.9.1');
+  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.1"/);
+  assert.match(read('src/index.js'),/const BUILD_LABEL = "Split Music Storage & Pool Safety"/);
+  assert.match(html,/WASP v18\.9\.1 — Split Music Storage & Pool Safety/);
   assert.match(read('docker-compose.yml'),/container_name: wasp-v16-staging/);
   assert.match(read('docker-compose.yml'),/  wasp-v16:/);
 });

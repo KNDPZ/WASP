@@ -17,6 +17,8 @@ services:
       TLS_ARGS: ${TLS_ARGS:-internal}
       SCANNER_SECRET: ${SCANNER_SECRET:-}
       MUSIC_SCAN_PATHS: ${MUSIC_SCAN_PATHS:-/music}
+      # v18.9.1 opt-in: halt indexing if a required mergerfs pool disappears.
+      WASP_MUSIC_POOL_REQUIRED: ${WASP_MUSIC_POOL_REQUIRED:-0}
       # Optional, explicitly opted-in writable duplicate cleanup roots.
       WASP_DUPLICATE_WRITABLE_ROOTS: ${WASP_DUPLICATE_WRITABLE_ROOTS:-}
       # Recycle Bin stays DISABLED until enabled by an administrator in WASP.
