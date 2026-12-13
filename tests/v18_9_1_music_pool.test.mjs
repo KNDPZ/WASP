@@ -35,7 +35,7 @@ test('scanner rejects missing pool before baselining or pruning and hash scan ab
  const gateway=readFileSync(new URL('../docker/gateway.mjs',import.meta.url),'utf8');
  const compose=readFileSync(new URL('../docker-compose.yml',import.meta.url),'utf8');
  assert.match(gateway,/if\(!pool\.ok\)\{[\s\S]*?scanning=false;[\s\S]*?return false;/);
- assert.ok(gateway.indexOf('const pool=await checkMusicPool()')<gateway.indexOf('const found=scanBaseline'));
+ assert.ok(gateway.indexOf('const pool=await checkMusicPool()')<gateway.indexOf('const requestedRoots='));
  assert.match(gateway,/if\(!await scan\(\)\)throw Error\('Folder scan blocked by missing music storage/);
  assert.match(compose,/WASP_MUSIC_POOL_REQUIRED: \$\{WASP_MUSIC_POOL_REQUIRED:-0\}/);
  assert.match(compose,/\$\{MUSIC4_FOLDER:-wasp-v16-empty-music4\}:\/music4/);

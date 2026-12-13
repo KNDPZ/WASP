@@ -10,12 +10,13 @@ import {createLivePresenceHub} from './live-presence.mjs';
 import {folderFallbackCover} from './folder-art.mjs';
 import {unchanged,loadFileIndex,saveFileIndex} from './file-index-cache.mjs';
 import {createOfflineMetadata} from './offline-metadata.mjs';
-import {validMusicRoot,verifyMusicRoot,readMusicRoots,saveMusicRoots,combinedMusicRoots,optionalDmxDownloadsRoot,scanBaseline} from './music-folders.mjs';
+import {validMusicRoot,verifyMusicRoot,readMusicRoots,saveMusicRoots,combinedMusicRoots,optionalDmxDownloadsRoot,scanBaseline,trackInMusicRoot} from './music-folders.mjs';
 import {deleteVerifiedFolderDuplicate,allowedDuplicateRoots} from './duplicate-cleanup.mjs';
 import {recycleFile,restoreFile,recycleStorageStatus,initializeRecycleStorage,storedFilesPresent} from './recycle-bin.mjs';
 import {isIP} from 'node:net';
 import {inspectIndexedFile,verifySurvivingBytes} from './track-source-inspection.mjs';
 import {checkMusicPool} from './music-pool.mjs';
+import {validCachedTrack,restoreCachedTracks,verifyPlaybackSource} from './playback-index.mjs';
 
 const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(x=>x&&x!=='/wasp-recycle'&&!x.startsWith('/wasp-recycle/'));
 const dmxDownloadMount=await optionalDmxDownloadsRoot();
@@ -40,7 +41,7 @@ async function picardFromFile(full,size){if(!/\.mp3$/i.test(full))return {};let 
 function fileId(p){return 'folder-'+crypto.createHash('sha1').update(p).digest('hex');}
 async function countAudioFiles(root){
  let total=0, entries;
- try{entries=await fs.promises.readdir(root,{withFileTypes:true});}catch{return 0;}
+ try{entries=await fs.promises.readdir(root,{withFileTypes:true});}catch(e){throw Error('Unable to count music directory: '+e.code);}
  for(const entry of entries){
   if(entry.isSymbolicLink())continue;
   if(entry.isDirectory())total+=await countAudioFiles(path.join(root,entry.name));
@@ -50,6 +51,27 @@ async function countAudioFiles(root){
 }
 const folderProgress=new Map();
 const getFolderProgress=()=>Object.fromEntries(activeRoots().map(root=>[root,folderProgress.get(root)||{state:'pending',processed:0,total:0,percent:null}]));
+// v18.9.2: restore the last database-acknowledged folder index BEFORE the
+// slow directory scan. A saved path is a candidate, never permission to serve
+// arbitrary files: mounted roots and the mergerfs guard are verified here,
+// and every audio request rechecks its real file path and type.
+async function restorePlaybackOnStartup(){
+ const pool=await checkMusicPool();
+ if(!pool.ok){folderProgress.set('/music',{state:'error',processed:0,total:0,percent:null,error:pool.reason});return;}
+ const verified=[];
+ for(const root of activeRoots()){
+  try{await verifyMusicRoot(root);verified.push(root);}
+  catch(e){folderProgress.set(root,{state:'error',processed:0,total:0,percent:null,error:'Storage mount unavailable'});}
+ }
+ const restored=restoreCachedTracks(persisted.tracks,verified);
+ for(const [id,track] of restored)catalogue.set(id,track);
+ for(const root of verified){
+  const total=[...restored.values()].filter(t=>trackInMusicRoot(t.path,root)).length;
+  if(total)folderProgress.set(root,{state:'ready',processed:total,total,percent:100});
+ }
+ console.info('WASP playback cache restored:',restored.size,'track references from',verified.length,'mounted roots; checking changes in background');
+}
+await restorePlaybackOnStartup();
 async function walk(root,found,force=false,onFile=()=>{}){
  let entries;try{entries=await fs.promises.readdir(root,{withFileTypes:true});}catch{return;}
  for(const e of entries){
@@ -57,8 +79,9 @@ async function walk(root,found,force=false,onFile=()=>{}){
   if(e.isSymbolicLink())continue;
   if(e.isDirectory()){await walk(full,found,force,onFile);continue;}
   if(!e.isFile()||!supported.test(e.name))continue;
+  const id=fileId(full); // must be in scope for the finally progress callback
   try{
-   const stat=await fs.promises.stat(full),id=fileId(full);
+   const stat=await fs.promises.stat(full);
    const previous=catalogue.get(id)||persisted.tracks.get(id);
    if(!force&&unchanged(previous,stat)&&previous?.tagVersion===2){found.set(id,previous);continue;}
    const meta=await parseFile(full,{duration:true,skipCovers:false});
@@ -71,65 +94,95 @@ async function walk(root,found,force=false,onFile=()=>{}){
    found.set(id,{id,path:full,mtime:stat.mtimeMs,size:stat.size,title:meta.common.title||path.parse(full).name,
     artist:meta.common.artist||meta.common.albumartist||'Unknown Artist',album:meta.common.album||'Unknown Album',
     duration:meta.format.duration||0,track_no:meta.common.track?.no||0,release_year:tags.release_year||meta.common.year||0,genre:tags.genre||meta.common.genre?.[0]||'',original_date:tags.original_date||'',release_date:tags.release_date||'',artist_names:tags.artist_names||[],musicbrainz_artist_ids:tags.musicbrainz_artist_ids||[],artist_origins:tags.artist_origins||[],tagVersion:2,hasCover:covers.has(id)});
-  }catch(e){console.warn('Skipping unreadable file',full,e.message);}finally{onFile();}
+  }catch(e){
+   console.warn('Skipping unreadable file',full,e.message);
+   // Keep a previous reference when metadata cannot currently be read.
+   // A transient disk failure must never erase the saved catalogue.
+   const prior=catalogue.get(fileId(full))||persisted.tracks.get(fileId(full));
+   if(prior)found.set(prior.id,prior);
+   if(['EIO','EACCES','ESTALE','ENOTCONN','ENODEV'].includes(e.code))throw Error('Storage read failure: '+e.code);
+  }finally{onFile(found.get(id));}
  }
 }
 let scanning=false;
 async function scan(onlyRoot=''){
  if(scanning)return false;
- scanning=true; // acquire the scanner lock before the first await
- // Opt-in safeguard: never prune music after an SSD/mergerfs pool disappears.
+ scanning=true; // acquire the scan lock before the first await
  const pool=await checkMusicPool();
  if(!pool.ok){
-   folderProgress.set('/music',{state:'error',processed:0,total:0,percent:null,error:pool.reason});
-   console.error('WASP storage protection:',pool.reason);
-   scanning=false;
-   return false;
+  folderProgress.set('/music',{state:'error',processed:0,total:0,percent:null,error:pool.reason});
+  console.error('WASP storage protection:',pool.reason);
+  scanning=false;return false;
  }
- // New mount registrations and refresh requests must refer to a current root.
  if(onlyRoot&&!activeRoots().includes(onlyRoot)){scanning=false;return false;}
  const requestedRoots=onlyRoot?[onlyRoot]:activeRoots();
- for(const root of requestedRoots)folderProgress.set(root,{state:'pending',processed:0,total:0,percent:null});
+ // Keep restored/ready folders usable while a different root is scanned.
+ for(const root of requestedRoots)if(!folderProgress.has(root))
+  folderProgress.set(root,{state:'pending',processed:0,total:0,percent:null});
  let scanRoot='';
  try{
   let token=persisted.token;
   try{const r=await fetch(worker+'/api/internal/folder-rescan-token',{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(5000)});if(r.ok)token=String((await r.json()).token||'');}catch{}
-  // A global rescan token always rebuilds every root, even if the admin had
-  // requested one folder. Advancing the token after a partial rebuild would
-  // leave other folders' metadata stale.
+  // A global rescan token is committed only after EVERY root succeeds.
   const force=token!==persisted.token;
   const roots=force?activeRoots():requestedRoots;
-  if(force)for(const root of roots)folderProgress.set(root,{state:'pending',processed:0,total:0,percent:null});
-  const found=scanBaseline(persisted.tracks,catalogue,force?'':onlyRoot);
-  for(const root of roots){
+  // Uncached roots do not hold back the already-cached roots. The latter
+  // can complete by checking directory entries and file timestamps, without
+  // reading the tags of the unchanged MP3s again.
+  const cachedCount=root=>[...persisted.tracks.values()].filter(t=>trackInMusicRoot(t.path,root)).length;
+  const prioritized=[...roots].sort((a,b)=>cachedCount(b)-cachedCount(a));
+  for(const root of prioritized){
    scanRoot=root;
-   folderProgress.set(root,{state:'counting',processed:0,total:0,percent:null});
-   const total=await countAudioFiles(root);
+   await verifyMusicRoot(root); // don't silently prune an absent drive
+   const savedRoot=[...persisted.tracks.values()].filter(t=>trackInMusicRoot(t.path,root));
+   const rootFound=new Map();
+   const total=savedRoot.length||await countAudioFiles(root);
    let processed=0;
    folderProgress.set(root,{state:'scanning',processed,total,percent:total?0:100});
-   await walk(root,found,force,()=>{
+   await walk(root,rootFound,force,(track)=>{
     processed++;
+    // Make discovered/verified files playable progressively, even if
+    // another root is still being scanned or indexing is still pending.
+    if(track&&validCachedTrack(track,activeRoots()))catalogue.set(track.id,track);
     folderProgress.set(root,{state:'scanning',processed,total,percent:total?Math.min(100,Math.round(processed*100/total)):100});
    });
-   folderProgress.set(root,{state:'indexing',processed,total,percent:100});
+   folderProgress.set(root,{state:'indexing',processed,total:processed,percent:100});
+   const postWalkPool=await checkMusicPool();
+   if(!postWalkPool.ok)throw Error('Music storage changed during scan: '+postWalkPool.reason);
+   await verifyMusicRoot(root); // guard each independently mounted root
+   const changed=[...rootFound.values()].filter(t=>{
+    const old=persisted.tracks.get(t.id);
+    return force||!!onlyRoot||!unchanged(old,{mtimeMs:t.mtime,size:t.size})||old?.tagVersion!==2;
+   });
+   // Commit database batches before replacing the durable playback snapshot.
+   // A failed remote write leaves all other roots' persisted indexes usable.
+   for(let i=0;i<changed.length;i+=250){
+    const duringWritePool=await checkMusicPool();
+    if(!duringWritePool.ok)throw Error('Music storage changed during indexing: '+duringWritePool.reason);
+    await verifyMusicRoot(root);
+    const response=await fetch(worker+'/api/internal/folder-index',{method:'POST',headers:{'content-type':'application/json','x-scanner-secret':secret},body:JSON.stringify({tracks:changed.slice(i,i+250)})});
+    if(!response.ok)throw Error('Index update failed: '+response.status+' '+await response.text());
+   }
+   // Swap only the completed root. Tracks from other roots remain available.
+   const next=new Map(persisted.tracks);
+   for(const [id,t] of next)if(trackInMusicRoot(t.path,root))next.delete(id);
+   for(const [id,t] of rootFound)next.set(id,t);
+   const removed=savedRoot.length-rootFound.size;
+   if(changed.length||force||removed!==0){
+    await saveFileIndex(cacheFile,next,persisted.token);
+   }
+   persisted={token:persisted.token,tracks:next};
+   for(const [id,t] of catalogue)if(trackInMusicRoot(t.path,root)&&!rootFound.has(id)){
+    catalogue.delete(id);covers.delete(id);
+   }
+   for(const [id,t] of rootFound)catalogue.set(id,t);
+   folderProgress.set(root,{state:'complete',processed,total:processed,percent:100});
+   console.log('Scanned',root,rootFound.size,'server-folder songs; changed',changed.length,'(other roots remain playable)');
   }
-  // Recheck after walking: a branch can disappear during a large inventory.
-  const postWalkPool=await checkMusicPool();
-  if(!postWalkPool.ok)throw Error('Music storage changed during scan: '+postWalkPool.reason);
-  // Never commit the cache until all changed tracks were acknowledged; a failed
-  // database write must be retried on the next directory poll.
-  const changed=[...found.values()].filter(t=>force||(onlyRoot&&t.path.startsWith(onlyRoot+'/'))||t.tagVersion!==1&&!unchanged(catalogue.get(t.id)||persisted.tracks.get(t.id),{mtimeMs:t.mtime,size:t.size})||(catalogue.get(t.id)||persisted.tracks.get(t.id))?.tagVersion!==2);
-  for(let i=0;i<changed.length;i+=250){
-   const duringWritePool=await checkMusicPool();
-   if(!duringWritePool.ok)throw Error('Music storage changed during indexing: '+duringWritePool.reason);
-   const response=await fetch(worker+'/api/internal/folder-index',{method:'POST',headers:{'content-type':'application/json','x-scanner-secret':secret},body:JSON.stringify({tracks:changed.slice(i,i+250)})});
-   if(!response.ok)throw Error('Index update failed: '+response.status+' '+await response.text());
+  if(force){
+   await saveFileIndex(cacheFile,persisted.tracks,token);
+   persisted={token,tracks:persisted.tracks};
   }
-  for(const id of catalogue.keys())if(!found.has(id))covers.delete(id);
-  if(changed.length||force||found.size!==persisted.tracks.size){await saveFileIndex(cacheFile,found,token);persisted={token,tracks:new Map(found)};}
-  catalogue.clear();for(const [id,t] of found)catalogue.set(id,t);
-  for(const root of roots){const p=folderProgress.get(root);if(p?.state==='indexing')folderProgress.set(root,{...p,state:'complete'});}
-  console.log('Scanned',roots.join(','),catalogue.size,'server-folder songs; changed',changed.length);
  }catch(e){if(scanRoot){const previous=folderProgress.get(scanRoot)||{};folderProgress.set(scanRoot,{...previous,state:'error',error:String(e.message||e).slice(0,160)});}console.error('Scanner error',e);return false;}finally{scanning=false;}
  return true;
 }
@@ -464,11 +517,17 @@ const server=http.createServer(async(req,res)=>{
    }catch{}
    if(!t){res.writeHead(404);res.end();return;}
   }
+  // Warm-cache entries are untrusted until their source is verified at
+  // request time. Never expose an arbitrary or stale indexed path.
+  const pool=await checkMusicPool();
+  if(!pool.ok){res.writeHead(503,{'cache-control':'no-store'});res.end('Music pool unavailable');return;}
+  const playable=await verifyPlaybackSource(t,activeRoots());
+  if(!playable){res.writeHead(404,{'cache-control':'no-store'});res.end();return;}
   try{
    const check=await fetch(worker+'/api/internal/delist/check?id='+encodeURIComponent(effectiveId),{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(5000),cache:'no-store'});
    if(!check.ok || !(await check.json()).allowed){res.writeHead(451,{'cache-control':'no-store'});res.end('Unavailable on this WASP server');return;}
   }catch{res.writeHead(503);res.end('Playback policy unavailable');return;}
-  streamFile(req,res,t);return;
+  streamFile(req,res,playable);return;
  }
  if(u.pathname==='/art/track'&&u.searchParams.get('id')?.startsWith('folder-')){
   const cover=await ensureFolderCover(catalogue.get(u.searchParams.get('id')));

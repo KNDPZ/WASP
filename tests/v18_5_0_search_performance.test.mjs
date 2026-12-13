@@ -104,6 +104,6 @@ test('v18.5 browser integrates debounced search, index invalidation and persiste
  assert.match(app,/searchIndexCache=null/);
  assert.match(app,/return selectMixedItems\(items,newer,hotter,shuffle\)/);
  assert.match(html,/id="audio"/);
- assert.match(html,/app\.js\?v=18\.9\.1/);
- assert.match(app,/search-index\.mjs\?v=18\.9\.1/);
+ assert.match(html,/app\.js\?v=18\.9\.2/);
+ assert.match(app,/search-index\.mjs\?v=18\.9\.2/);
 });

@@ -99,10 +99,10 @@ test('18.6 activity history caches independently and Worker coalesces reads',()=
  assert.match(server,/recentHistoryCache\.delete\(DB\)/);
 });
 test('18.6 release preserves Portainer mounts and updates public/admin version',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'18.9.1');
- assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.1"/);
- assert.match(read('public/index.html'),/WASP v18\.9\.1 — Split Music Storage & Pool Safety/);
- assert.match(read('public/index.html'),/style\.css\?v=18\.9\.1/);
+ assert.equal(JSON.parse(read('package.json')).version,'18.9.2');
+ assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.2"/);
+ assert.match(read('public/index.html'),/WASP v18\.9\.2 — Persistent Playback Index & Fast Folder Scans/);
+ assert.match(read('public/index.html'),/style\.css\?v=18\.9\.2/);
  const compose=read('docker-compose.yml');
  assert.match(compose,/container_name: wasp-v16-staging/);
  assert.match(compose,/  wasp-v16:/);

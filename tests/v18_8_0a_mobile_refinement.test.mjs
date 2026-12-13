@@ -53,10 +53,10 @@ test('mobile title is unobstructed and reactions open using the right-side arrow
   assert.match(js,/text\.classList\.add\('player-title-moving'\)/);
 });
 test('release and deployment identity changed only in version',()=>{
-  assert.equal(JSON.parse(read('package.json')).version,'18.9.1');
-  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.1"/);
-  assert.match(read('src/index.js'),/const BUILD_LABEL = "Split Music Storage & Pool Safety"/);
-  assert.match(html,/WASP v18\.9\.1 — Split Music Storage & Pool Safety/);
+  assert.equal(JSON.parse(read('package.json')).version,'18.9.2');
+  assert.match(read('src/index.js'),/const BUILD_VERSION = "18\.9\.2"/);
+  assert.match(read('src/index.js'),/const BUILD_LABEL = "Persistent Playback Index & Fast Folder Scans"/);
+  assert.match(html,/WASP v18\.9\.2 — Persistent Playback Index & Fast Folder Scans/);
   assert.match(read('docker-compose.yml'),/container_name: wasp-v16-staging/);
   assert.match(read('docker-compose.yml'),/  wasp-v16:/);
 });

@@ -113,7 +113,7 @@ test('new user Spotify recreations choose an available local folder song, fall b
 test('gateway re-registers unchanged files on explicit refresh; ordinary Admin Delete rejects folder tracks',async()=>{
  const gateway=await readFile(new URL('../docker/gateway.mjs',import.meta.url),'utf8');
  const ui=await readFile(new URL('../public/admin.js',import.meta.url),'utf8');
- assert.match(gateway,/onlyRoot&&t\.path\.startsWith\(onlyRoot\+'\/'\)/);
+ assert.match(gateway,/force\|\|!!onlyRoot/);
  assert.match(gateway,/duplicate-survivor-verify/);assert.match(gateway,/verifySurvivingBytes/);
  assert.match(ui,/data-act="locate"/);assert.match(ui,/Repair playlist links using surviving copy/);
  const f=fixture();try{await init(f);addTrack(f,folderA);const admin=await session(f,'admin');

@@ -36,7 +36,7 @@ test('Music Folders UI has a Refresh action per root and the scanner accepts an 
   assert.match(gateway,/activeRoots\(\)\.includes\(folder\)/);
   assert.match(gateway,/await verifyMusicRoot\(folder\)/);
   assert.match(gateway,/void scan\(folder\)/);
-  assert.match(gateway,/const found=scanBaseline\(persisted\.tracks,catalogue/);
+  assert.match(gateway,/const rootFound=new Map\(\)/);
   assert.match(html,/Only registered, mounted folders are scanned/);
 });
 
