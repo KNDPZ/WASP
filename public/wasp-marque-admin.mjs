@@ -1,8 +1,19 @@
-import {normalizeMarque,mergeMarqueHtml,splitMarqueHtml,makeMarque} from '/wasp-marque-config.mjs?v=18.9.5';
+import {normalizeMarque,mergeMarqueHtml,splitMarqueHtml,makeMarque} from '/wasp-marque-config.mjs?v=18.9.5a';
 const byId=id=>document.getElementById(id);
-const fieldIds=['marqueEnabled','marqueText','marqueBackground','marqueForeground'];
+const fieldIds=['marqueEnabled','marqueText','marqueBackground','marqueForeground','marqueSpeed'];
 const form=byId('waspMarqueSettings');
 if(form){
+ // Inject this field next to Text color. No admin.html replacement is needed.
+ const colors=byId('marqueForeground')?.closest('.wasp-marque-colors');
+ if(colors&&!byId('marqueSpeed')){
+  const label=document.createElement('label');label.htmlFor='marqueSpeed';label.className='wasp-marque-speed';
+  const name=document.createElement('span');name.textContent='Speed';
+  const input=document.createElement('input');input.type='range';input.id='marqueSpeed';
+  input.min='20';input.max='120';input.step='5';input.value='55';
+  input.setAttribute('aria-label','Marque scrolling speed in pixels per second');
+  const value=document.createElement('output');value.id='marqueSpeedValue';value.htmlFor='marqueSpeed';value.textContent='55 px/s';
+  label.append(name,input,value);colors.append(label);
+ }
  let ready=false;
  let config=normalizeMarque();
  const message=byId('marqueStatus');
@@ -10,15 +21,17 @@ if(form){
  function readForm(){return normalizeMarque({enabled:byId('marqueEnabled').checked,
    position:document.querySelector('input[name="marquePosition"]:checked')?.value,
    message:byId('marqueText').value,background:byId('marqueBackground').value,
-   foreground:byId('marqueForeground').value});}
+   foreground:byId('marqueForeground').value,speed:byId('marqueSpeed').value});}
  function setForm(c){config=normalizeMarque(c);
   byId('marqueEnabled').checked=config.enabled;
   byId('marqueText').value=config.message;
   byId('marqueBackground').value=config.background;
   byId('marqueForeground').value=config.foreground;
+  byId('marqueSpeed').value=String(config.speed);
+  byId('marqueSpeedValue').textContent=config.speed+' px/s';
   (document.querySelector(`input[name="marquePosition"][value="${config.position}"]`)||document.querySelector('input[name="marquePosition"]')).checked=true;
   preview();}
- function preview(){const target=byId('marquePreview');target.replaceChildren(makeMarque(readForm()));}
+ function preview(){const target=byId('marquePreview');target.querySelector('.wasp-marque')?._waspMarqueCleanup?.();byId('marqueSpeedValue').textContent=readForm().speed+' px/s';target.replaceChildren(makeMarque(readForm()));}
  function removeMarkerFromEditor(){if(code&&code.value.includes('WASP_MARQUEE_V1895'))code.value=splitMarqueHtml(code.value).html;}
  function status(text,bad=false){message.textContent=text;message.classList.toggle('err',bad);}
  async function load(){

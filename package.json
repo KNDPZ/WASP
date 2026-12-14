@@ -1,12 +1,12 @@
 {
   "name": "wasp-music",
-  "version": "18.9.5",
+  "version": "18.9.5-a.0",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "npm run build:docs && wrangler deploy",
     "docker": "npm run build:docs && docker compose up -d --build",
-    "build:docs": "node scripts/build-docs.mjs && node scripts/write-build-sha.mjs",
+    "build:docs": "node scripts/sync-version.mjs && node scripts/build-docs.mjs && node scripts/write-build-sha.mjs",
     "test:mobile": "node --test tests/v16_mobile_bridge.test.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:v18": "node --test tests/v18_features.test.mjs",
@@ -17,5 +17,7 @@
   },
   "dependencies": {
     "music-metadata": "^11.0.0"
-  }
+  },
+  "waspReleaseLabel": "Featured Slides Marque Speed & Version Sync",
+  "waspVersion": "18.9.5a"
 }

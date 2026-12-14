@@ -1,0 +1,62 @@
+// WASP release-version synchronizer. Run during both source build and after
+// Docker copies /public. Does not change any application routes or data.
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {resolve} from 'node:path';
+
+const root=process.cwd();
+const metadata=JSON.parse(readFileSync(resolve(root,'package.json'),'utf8'));
+const version=String(metadata.waspVersion||metadata.version||'');
+const label=String(metadata.waspReleaseLabel||'');
+if(!/^\d+\.\d+\.\d+[a-z]?$/.test(version)||!label||/['"<>\r\n]/.test(label)){
+ throw Error('Invalid package.json version / waspReleaseLabel; build stopped');
+}
+
+function update(file,replace,labelForCheck){
+ const path=resolve(root,file);
+ if(!existsSync(path)){console.log('Version sync deferred (file not copied yet):',file);return;}
+ const before=readFileSync(path,'utf8');
+ const after=replace(before);
+ if(after===null)throw Error('Version sync could not find expected anchors in '+file);
+ if(after!==before)writeFileSync(path,after);
+ console.log('WASP v'+version+' version synced:',file);
+}
+
+update('src/index.js',(before)=>{
+ const pattern=/^const BUILD_VERSION\s*=\s*['"][^'"\r\n]*['"];?\r?\nconst BUILD_LABEL\s*=\s*['"][^'"\r\n]*['"];?/m;
+ if(!pattern.test(before))return null;
+ return before.replace(pattern,`const BUILD_VERSION = "${version}";\nconst BUILD_LABEL = "${label}";`);
+});
+
+update('public/index.html',(before)=>{
+ const start=before.indexOf('id="sidebarRelease"');
+ const stop=before.indexOf('id="sidebarCredits"',start);
+ if(start<0||stop<start)return null;
+ const first=before.slice(0,start);
+ const section=before.slice(start,stop);
+ const last=before.slice(stop);
+ const release=/WASP v\d+\.\d+\.\d+[a-z]?(?:\s*[·—-]\s*[^<"\r\n]*)?/g;
+ if(!release.test(section))return null;
+ const updated=section.replace(release,'WASP v'+version+' — '+label);
+ return bumpAssetVersion(first+updated+last);
+});
+
+update('public/admin.html',(before)=>{
+ if(!before.includes('id="adminBuild"'))return null;
+ return bumpAssetVersion(before);
+});
+
+update('public/app.js',(before)=>{
+ // The older browser validator rejected versions with letter suffixes.
+ const old="if(!/^\\d+\\.\\d+\\.\\d+$/.test(String(build.version||'')))return;";
+ const replacement="if(!/^\\d+\\.\\d+\\.\\d+[a-z]?$/.test(String(build.version||'')))return;";
+ if(before.includes(old))return before.replace(old,replacement);
+ if(before.includes(replacement))return before;
+ // If upstream changed its validation, do not touch unrelated app code.
+ console.log('Version sync: app.js validator changed upstream; not modifying it.');
+ return before;
+});
+
+function bumpAssetVersion(input){
+ // Only top-level HTML asset URLs. Never rewrite music or external URLs.
+ return input.replace(/((?:href|src)="\/(?:style\.css|app\.js|admin\.js|wasp-marque(?:-home|-admin|-config)?\.(?:mjs|css)|artist-listening-trend\.(?:css|mjs)|admin-mount-locations\.mjs)\?v=)[^"&]+/g,(_,prefix)=>prefix+version);
+}

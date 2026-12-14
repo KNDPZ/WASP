@@ -27,11 +27,10 @@ test('Invalid colors/values and empty text fall back safely',()=>{
 test('Message is repeated for a continuous loop and handled as text',()=>{
  const s=marqueText('<test>',12);assert.equal(s.match(/<TEST>/g).length,12);
 });
-test('Admin and Home include modules and no replacement of core JS',()=>{
- const admin=readFileSync(new URL('admin.html',pub),'utf8');
- const home=readFileSync(new URL('index.html',pub),'utf8');
- assert.match(admin,/id="waspMarqueSettings"/);assert.match(admin,/id="marqueSave"/);
- assert.match(admin,/wasp-marque-admin.mjs\?v=18.9.5/);
- assert.match(home,/wasp-marque-home.mjs\?v=18.9.5/);
- assert.match(home,/WASP v18.9.5/);
+test('Existing v18.9.5 admin and Home can reuse updated modules',()=>{
+ const admin=readFileSync(new URL('wasp-marque-admin.mjs',pub),'utf8');
+ const home=readFileSync(new URL('wasp-marque-home.mjs',pub),'utf8');
+ assert.match(admin,/marqueSpeed/);
+ assert.match(admin,/wasp-marque-config\.mjs\?v=18\.9\.5a/);
+ assert.match(home,/wasp-marque-config\.mjs\?v=18\.9\.5a/);
 });

@@ -1,4 +1,4 @@
-import {splitMarqueHtml,makeMarque} from '/wasp-marque-config.mjs?v=18.9.5';
+import {splitMarqueHtml,makeMarque} from '/wasp-marque-config.mjs?v=18.9.5a';
 let config=null;
 let latestFetch=0;
 const list=document.getElementById('list');
@@ -7,7 +7,7 @@ function paint(){
  if(!list)return;
  const previous=list.querySelector('.wasp-marque-home');
  if(!config?.enabled||!isHome()||document.getElementById('q')?.value?.trim()){
-   previous?.remove();return;
+   previous?._waspMarqueCleanup?.();previous?.remove();return;
  }
  const slider=list.querySelector(':scope > .home-ad');
  const firstRail=list.querySelector(':scope > .hsec');
@@ -16,7 +16,7 @@ function paint(){
  const where=config.position==='bottom'&&slider?'after':'before';
  if(previous&&previous.dataset.signature===JSON.stringify(config)&&previous.dataset.position===config.position&&
    (where==='before'?previous.nextElementSibling===anchor:previous.previousElementSibling===anchor))return;
- previous?.remove();
+ previous?._waspMarqueCleanup?.();previous?.remove();
  const tape=makeMarque(config);
  tape.classList.add('wasp-marque-home');tape.dataset.position=config.position;tape.dataset.signature=JSON.stringify(config);
  if(where==='after')anchor.after(tape);else anchor.before(tape);
