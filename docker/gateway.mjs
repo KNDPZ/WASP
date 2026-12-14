@@ -17,6 +17,8 @@ import {isIP} from 'node:net';
 import {inspectIndexedFile,verifySurvivingBytes} from './track-source-inspection.mjs';
 import {checkMusicPool} from './music-pool.mjs';
 import {validCachedTrack,restoreCachedTracks,verifyPlaybackSource} from './playback-index.mjs';
+import {createCoverCache} from './cover-cache.mjs';
+import {automaticMusicScanEnabled} from './scanner-policy.mjs';
 
 const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(x=>x&&x!=='/wasp-recycle'&&!x.startsWith('/wasp-recycle/'));
 const dmxDownloadMount=await optionalDmxDownloadsRoot();
@@ -31,7 +33,12 @@ const secret=process.env.SCANNER_SECRET;
 const offline=createOfflineMetadata({secret,autoUpdate:process.env.WASP_OFFLINE_AUTO_UPDATE==='1'});
 setInterval(()=>offline.updateTick(),3600000);
 const scanInterval=Math.max(60,Number(process.env.MUSIC_SCAN_INTERVAL||300))*1000;
-const catalogue=new Map(), covers=new Map();
+// Artwork is loaded only on demand and is held in a bounded LRU cache.
+// A large initial music scan must never accumulate thousands of covers in RAM.
+const coverCacheMb=Number(process.env.WASP_COVER_CACHE_MB||128);
+const covers=createCoverCache({maxBytes:Math.floor((Number.isFinite(coverCacheMb)?Math.max(16,Math.min(256,coverCacheMb)):128)*1024*1024)});
+const catalogue=new Map();
+const autoScanEnabled=automaticMusicScanEnabled(process.env.WASP_MUSIC_AUTO_SCAN);
 const cacheFile=process.env.WASP_FOLDER_INDEX_CACHE||'/app/.wrangler/state/folder-index-v183.json';
 let persisted=await loadFileIndex(cacheFile);
 const peerRelay=createPeerRelay({worker});
@@ -87,13 +94,13 @@ async function walk(root,found,force=false,onFile=()=>{}){
    const meta=await parseFile(full,{duration:true,skipCovers:false});
    const tags=await picardFromFile(full,stat.size);
    const pic=meta.common.picture?.find(p=>p.type==='Cover (front)')||meta.common.picture?.[0];
-   // Replaced files can lose their APIC frame; don't retain an old cover.
+   // Index whether a usable cover exists, but never retain its bytes during
+   // a library scan. Artwork is fetched lazily on request and cached with LRU.
+   const hasCover=!!(pic&&pic.data?.length<5e6&&/^image\/(jpeg|png|webp)$/.test(pic.format||''));
    covers.delete(id);
-   if(pic&&pic.data?.length<5e6&&/^image\/(jpeg|png|webp)$/.test(pic.format||''))
-     covers.set(id,{data:Buffer.from(pic.data),type:pic.format});
    found.set(id,{id,path:full,mtime:stat.mtimeMs,size:stat.size,title:meta.common.title||path.parse(full).name,
     artist:meta.common.artist||meta.common.albumartist||'Unknown Artist',album:meta.common.album||'Unknown Album',
-    duration:meta.format.duration||0,track_no:meta.common.track?.no||0,release_year:tags.release_year||meta.common.year||0,genre:tags.genre||meta.common.genre?.[0]||'',original_date:tags.original_date||'',release_date:tags.release_date||'',artist_names:tags.artist_names||[],musicbrainz_artist_ids:tags.musicbrainz_artist_ids||[],artist_origins:tags.artist_origins||[],tagVersion:2,hasCover:covers.has(id)});
+    duration:meta.format.duration||0,track_no:meta.common.track?.no||0,release_year:tags.release_year||meta.common.year||0,genre:tags.genre||meta.common.genre?.[0]||'',original_date:tags.original_date||'',release_date:tags.release_date||'',artist_names:tags.artist_names||[],musicbrainz_artist_ids:tags.musicbrainz_artist_ids||[],artist_origins:tags.artist_origins||[],tagVersion:2,hasCover});
   }catch(e){
    console.warn('Skipping unreadable file',full,e.message);
    // Keep a previous reference when metadata cannot currently be read.
@@ -544,6 +551,18 @@ const server=http.createServer(async(req,res)=>{
  proxyToWorker(req,res);
 });
 server.listen(port,'127.0.0.1',()=>console.log('RiffVault gateway listening on',port));
-setTimeout(scan,7000);setInterval(scan,scanInterval);
+if(autoScanEnabled){
+ console.info('WASP music scanner: automatic scans enabled (WASP_MUSIC_AUTO_SCAN=1).');
+ setTimeout(()=>void scan(),7000);
+ setInterval(()=>void scan(),scanInterval);
+}else{
+ console.info('WASP music scanner: automatic startup and periodic scans disabled; cached music is ready. Use Music Folders > Refresh to scan manually.');
+}
 
-setInterval(pollHashRequest,12000);setTimeout(pollHashRequest,16000);
+// A queued background SHA-256 request also triggers a full folder scan.
+// Do not auto-poll that queue in manual-only mode. The authenticated
+// /_internal/hash-scan endpoint remains available for explicit requests.
+if(autoScanEnabled){
+ setInterval(pollHashRequest,12000);
+ setTimeout(pollHashRequest,16000);
+}
