@@ -17,6 +17,9 @@ services:
       TLS_ARGS: ${TLS_ARGS:-internal}
       SCANNER_SECRET: ${SCANNER_SECRET:-}
       MUSIC_SCAN_PATHS: ${MUSIC_SCAN_PATHS:-/music}
+      # v18.9.4: Display the same host mount sources configured in the volumes.
+      # No Docker socket or extra mount is required. Admin-only API.
+      WASP_MUSIC_HOST_PATHS: '{"/music":"${MUSIC_FOLDER:-/DATA/AppData/wasp/music}","/music2":"${MUSIC2_FOLDER:-wasp-v16-empty-music2}","/music3":"${MUSIC3_FOLDER:-wasp-v16-empty-music3}","/music4":"${MUSIC4_FOLDER:-wasp-v16-empty-music4}"}'
       # v18.9.1 opt-in: halt indexing if a required mergerfs pool disappears.
       WASP_MUSIC_POOL_REQUIRED: ${WASP_MUSIC_POOL_REQUIRED:-0}
       # Optional, explicitly opted-in writable duplicate cleanup roots.

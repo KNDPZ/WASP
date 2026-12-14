@@ -20,6 +20,7 @@ import {validCachedTrack,restoreCachedTracks,verifyPlaybackSource} from './playb
 import {createCoverCache} from './cover-cache.mjs';
 import {automaticMusicScanEnabled} from './scanner-policy.mjs';
 import {createContentHashFallback} from './content-hash-fallback.mjs';
+import {mountSourcesForRoots} from './mount-sources.mjs';
 
 const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(x=>x&&x!=='/wasp-recycle'&&!x.startsWith('/wasp-recycle/'));
 const dmxDownloadMount=await optionalDmxDownloadsRoot();
@@ -533,7 +534,7 @@ const server=http.createServer(async(req,res)=>{
  if(u.pathname==='/_internal/music-folders'){
    if(!secret||req.headers['x-scanner-secret']!==secret){res.writeHead(403);res.end();return;}
    const send=(status,data)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(data));};
-   if(req.method==='GET'){send(200,{runtime:'docker',defaults:baseRoots,additional:extraRoots,roots:activeRoots(),scanning,progress:getFolderProgress()});return;}
+   if(req.method==='GET'){send(200,{runtime:'docker',defaults:baseRoots,additional:extraRoots,roots:activeRoots(),mountSources:mountSourcesForRoots(activeRoots(),process.env.WASP_MUSIC_HOST_PATHS),scanning,progress:getFolderProgress()});return;}
    if(!['POST','DELETE'].includes(req.method)){send(405,{error:'Method not allowed'});return;}
    let buf='';try{for await(const chunk of req){buf+=chunk;if(buf.length>2048)throw Error('Request too large');}
      const body=JSON.parse(buf),folder=req.method==='DELETE'?validMusicRoot(body.path):await verifyMusicRoot(body.path);

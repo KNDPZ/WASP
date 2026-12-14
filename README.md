@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-9-2-PERSISTENT-PLAYBACK-INDEX.md">Latest feature guide (v18.9.2)</a>
+    <a href="docs/V18-9-4-MOUNT-LOCATIONS.md">Latest feature guide (v18.9.4)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current release: v18.9.2 — Persistent Playback Index & Fast Folder Scans.** See the [v18.9.2 feature guide](docs/V18-9-2-PERSISTENT-PLAYBACK-INDEX.md), [release notes](docs/V18-9-2-GITHUB-RELEASE-NOTES.md), and [upgrade instructions](docs/V18-9-2-DEPLOYMENT.md). The [v18.9.1 ZimaOS storage guide](docs/V18-9-1-ZIMAOS-MIGRATION.md) remains available. The v18.9.0 progressive HIVE startup and v18.8.0e Quick Facts controls remain unchanged.
+**Current release: v18.9.4 — Music Mount Locations & Version Sync.** See the [v18.9.4 feature guide](docs/V18-9-4-MOUNT-LOCATIONS.md) and [release notes](docs/V18-9-4-GITHUB-RELEASE-NOTES.md). The [v18.9.1 ZimaOS storage guide](docs/V18-9-1-ZIMAOS-MIGRATION.md) remains available. The v18.9.0 progressive HIVE startup and v18.8.0e Quick Facts controls remain unchanged.
 
 
 ## Administrator login and security warning
@@ -137,8 +137,9 @@ These are **direct links to the documentation bundled with the repository**. The
 
 | Release | Feature documentation |
 | --- | --- |
+| **v18.9.4 — Music Mount Locations & Version Sync** | [Feature guide](docs/V18-9-4-MOUNT-LOCATIONS.md) · [Release notes](docs/V18-9-4-GITHUB-RELEASE-NOTES.md) |
 | **v18.9.2 — Persistent Playback Index & Fast Folder Scans** | [Feature guide](docs/V18-9-2-PERSISTENT-PLAYBACK-INDEX.md) · [Release notes](docs/V18-9-2-GITHUB-RELEASE-NOTES.md) · [Upgrade](docs/V18-9-2-DEPLOYMENT.md) |
-| **v18.9.1 — Split Music Storage & Pool Safety** | [Feature guide](docs/V18-9-1-SPLIT-MUSIC-STORAGE.md) · [Release notes](docs/V18-9-1-GITHUB-RELEASE-NOTES.md) · [ZimaOS migration](docs/V18-9-1-ZIMAOS-MIGRATION.md) |
+| **v18.9.1 — Split Music Storage & Pool Safety** | [Technical guide](docs/V18-9-1-SPLIT-MUSIC-STORAGE.md) · [Release notes](docs/V18-9-1-GITHUB-RELEASE-NOTES.md) · [ZimaOS migration](docs/V18-9-1-ZIMAOS-MIGRATION.md) |
 | v18.9.0 — Progressive Startup & HIVE Loading Optimization | [Technical guide](docs/V18-9-0-PROGRESSIVE-STARTUP-HIVE.md) · [Release notes](docs/V18-9-0-GITHUB-RELEASE-NOTES.md) · [Deployment checklist](docs/V18-9-0-DEPLOYMENT.md) · [Test report](docs/V18-9-0-TEST-REPORT.md) |
 
 ### v18.8 — Mobile Browser Improvement
