@@ -10,13 +10,13 @@ import {automaticMusicScanEnabled} from '../docker/scanner-policy.mjs';
 
 const source=readFileSync(new URL('../docker/gateway.mjs',import.meta.url),'utf8');
 
-// Default MUST be safe for ZimaOS: an existing cached library is immediately
-// playable, and the gateway must not schedule another scan automatically.
-test('startup and periodic scanning are opt-in, while manual refresh remains available',()=>{
- assert.equal(automaticMusicScanEnabled(undefined),false);
- assert.equal(automaticMusicScanEnabled(''),false);
+// v18.9.3 restores the regular scan schedule for all mounted roots.
+// The operator can still disable it explicitly in a resource emergency.
+test('startup and periodic scanning run normally, with an emergency opt-out',()=>{
+ assert.equal(automaticMusicScanEnabled(undefined),true);
+ assert.equal(automaticMusicScanEnabled(''),true);
  assert.equal(automaticMusicScanEnabled('0'),false);
- assert.equal(automaticMusicScanEnabled('true'),false);
+ assert.equal(automaticMusicScanEnabled('true'),true);
  assert.equal(automaticMusicScanEnabled('1'),true);
  assert.match(source,/const autoScanEnabled=automaticMusicScanEnabled\(process\.env\.WASP_MUSIC_AUTO_SCAN\)/);
  assert.match(source,/if\(autoScanEnabled\)\{[^}]*setTimeout\(\(\)=>void scan\(\),7000\);[^}]*setInterval\(\(\)=>void scan\(\),scanInterval\)/s);

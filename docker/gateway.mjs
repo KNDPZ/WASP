@@ -19,6 +19,7 @@ import {checkMusicPool} from './music-pool.mjs';
 import {validCachedTrack,restoreCachedTracks,verifyPlaybackSource} from './playback-index.mjs';
 import {createCoverCache} from './cover-cache.mjs';
 import {automaticMusicScanEnabled} from './scanner-policy.mjs';
+import {createContentHashFallback} from './content-hash-fallback.mjs';
 
 const baseRoots=(process.env.MUSIC_SCAN_PATHS||'/music').split(',').map(x=>x.trim()).filter(x=>x&&x!=='/wasp-recycle'&&!x.startsWith('/wasp-recycle/'));
 const dmxDownloadMount=await optionalDmxDownloadsRoot();
@@ -40,6 +41,8 @@ const covers=createCoverCache({maxBytes:Math.floor((Number.isFinite(coverCacheMb
 const catalogue=new Map();
 const autoScanEnabled=automaticMusicScanEnabled(process.env.WASP_MUSIC_AUTO_SCAN);
 const cacheFile=process.env.WASP_FOLDER_INDEX_CACHE||'/app/.wrangler/state/folder-index-v183.json';
+const hashes=createContentHashFallback({filename:process.env.WASP_CONTENT_HASH_INDEX||'/app/.wrangler/state/content-hash-fallback-v1893.json',payloadHasher:payloadHash,shouldPause:()=>scanning});
+await hashes.load();
 let persisted=await loadFileIndex(cacheFile);
 const peerRelay=createPeerRelay({worker});
 const livePresence=createLivePresenceHub();
@@ -79,6 +82,32 @@ async function restorePlaybackOnStartup(){
  console.info('WASP playback cache restored:',restored.size,'track references from',verified.length,'mounted roots; checking changes in background');
 }
 await restorePlaybackOnStartup();
+hashes.restoreLive(catalogue);
+// Reuse preexisting local SHA-256 scans as historical identities, including
+// files which have moved since those scans. Never prune the fallback ledger.
+async function importExistingFingerprints(){
+ if(!secret||hashes.legacyImportCompleted())return;
+ let after='',imported=0,lastSaved=0;
+ try{
+  while(true){
+   const r=await fetch(worker+'/api/internal/fingerprints?after='+encodeURIComponent(after),{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(25000)});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const rows=await r.json();
+   if(!Array.isArray(rows))throw Error('Invalid response');
+   imported+=hashes.importLegacy(rows,catalogue);
+   if(imported-lastSaved>=2000){await hashes.save();lastSaved=imported;}
+   if(rows.length<500)break;
+   const next=rows.at(-1).track_id;
+   if(!next||next===after)break;
+   after=next;
+  }
+  hashes.markLegacyImportCompleted();
+  await hashes.save();
+  console.info('WASP SHA-256 history imported:',imported,'existing fingerprints');
+ }catch(e){console.warn('WASP SHA-256 history import skipped:',e.message);if(imported)await hashes.save().catch(()=>{});}
+}
+setTimeout(()=>void importExistingFingerprints(),3000);
+const verifyHashCandidate=t=>verifyPlaybackSource(t,activeRoots());
 async function walk(root,found,force=false,onFile=()=>{}){
  let entries;try{entries=await fs.promises.readdir(root,{withFileTypes:true});}catch{return;}
  for(const e of entries){
@@ -179,6 +208,10 @@ async function scan(onlyRoot=''){
     await saveFileIndex(cacheFile,next,persisted.token);
    }
    persisted={token:persisted.token,tracks:next};
+   // Retain old SHA-256 identities even when files disappear from a root.
+   // The new path's hash is computed later, one stream at a time.
+   hashes.reconcileRoot(root,rootFound.values());
+   void hashes.save().catch(e=>console.error('WASP SHA-256 ledger:',e.message));
    for(const [id,t] of catalogue)if(trackInMusicRoot(t.path,root)&&!rootFound.has(id)){
     catalogue.delete(id);covers.delete(id);
    }
@@ -190,7 +223,12 @@ async function scan(onlyRoot=''){
    await saveFileIndex(cacheFile,persisted.tracks,token);
    persisted={token,tracks:persisted.tracks};
   }
- }catch(e){if(scanRoot){const previous=folderProgress.get(scanRoot)||{};folderProgress.set(scanRoot,{...previous,state:'error',error:String(e.message||e).slice(0,160)});}console.error('Scanner error',e);return false;}finally{scanning=false;}
+ }catch(e){if(scanRoot){const previous=folderProgress.get(scanRoot)||{};folderProgress.set(scanRoot,{...previous,state:'error',error:String(e.message||e).slice(0,160)});}console.error('Scanner error',e);return false;}finally{
+  scanning=false;
+  // Full-file SHA-256 is separate from metadata parsing and database writes.
+  // Low-memory, sequential, checkpointed hashing never blocks playback.
+  void hashes.enqueue(catalogue.values(),{verify:verifyHashCandidate});
+ }
  return true;
 }
 const fingerprintsEndpoint=worker+'/api/internal/fingerprint-index';
@@ -286,13 +324,13 @@ async function serveFolderArtFallback(req,res,u){
     res.end(req.method==='HEAD'?undefined:cover.data);return;}
  res.writeHead(404,{'cache-control':'no-store'});res.end();
 }
-function streamFile(req,res,t){
+function streamFile(req,res,t,extraHeaders={}){
  let start=0,end=t.size-1;const match=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
  if(match){start=match[1]?Number(match[1]):0;end=match[2]?Number(match[2]):end;
   if(!match[1]&&match[2]){start=Math.max(0,t.size-Number(match[2]));end=t.size-1;}}
  if(start>end||end>=t.size){res.writeHead(416,{'content-range':`bytes */${t.size}`});res.end();return;}
  const ext=path.extname(t.path).toLowerCase();const types={'.mp3':'audio/mpeg','.flac':'audio/flac','.m4a':'audio/mp4','.mp4':'audio/mp4','.ogg':'audio/ogg','.opus':'audio/ogg','.wav':'audio/wav','.aac':'audio/aac'};
- res.writeHead(match?206:200,{'content-type':types[ext]||'application/octet-stream','accept-ranges':'bytes','content-length':end-start+1,...(match?{'content-range':`bytes ${start}-${end}/${t.size}`}:{})});
+ res.writeHead(match?206:200,{'content-type':types[ext]||'application/octet-stream','accept-ranges':'bytes','content-length':end-start+1,...extraHeaders,...(match?{'content-range':`bytes ${start}-${end}/${t.size}`}:{})});
  if(req.method==='HEAD'){res.end();return;}fs.createReadStream(t.path,{start,end}).on('error',()=>res.destroy()).pipe(res);
 }
 // Exact MPEG payload fingerprint for matching a Picard-retagged Windows copy.
@@ -514,27 +552,44 @@ const server=http.createServer(async(req,res)=>{
  }
  if(u.pathname==='/api/local/scan'&&req.method==='POST'){res.writeHead(404);res.end();return;}
  if(u.pathname.startsWith('/audio/folder-')){
-  const id=u.pathname.slice(7);let t=catalogue.get(id),effectiveId=id;
+  const id=u.pathname.slice(7);
+  if(!/^folder-[a-f0-9]{40}$/.test(id)){res.writeHead(404);res.end();return;}
+  let t=catalogue.get(id),effectiveId=id;
   if(!t){
-   // A verified duplicate may have been deleted after an older browser or
-   // playlist cached its original ID. Resolve only a server-created alias.
+   // Preserve the preexisting, database-verified duplicate alias behavior.
    try{
     const route=await fetch(worker+'/api/internal/duplicate-route?id='+encodeURIComponent(id),{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(5000),cache:'no-store'});
     if(route.ok){const j=await route.json();effectiveId=j.id||id;t=catalogue.get(effectiveId);}
    }catch{}
-   if(!t){res.writeHead(404);res.end();return;}
   }
-  // Warm-cache entries are untrusted until their source is verified at
-  // request time. Never expose an arbitrary or stale indexed path.
   const pool=await checkMusicPool();
   if(!pool.ok){res.writeHead(503,{'cache-control':'no-store'});res.end('Music pool unavailable');return;}
-  const playable=await verifyPlaybackSource(t,activeRoots());
+  let playable=t?await verifyPlaybackSource(t,activeRoots()):null;
+  let redirected=false;
+  // A missing or changed file must not automatically fail just because the
+  // old path-derived track ID is no longer in the scanned catalogue.
+  // A substitute is accepted ONLY for a matching saved full-file SHA-256.
+  if(!playable||hashes.sourceChanged(effectiveId,playable)){
+   const replacement=await hashes.resolve(id,{catalogue,verify:verifyHashCandidate});
+   if(replacement){playable=replacement.track;effectiveId=replacement.id;redirected=true;}
+  }
   if(!playable){res.writeHead(404,{'cache-control':'no-store'});res.end();return;}
+  // Enforce BOTH the originally requested song and its newly located file.
+  // Hash identity is not an authorization to bypass a delist.
   try{
-   const check=await fetch(worker+'/api/internal/delist/check?id='+encodeURIComponent(effectiveId),{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(5000),cache:'no-store'});
-   if(!check.ok || !(await check.json()).allowed){res.writeHead(451,{'cache-control':'no-store'});res.end('Unavailable on this WASP server');return;}
+   for(const checkedId of new Set([id,effectiveId])){
+    const q=new URLSearchParams({id:checkedId});
+    // If the legacy ID has disappeared from the Worker catalogue, use the
+    // original scanner-saved title/artist for its own delist check.
+    const historical=checkedId===id?hashes.getRecord(id):null;
+    if(historical?.title&&historical?.artist){q.set('fallback_title',historical.title);q.set('fallback_artist',historical.artist);}
+    const check=await fetch(worker+'/api/internal/delist/check?'+q.toString(),{headers:{'x-scanner-secret':secret},signal:AbortSignal.timeout(5000),cache:'no-store'});
+    if(!check.ok || !(await check.json()).allowed){res.writeHead(451,{'cache-control':'no-store'});res.end('Unavailable on this WASP server');return;}
+   }
   }catch{res.writeHead(503);res.end('Playback policy unavailable');return;}
-  streamFile(req,res,playable);return;
+  if(redirected)console.info('WASP SHA-256 playback fallback matched a moved folder track');
+  // Serve at the ORIGINAL URL: old playlists, likes and track IDs stay intact.
+  streamFile(req,res,playable,redirected?{'x-wasp-hash-fallback':'sha256','cache-control':'no-store'}:{});return;
  }
  if(u.pathname==='/art/track'&&u.searchParams.get('id')?.startsWith('folder-')){
   const cover=await ensureFolderCover(catalogue.get(u.searchParams.get('id')));
@@ -552,14 +607,14 @@ const server=http.createServer(async(req,res)=>{
 });
 server.listen(port,'127.0.0.1',()=>console.log('RiffVault gateway listening on',port));
 if(autoScanEnabled){
- console.info('WASP music scanner: automatic scans enabled (WASP_MUSIC_AUTO_SCAN=1).');
+ console.info('WASP v18.9.3 music scanner: startup and periodic scans enabled for all mounted roots; SHA-256 fallback active.');
  setTimeout(()=>void scan(),7000);
  setInterval(()=>void scan(),scanInterval);
 }else{
- console.info('WASP music scanner: automatic startup and periodic scans disabled; cached music is ready. Use Music Folders > Refresh to scan manually.');
+ console.info('WASP v18.9.3 music scanner: automatic scans disabled by WASP_MUSIC_AUTO_SCAN=0; manual Refresh available.');
 }
 
-// A queued background SHA-256 request also triggers a full folder scan.
+// An administrator-requested legacy SHA-256 scan also triggers a folder scan.
 // Do not auto-poll that queue in manual-only mode. The authenticated
 // /_internal/hash-scan endpoint remains available for explicit requests.
 if(autoScanEnabled){
