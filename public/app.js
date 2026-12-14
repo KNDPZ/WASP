@@ -369,7 +369,7 @@ async function refreshDeployedBuildLabel(){
     const response=await fetch('/api/version',{cache:'no-store'});
     if(!response.ok)throw new Error('Build version unavailable');
     const build=await response.json();
-    if(!/^\d+\.\d+\.\d+$/.test(String(build.version||'')))return;
+    if(!/^\d+\.\d+\.\d+[a-z]?$/i.test(String(build.version||'')))return;
     const label=`WASP v${build.version}${build.label?' — '+build.label:''}`;
     const node=$('#sidebarRelease');if(!node)return;
     node.setAttribute('aria-label','Current WASP release: '+label);
