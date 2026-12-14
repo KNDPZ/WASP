@@ -3,6 +3,7 @@
 // Source identity is preserved through intermediate peers to prevent re-counting loops.
 import {ensureMetadataSchema} from './hive-metadata.js';
 import {requireNoRedirect} from './peer-fetch.js';
+import {artistListeningTrend} from './artist-listening-trend.js';
 const MINUTE = 60_000;
 const MAX_BATCH = 200;
 const FRESH_MS = 5 * MINUTE;
@@ -448,8 +449,13 @@ export async function telemetryApi(req,env,url,{admin=false}={}) {
     catch(e){return result({error:text(e.message)},400);}
   }
   if(url.pathname==='/api/telemetry') {
-    try{return result(await telemetrySummary(env,url));}
-    catch(e){return result({error:text(e.message)},400);}
+    try {
+      if(url.searchParams.has('artist')) {
+        await ensureTelemetrySchema(env);
+        return await artistListeningTrend(env,url);
+      }
+      return result(await telemetrySummary(env,url));
+    } catch(e) {return result({error:text(e.message)},400);}
   }
   if(url.pathname==='/api/admin/telemetry/sync') {
     if(!admin)return result({error:'Administrator required'},403);
