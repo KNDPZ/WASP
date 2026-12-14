@@ -1,0 +1,13 @@
+/* v18.9.4a — a transparent scrobble-style chart over the artist photo. */
+.artist-hero-expanded .artist-listening-trend{width:100%;max-width:900px;min-width:0;margin:16px 0 10px;background:transparent;border:0;box-shadow:none;isolation:isolate;color:#fff;pointer-events:auto}
+.artist-trend-heading{font-size:12px;font-weight:600;letter-spacing:.025em;color:rgba(255,255,255,.88);margin:0 0 7px}
+.artist-trend-scroll{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#ffffff45 transparent;background:transparent}
+.artist-trend-inner{min-width:540px;max-width:100%;background:transparent}
+.artist-trend-plot{height:136px;width:100%;background:transparent;line-height:0}
+.artist-trend-plot svg{width:100%;height:100%;display:block;overflow:visible}
+.artist-trend-months{width:100%;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));font-size:10px;font-weight:500;color:rgba(255,255,255,.67);text-align:center;line-height:1.5;letter-spacing:.01em;background:transparent}
+.artist-trend-months>span{min-width:0;white-space:nowrap}
+.artist-trend-summary{min-height:17px;font-size:11px;margin-top:4px;color:rgba(255,255,255,.65)}
+.artist-trend-empty{font-size:12px;color:rgba(255,255,255,.72);line-height:136px;text-align:center;margin:0;background:transparent}
+@media(max-width:640px){.artist-hero-expanded .artist-listening-trend{margin:12px 0 8px}.artist-trend-plot{height:105px}.artist-trend-inner{min-width:480px}.artist-trend-months{font-size:10px}.artist-trend-heading{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.artist-trend-scroll{scroll-behavior:auto}}

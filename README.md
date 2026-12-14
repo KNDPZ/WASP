@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current release: v18.9.4 — Music Mount Locations & Version Sync.** See the [v18.9.4 feature guide](docs/V18-9-4-MOUNT-LOCATIONS.md) and [release notes](docs/V18-9-4-GITHUB-RELEASE-NOTES.md). The [v18.9.1 ZimaOS storage guide](docs/V18-9-1-ZIMAOS-MIGRATION.md) remains available. The v18.9.0 progressive HIVE startup and v18.8.0e Quick Facts controls remain unchanged.
+**Current release: v18.9.4a — Artist Listening Trend.** See [v18.9.4a release notes](docs/V18-9-4A-ARTIST-TREND-RELEASE-NOTES.md). The v18.9.4 Music Mount Locations & Version Sync feature remains in place. See the [v18.9.4 feature guide](docs/V18-9-4-MOUNT-LOCATIONS.md) and [release notes](docs/V18-9-4-GITHUB-RELEASE-NOTES.md). The [v18.9.1 ZimaOS storage guide](docs/V18-9-1-ZIMAOS-MIGRATION.md) remains available. The v18.9.0 progressive HIVE startup and v18.8.0e Quick Facts controls remain unchanged.
 
 
 ## Administrator login and security warning
@@ -137,6 +137,7 @@ These are **direct links to the documentation bundled with the repository**. The
 
 | Release | Feature documentation |
 | --- | --- |
+| **v18.9.4a — Artist Listening Trend** | [Release notes](docs/V18-9-4A-ARTIST-TREND-RELEASE-NOTES.md) · [Integration guide](docs/V18-9-4A-INTEGRATION.md) |
 | **v18.9.4 — Music Mount Locations & Version Sync** | [Feature guide](docs/V18-9-4-MOUNT-LOCATIONS.md) · [Release notes](docs/V18-9-4-GITHUB-RELEASE-NOTES.md) |
 | **v18.9.2 — Persistent Playback Index & Fast Folder Scans** | [Feature guide](docs/V18-9-2-PERSISTENT-PLAYBACK-INDEX.md) · [Release notes](docs/V18-9-2-GITHUB-RELEASE-NOTES.md) · [Upgrade](docs/V18-9-2-DEPLOYMENT.md) |
 | **v18.9.1 — Split Music Storage & Pool Safety** | [Technical guide](docs/V18-9-1-SPLIT-MUSIC-STORAGE.md) · [Release notes](docs/V18-9-1-GITHUB-RELEASE-NOTES.md) · [ZimaOS migration](docs/V18-9-1-ZIMAOS-MIGRATION.md) |
