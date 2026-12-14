@@ -6,7 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.4a">
+<link rel="stylesheet" href="/style.css?v=18.9.5">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.5">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -383,6 +384,24 @@
           <span class="msg" id="spMsg" role="status"></span>
         </div>
         <div id="spPrev" style="margin-top:16px"></div>
+        <div id="waspMarqueSettings" class="wasp-marque-settings" aria-labelledby="waspMarqueTitle">
+          <h3 id="waspMarqueTitle">Marque</h3>
+          <p class="muted">Scrolling caution-tape announcement for Home. Disabled by default. It can appear above or below your Featured Slides carousel.</p>
+          <label class="check"><input id="marqueEnabled" type="checkbox"> Enable marque on Home</label>
+          <fieldset class="wasp-marque-positions"><legend>Position relative to Featured Slides</legend>
+            <label><input type="radio" name="marquePosition" value="top" checked> Top</label>
+            <label><input type="radio" name="marquePosition" value="bottom"> Bottom</label>
+          </fieldset>
+          <label for="marqueText">Repeating message</label>
+          <input id="marqueText" type="text" maxlength="160" value="MESSAGE" placeholder="MESSAGE">
+          <div class="wasp-marque-colors">
+            <label for="marqueBackground">Background color <input id="marqueBackground" type="color" value="#e9c804"></label>
+            <label for="marqueForeground">Text color <input id="marqueForeground" type="color" value="#000000"></label>
+          </div>
+          <p class="muted">Font is fixed to Poppins SemiBold. No music scanner or slide code changes are required.</p>
+          <div id="marquePreview" aria-label="Marque preview"></div>
+          <div class="form"><button type="button" id="marqueSave" class="btn">Save marque</button><span id="marqueStatus" class="msg" role="status"></span></div>
+        </div>
       </div>
       </div>
       <div id="settingsUpdatesPanel" class="hidden" role="tabpanel" aria-labelledby="settingsTabUpdates">
@@ -834,7 +853,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.9.4a"></script>
+<script type="module" src="/admin.js?v=18.9.5"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -843,7 +862,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=18.9.4a"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=18.9.5"></script>
 
+<script type="module" src="/wasp-marque-admin.mjs?v=18.9.5"></script>
 </body>
 </html>

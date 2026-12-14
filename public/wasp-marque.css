@@ -1,0 +1,22 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600&display=swap');
+/* WASP v18.9.5: featured-slide Marque. Nothing here affects sliders or playback. */
+.wasp-marque{--marque-bg:#e9c804;--marque-ink:#000000;box-sizing:border-box;position:relative;display:block;overflow:hidden;width:100%;height:64px;max-width:100%;background:var(--marque-bg);color:var(--marque-ink);box-shadow:0 12px 11px rgba(0,0,0,.28);isolation:isolate;contain:layout paint;}
+.wasp-marque-track{height:100%;display:flex;align-items:center;width:max-content;min-width:200%;will-change:transform;animation:wasp-marque-scroll 60s linear infinite;}
+.wasp-marque-group{flex:0 0 auto;white-space:pre;font-family:'Poppins',Arial,sans-serif;font-size:clamp(23px,3.0vw,53px);font-weight:600;line-height:1.15;letter-spacing:.12em;text-transform:uppercase;}
+@keyframes wasp-marque-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.wasp-marque-home{margin:0 0 12px 0;}
+.wasp-marque-home[data-position="bottom"]{margin:12px 0;}
+.wasp-marque-settings{border-top:1px solid var(--line,rgba(255,255,255,.13));margin-top:22px;padding-top:18px;display:flex;flex-direction:column;gap:10px;}
+.wasp-marque-settings h3{margin:0;font-size:1.15rem;}
+.wasp-marque-settings p{margin:0;}
+.wasp-marque-settings input[type="text"]{max-width:100%;}
+.wasp-marque-positions{border:1px solid var(--line,rgba(255,255,255,.13));padding:10px 14px;border-radius:12px;display:flex;gap:22px;flex-wrap:wrap;}
+.wasp-marque-positions label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;}
+.wasp-marque-positions legend{padding:0 6px;color:var(--muted,#aaa);}
+.wasp-marque-colors{display:flex;gap:18px;flex-wrap:wrap;}
+.wasp-marque-colors label{display:flex;align-items:center;gap:12px;}
+.wasp-marque-colors input[type="color"]{width:56px;height:36px;cursor:pointer;border:none;padding:0;background:transparent;}
+#marquePreview .wasp-marque{height:50px;box-shadow:0 5px 10px rgba(0,0,0,.2);}
+#marquePreview .wasp-marque-group{font-size:28px;}
+@media(max-width:600px){.wasp-marque{height:45px}.wasp-marque-home{margin-bottom:8px}.wasp-marque-group{font-size:23px;letter-spacing:.09em}.wasp-marque-positions{gap:14px}}
+@media(prefers-reduced-motion:reduce){.wasp-marque-track{animation:none;will-change:auto}}
