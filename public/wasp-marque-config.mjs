@@ -10,7 +10,7 @@ const speedValue=(v)=>{const n=Number(v);return Number.isFinite(n)?Math.max(20,M
 const color=(v,fallback)=>/^#[0-9a-fA-F]{6}$/.test(String(v))?String(v).toLowerCase():fallback;
 export function normalizeMarque(value={}) {
  const a=value&&typeof value==='object'?value:{};
- const message=String(a.message??MARQUE_DEFAULTS.message).replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
+ const message=String(a.message??MARQUE_DEFAULTS.message).replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim();
  return {enabled:a.enabled===true,position:a.position==='bottom'?'bottom':'top',
   message:message||MARQUE_DEFAULTS.message,
   background:color(a.background,MARQUE_DEFAULTS.background),

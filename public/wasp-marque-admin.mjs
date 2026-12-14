@@ -3,6 +3,9 @@ const byId=id=>document.getElementById(id);
 const fieldIds=['marqueEnabled','marqueText','marqueBackground','marqueForeground','marqueSpeed'];
 const form=byId('waspMarqueSettings');
 if(form){
+ // Previous admin.html versions declare maxlength=160. Remove that limit at runtime
+ // so we can ship a safe two-file update without replacing the entire admin page.
+ byId('marqueText')?.removeAttribute('maxlength');
  // Inject this field next to Text color. No admin.html replacement is needed.
  const colors=byId('marqueForeground')?.closest('.wasp-marque-colors');
  if(colors&&!byId('marqueSpeed')){
