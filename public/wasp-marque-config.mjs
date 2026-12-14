@@ -6,7 +6,7 @@ export const MARQUE_DEFAULTS = Object.freeze({
 });
 const MARK='WASP_MARQUEE_V1895';
 const RE=/\s*<!--\s*WASP_MARQUEE_V1895:([^\s<>]+)\s*-->\s*/g;
-const speedValue=(v)=>{const n=Number(v);return Number.isFinite(n)?Math.max(20,Math.min(120,Math.round(n/5)*5)):MARQUE_DEFAULTS.speed;};
+const speedValue=(v)=>{const n=Number(v);return Number.isFinite(n)?Math.max(20,Math.min(200,Math.round(n/5)*5)):MARQUE_DEFAULTS.speed;};
 const color=(v,fallback)=>/^#[0-9a-fA-F]{6}$/.test(String(v))?String(v).toLowerCase():fallback;
 export function normalizeMarque(value={}) {
  const a=value&&typeof value==='object'?value:{};

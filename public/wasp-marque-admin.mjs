@@ -9,7 +9,7 @@ if(form){
   const label=document.createElement('label');label.htmlFor='marqueSpeed';label.className='wasp-marque-speed';
   const name=document.createElement('span');name.textContent='Speed';
   const input=document.createElement('input');input.type='range';input.id='marqueSpeed';
-  input.min='20';input.max='120';input.step='5';input.value='55';
+  input.min='20';input.max='200';input.step='5';input.value='55';
   input.setAttribute('aria-label','Marque scrolling speed in pixels per second');
   const value=document.createElement('output');value.id='marqueSpeedValue';value.htmlFor='marqueSpeed';value.textContent='55 px/s';
   label.append(name,input,value);colors.append(label);
