@@ -1791,3 +1791,14 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
  .album-grid-detail,.artist-release-inline{padding:11px;max-width:100%}
  .album-grid-detail .row,.artist-release-inline .row{min-width:0}
 }
+
+/* WASP_ARTIST_SORT_V1895B */
+.artist-list-sort{display:flex;align-items:center;gap:8px;flex:none;max-width:100%}
+.artist-list-sort[hidden]{display:none!important}
+.artist-list-sort label{color:var(--muted);font-weight:650;font-size:13px;white-space:nowrap}
+.artist-list-sort select{height:44px;max-width:125px;padding:0 32px 0 14px;background:var(--panel);border:1px solid var(--line2);border-radius:22px;color:var(--text);cursor:pointer}
+.artist-list-sort button{height:44px;width:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--accent);cursor:pointer}
+.artist-list-sort button[aria-pressed="true"]{background:var(--accent);color:#131211;border-color:var(--accent)}
+.artist-list-sort button:hover{border-color:var(--accent)}
+.artist-list-sort button svg{height:21px;width:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:640px){.artist-list-sort{order:3;width:100%;justify-content:flex-start;gap:10px}.artist-list-sort select{flex:0 0 auto}}

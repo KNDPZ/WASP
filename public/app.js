@@ -4,6 +4,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.5b';
 import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.2";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
@@ -369,7 +370,7 @@ async function refreshDeployedBuildLabel(){
     const response=await fetch('/api/version',{cache:'no-store'});
     if(!response.ok)throw new Error('Build version unavailable');
     const build=await response.json();
-    if(!/^\d+\.\d+\.\d+[a-z]?$/i.test(String(build.version||'')))return;
+    if(!/^\d+\.\d+\.\d+[a-z]?$/.test(String(build.version||'')))return;
     const label=`WASP v${build.version}${build.label?' — '+build.label:''}`;
     const node=$('#sidebarRelease');if(!node)return;
     node.setAttribute('aria-label','Current WASP release: '+label);
@@ -1109,6 +1110,8 @@ function renderPage() {
   releaseArtistGridObserver();
   releaseBrowseGridObserver();
   const { a, arg } = parse();
+  const artistListSort=$('#artistListSort');
+  if(artistListSort) artistListSort.hidden=a!=='artists';
   if (a === "user") {
     renderNav("user");renderSub("",null);
     const section=arg||"private";
@@ -1831,6 +1834,33 @@ window.addEventListener('resize',()=>{if(parse().a==='listened' && parse().arg!=
 // A song with several artists is listed under each of them.
 // Render a bounded first batch immediately, then append more as the viewer
 // scrolls (or clicks Load more). The player and queue are never remounted.
+/* WASP_ARTIST_SORT_V1895B */
+let artistListSortMode = 'name';
+let artistListSortReverse = false;
+function initArtistListSort(){
+  const search=$('#q');
+  if(!search||$('#artistListSort'))return;
+  const controls=document.createElement('div');
+  controls.id='artistListSort';
+  controls.className='artist-list-sort';
+  controls.hidden=true;
+  controls.innerHTML='<label for="artistListSortMode">Sort by</label>'+
+    '<select id="artistListSortMode" aria-label="Sort artists by"><option value="name">Name</option><option value="songs">Songs</option></select>'+
+    '<button type="button" id="artistListSortReverse" aria-label="Reverse artist sort" aria-pressed="false" title="Reverse artist sort">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></svg></button>';
+  search.insertAdjacentElement('afterend',controls);
+  controls.querySelector('#artistListSortMode').addEventListener('change',event=>{
+    artistListSortMode=event.target.value==='songs'?'songs':'name';
+    if(parse().a==='artists')render();
+  });
+  controls.querySelector('#artistListSortReverse').addEventListener('click',event=>{
+    artistListSortReverse=!artistListSortReverse;
+    event.currentTarget.setAttribute('aria-pressed',String(artistListSortReverse));
+    event.currentTarget.title=artistListSortReverse?'Normal artist sort':'Reverse artist sort';
+    if(parse().a==='artists')render();
+  });
+}
+initArtistListSort();
 const ARTIST_BATCH_SIZE = 48;
 let artistGridObserver = null;
 function releaseArtistGridObserver() {
@@ -1851,6 +1881,7 @@ function artistGrid(el, recent) {
     const visible=getSearchIndex().visibleArtistKeys;
     entries=entries.filter(e=>searchTokens.some(token=>artistIdentity(e.name).includes(token))&&visible.has(artistIdentity(e.name)));
   }
+  if(!recent) entries=sortArtistEntries(entries,{mode:artistListSortMode,reverse:artistListSortReverse});
   noView();
   if(recent) entries=entries.slice(0,RECENT_MAX_ITEMS);
   if (!entries.length) { el.innerHTML=empty("Nothing matches your search.");return; }
