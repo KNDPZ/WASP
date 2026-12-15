@@ -4,7 +4,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.5b';
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.5c';
 import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.2";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
@@ -467,7 +467,11 @@ const catalogueURL=(path)=>catalogueRevision && catalogueRevision!=="0" ? path+"
 const arr = (x) => (Array.isArray(x) ? x : []);
 async function getJson(url, fresh=false) { // { data } or { fail: "what went wrong" }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
+  // A full WASP catalogue can exceed 47 MB decoded. Unlike small API responses,
+  // allow the public route time to transfer AND parse the complete JSON body.
+  const fullCatalogue = /^\/api\/tracks(?:[?#]|$)/.test(url);
+  const timeoutMs = fullCatalogue ? 240000 : 20000;
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(url, { signal: ctrl.signal, ...(fresh?{cache:"no-store"}:{}) });
     const j = await r.json().catch(() => undefined);
