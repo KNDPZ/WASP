@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.7c">
-<link rel="stylesheet" href="/artist-listening-trend.css?v=18.9.7c">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7c">
+<link rel="stylesheet" href="/style.css?v=18.9.7d">
+<link rel="stylesheet" href="/artist-listening-trend.css?v=18.9.7d">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7d">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -47,16 +47,28 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.9.7c — WASP-Only Master Artist Search & Save"
-           title="WASP v18.9.7c — WASP-Only Master Artist Search & Save">
+           aria-label="Current WASP release: WASP v18.9.7d — Playlist Rail & Drag-and-Drop"
+           title="WASP v18.9.7d — Playlist Rail & Drag-and-Drop">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.9.7c — WASP-Only Master Artist Search & Save</span>
-          <span class="sidebar-release-item">WASP v18.9.7c — WASP-Only Master Artist Search & Save</span>
+          <span class="sidebar-release-item">WASP v18.9.7d — Playlist Rail & Drag-and-Drop</span>
+          <span class="sidebar-release-item">WASP v18.9.7d — Playlist Rail & Drag-and-Drop</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
     </div>
   </aside>
+  <aside id="myPlaylistRail" class="my-playlist-rail" aria-label="My playlists" hidden>
+    <div class="playlist-rail-tools"><button type="button" id="playlistRailImport" class="btn">Import to My Playlists</button><button type="button" id="playlistRailCreate" class="btn">Create Playlist <span aria-hidden="true">☷+</span></button></div>
+    <div id="playlistRailNotice" class="playlist-rail-notice" role="status" aria-live="polite"></div>
+    <div id="playlistRailItems" class="playlist-rail-items" aria-label="Your public, private and unfinished playlists"></div>
+    <button type="button" class="playlist-rail-close" id="playlistRailClose" aria-label="Close playlists panel">×</button>
+  </aside>
+  <aside id="myPlaylistTracks" class="my-playlist-tracks" aria-label="Selected playlist songs" hidden>
+    <header class="playlist-track-header"><h2 id="playlistTrackTitle">Playlist songs</h2><div class="playlist-track-tools"><button type="button" class="btn" id="playlistRailSettings" title="Open playlist page and settings">Settings ⚙</button><button type="button" id="playlistTrackClose" aria-label="Close song list">×</button></div></header>
+    <div id="playlistRailSongs" class="playlist-rail-songs"></div>
+  </aside>
+  <dialog id="playlistRailImportDlg" class="playlist-rail-dialog" aria-label="Import a Spotify or Deezer playlist"><form method="dialog"><h2>Recreate a Spotify or Deezer playlist</h2><p class="muted">Match songs against WASP first, then connected HIVE peers. Missing songs remain available for review.</p><label for="playlistRailImportUrl">Spotify or Deezer playlist link</label><input type="url" id="playlistRailImportUrl" maxlength="300" placeholder="https://open.spotify.com/playlist/..." required><p class="msg err" id="playlistRailImportError" role="status"></p><div class="playlist-dialog-actions"><button type="button" class="btn ghost" id="playlistRailImportCancel">Cancel</button><button type="submit" class="btn" id="playlistRailImportSubmit">Import to My Playlists</button></div></form></dialog>
+  <dialog id="playlistRailAlbumDlg" class="playlist-rail-dialog" aria-label="Add an album to playlist"><form method="dialog"><h2 id="playlistRailAlbumTitle">Add album to playlist?</h2><p id="playlistRailAlbumSummary" class="muted"></p><p class="msg err" id="playlistRailAlbumError" role="status"></p><div class="playlist-dialog-actions"><button type="button" class="btn ghost" id="playlistRailAlbumCancel">Cancel</button><button type="submit" class="btn" id="playlistRailAlbumConfirm">Add album songs</button></div></form></dialog>
   <div id="sidebarHoverTip" class="sidebar-hover-tip" role="tooltip" hidden></div>
   <div class="main">
     <div class="stick">
@@ -168,8 +180,8 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.9.7c" type="module"></script>
-<script src="/artist-listening-trend.mjs?v=18.9.7c" type="module"></script>
-<script type="module" src="/wasp-marque-home.mjs?v=18.9.7c"></script>
+<script src="/app.js?v=18.9.7d" type="module"></script>
+<script src="/artist-listening-trend.mjs?v=18.9.7d" type="module"></script>
+<script type="module" src="/wasp-marque-home.mjs?v=18.9.7d"></script>
 </body>
 </html>

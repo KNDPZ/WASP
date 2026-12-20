@@ -1,12 +1,13 @@
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds } from "/playlist-rail.mjs?v=18.9.7d";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.7c';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.7c';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.7c";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.7d';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.7d';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.7d";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -971,17 +972,17 @@ function artistLinks(t){
 function row(t, num, extra = "", cover = false) {
   // Metadata is shown only when verified/available; never infer a release year.
   const year=trackYear(t),tags=trackGenres(t);
-  return `<button class="row track-detail-row${t.delisted?' delisted-track':''}" data-id="${esc(t.id)}" aria-disabled="${!!t.delisted}" title="${t.delisted?'Delisted on this WASP server':''}"><span class="n">${cover ? art(albumArt(t), albumName(t) || t.title) : num}</span>
+  return `<div class="track-row-wrap"><button draggable="true" class="row track-detail-row${t.delisted?' delisted-track':''}" data-id="${esc(t.id)}" aria-disabled="${!!t.delisted}" title="${t.delisted?'Delisted on this WASP server':''}"><span class="n">${cover ? art(albumArt(t), albumName(t) || t.title) : num}</span>
     <span class="t">${sourceTitle(t.title,sourcesForTrack(t))}${t.delisted?'<span class="delisted-label">Unavailable</span>':''}<small class="compact-artist">${artistLinks(t)}</small></span>
     <span class="al muted" title="Album">${esc(extra || albumName(t) || "Single")}</span>
     <span class="row-artists muted" title="Artists">${artistLinks(t)}</span>
     <span class="row-year muted" title="Release year">${year||'—'}</span>
     <span class="row-genre muted" title="Genre">${esc(tags.join(', ') || '—')}</span>
-    <span class="row-duration muted" title="Duration">${fmt(t.duration)}</span></button>`;
+    <span class="row-duration muted" title="Duration">${fmt(t.duration)}</span></button><button type="button" class="track-row-add" data-add-track="${esc(t.id)}" title="Add ${esc(t.title)} to playlist" aria-label="Add ${esc(t.title)} to playlist">＋</button></div>`;
 }
 function rowHeading(){return `<div class="track-column-head" aria-hidden="true"><span>#</span><span>Title</span><span>Album</span><span>Artists</span><span>Year</span><span>Genre</span><span>Duration</span></div>`;}
 const songTiles = (l, extra) => `<div class="grid s">${l.map((t) =>
-  `<button class="tile sq song${t.delisted?' delisted-track':''}" data-id="${esc(t.id)}" aria-disabled="${!!t.delisted}">${art(albumArt(t), albumName(t) || t.title)}<b>${sourceTitle(t.title,sourcesForTrack(t))}${t.delisted?' · Unavailable':''}</b><span class="muted">${esc(canonicalArtistLine(t))}</span>${extra ? `<span class="muted">${esc(extra(t))}</span>` : ""}</button>`).join("")}</div>`;
+  `<button draggable="true" class="tile sq song${t.delisted?' delisted-track':''}" data-id="${esc(t.id)}" aria-disabled="${!!t.delisted}">${art(albumArt(t), albumName(t) || t.title)}<b>${sourceTitle(t.title,sourcesForTrack(t))}${t.delisted?' · Unavailable':''}</b><span class="muted">${esc(canonicalArtistLine(t))}</span>${extra ? `<span class="muted">${esc(extra(t))}</span>` : ""}</button>`).join("")}</div>`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 let entity = { artist: {}, album: {}, playlist: {} };
 let ratedPlaylistCache = []; // Locally voted peer playlists remain listed when a peer is offline.
@@ -2054,7 +2055,7 @@ function albumGrid(el) {
   noView();
   albumGridEntries=l;
   selectedAlbumGridKey=null;
-  renderRecentBatches(el,l,(al,index)=>`<button type="button" class="tile sq album-grid-tile" data-album-expand="${l.indexOf(al)}" aria-expanded="false" aria-label="Show tracks on ${esc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></button>`,
+  renderRecentBatches(el,l,(al,index)=>`<button type="button" class="tile sq album-grid-tile" draggable="true" data-album-expand="${l.indexOf(al)}" aria-expanded="false" aria-label="Show tracks on ${esc(al.name)}">${art(albumArt(al.tracks[0]),al.name)}<b>${esc(al.name)}</b><span class="muted">${esc(al.artist)}</span></button>`,
     'No albums yet. Albums appear when songs have an album tag.');
 }
 
@@ -2076,7 +2077,7 @@ function albumPage(el, artist, album) {
   if(!l.length){el.innerHTML=`<a class="back" href="#recent/albums">← Albums</a>`+empty('Album not found.');noView();return;}
   view={ids:l.map(t=>t.id),label:group.name,pl:null};
   el.innerHTML=`<a class="back" href="#recent/albums">← Albums</a>
-    <div class="hero">${art(albumArt(l[0]),group.name)}<div><h1>${esc(group.name)}</h1><span class="muted">${esc(group.artist)} · ${plural(l.length,'song')}</span><div class="album-page-actions">${actions()}${albumReactionControls(group)}</div></div></div>
+    <div class="hero"><span class="album-hero-drag" draggable="true" data-album-hero title="Drag album to a playlist">${art(albumArt(l[0]),group.name)}</span><div><h1>${esc(group.name)}</h1><span class="muted">${esc(group.artist)} · ${plural(l.length,'song')}</span><div class="album-page-actions">${actions()}${albumReactionControls(group)}</div></div></div>
     ${l.map((t,i)=>row(t,numLabel(t,i,l))).join('')}`;
 }
 
@@ -2124,7 +2125,7 @@ function artistReleaseMarkup(release, index, display, expanded) {
   if(display==='list')return `<section class="artist-release-list-row" data-release-item="${index}">
     <div class="artist-release-list-head">${cover}<div class="artist-release-list-info"><strong>${esc(release.name)}</strong><small class="muted">${esc(detail)} · ${plural(release.tracks.length,'available song')}</small><div class="artist-release-buttons"><button type="button" class="pill" data-artist-release-play="${index}">▶ Play release</button>${albumReactionControls(artistReleaseGroup(release))}</div></div></div>
     <div class="artist-release-songs">${release.tracks.map((t,i)=>row(t,numLabel(t,i,release.tracks))).join('')}</div></section>`;
-  return `<button type="button" class="tile sq artist-release-tile${expanded?' selected':''}" data-artist-release="${index}" aria-expanded="${expanded}" aria-label="${esc(release.name)} · Show available songs">${cover}<b>${esc(release.name)}</b><span class="muted">${esc(detail)}</span></button>`;
+  return `<button type="button" class="tile sq artist-release-tile${expanded?' selected':''}" draggable="true" data-artist-release="${index}" aria-expanded="${expanded}" aria-label="${esc(release.name)} · Show available songs">${cover}<b>${esc(release.name)}</b><span class="muted">${esc(detail)}</span></button>`;
 }
 function paintArtistDiscography() {
   const state=artistDiscographyView,el=$('#artistDiscography');
@@ -3317,6 +3318,7 @@ function play(id,opts={}) {
   // Peer listens count on this WASP instance without altering the peer's files.
   // Keep the earlier stream active only until the new audio begins playing.
   $("#pc").innerHTML = art(albumArt(t), albumName(t) || t.title, "lg");
+  $("#pc").setAttribute("draggable","true");
   $("#pt").textContent = t.title;
   requestAnimationFrame(updatePlayingTitleScroll);
   $("#pa").textContent = artistLine(t);
@@ -4471,6 +4473,180 @@ async function addToPlaylist(id,ids){
   }
 }
 $("#playlistAdd").addEventListener("click",()=>{const t=cur();if(t)openPlaylistAdd([t.id]);});
+
+
+// v18.9.7d: persistent My Playlists rail. The audio element, route and main
+// player remain mounted while browsing or dragging into this panel.
+const playlistRailEl=$('#myPlaylistRail'),playlistTracksEl=$('#myPlaylistTracks');
+const playlistImportDlg=$('#playlistRailImportDlg'),playlistAlbumDlg=$('#playlistRailAlbumDlg');
+let playlistRailState={open:false,selected:'',playlists:[],imports:new Map(),busy:false};
+let playlistRailDrag=null,playlistRailAlbumPending=null;
+function playlistRailMessage(message){$('#playlistRailNotice').textContent=message||'';}
+function playlistRailIcon(p){return ownedPlaylistCover(p);}
+function playlistRailSelected(){return playlistRailState.playlists.find(p=>p.id===playlistRailState.selected)||null;}
+function playlistRailSyncLayout(){
+  document.body.classList.toggle('playlist-rail-open',playlistRailState.open);
+  document.body.classList.toggle('playlist-track-open',playlistRailState.open&&!playlistTracksEl.hidden);
+  playlistRailEl.hidden=!playlistRailState.open;
+  if(!playlistRailState.open)playlistTracksEl.hidden=true;
+}
+function closePlaylistRail(){playlistRailState.open=false;playlistRailSyncLayout();}
+function playlistRailPaint(){
+  const items=$('#playlistRailItems');
+  const ordered=playlistRailOrder(playlistRailState.playlists,playlistRailState.imports);
+  items.innerHTML=ordered.map(p=>{const s=playlistRailStatus(p,playlistRailState.imports),selected=p.id===playlistRailState.selected;
+    return `<article class="playlist-rail-entry${selected?' active':''}${s.kind==='unfinished'?' is-unfinished':''}" data-rail-playlist="${esc(p.id)}" tabindex="0" aria-label="${esc(p.name)} · ${s.label}">
+      <div class="playlist-rail-cover" title="Play ${esc(p.name)}">${playlistRailIcon(p)}<button type="button" class="playlist-rail-play" data-rail-play="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><span class="playlist-rail-play-icon">▶</span></button></div>
+      <div class="playlist-rail-info"><b>${esc(p.name)}</b><small>${plural(arr(p.tracks).length,'song')}</small><span class="playlist-rail-status ${s.kind}">${esc(s.label)}</span>${s.details?`<small class="playlist-rail-progress">${esc(s.details)}</small>`:''}</div>
+    </article>`;
+  }).join('')||'<p class="muted playlist-rail-empty">No playlists yet. Create one or import from Spotify or Deezer.</p>';
+}
+async function playlistRailRefresh(){
+  if(playlistRailState.busy)return;
+  playlistRailState.busy=true;
+  try{
+    const [pr,ir]=await Promise.all([fetch('/api/user/playlists',{cache:'no-store'}),fetch('/api/user/spotify-imports',{cache:'no-store'})]);
+    if(!pr.ok)throw Error(pr.status===401?'Sign in to access your playlists.':'Unable to load playlists.');
+    const playlists=arr(await pr.json());let imports=[];if(ir.ok)imports=arr(await ir.json());
+    playlistRailState.playlists=playlists;
+    playlistRailState.imports=new Map(imports.filter(x=>x.playlist_id).map(x=>[String(x.playlist_id),x]));
+    if(playlistRailState.selected&&!playlists.some(p=>p.id===playlistRailState.selected)){playlistRailState.selected='';playlistTracksEl.hidden=true;}
+    for(const p of playlists)ownedPlaylistIndex.set(p.id,p);
+    playlistRailMessage('');playlistRailPaint();
+    if(playlistRailState.selected&&!playlistTracksEl.hidden)await playlistRailShowTracks(playlistRailState.selected);
+  }catch(e){playlistRailMessage(e.message||'Unable to load playlists.');}finally{playlistRailState.busy=false;}
+}
+async function openPlaylistRail(){
+  if(requireUserForPlaylist())return;
+  setMobileNavOpen(false);playlistRailState.open=true;playlistRailSyncLayout();
+  await playlistRailRefresh();
+}
+function playlistRailTrackIds(p){return playlistDropTrackIds(p?.tracks).filter(id=>byId[id]&&!byId[id].delisted);}
+async function playlistRailPeerFallback(p){
+  try{const response=await fetch('/api/user/peer-tracks?playlist_id='+enc(p.id));if(!response.ok)return;
+    const rows=arr(await response.json());for(const t of rows){if(!t?.id||byId[t.id]&&!byId[t.id].peer_offline)continue;
+      const origin=registeredPeerOrigin(t.origin||'');const direct=peerTrackLookup.get(origin+'|'+t.remote_id)||peerTrackLookup.get(t.origin+'|'+t.remote_id);
+      byId[t.id]=direct&&!direct.peer_offline?{...direct,id:t.id}:{...t,artists:[t.artist],peer_offline:true};
+    }
+  }catch{}
+}
+async function playlistRailShowTracks(id){
+  playlistRailState.selected=id;playlistRailPaint();
+  const p=playlistRailSelected();if(!p){playlistTracksEl.hidden=true;playlistRailSyncLayout();return;}
+  playlistTracksEl.hidden=false;playlistRailSyncLayout();
+  $('#playlistTrackTitle').textContent=p.name;
+  const container=$('#playlistRailSongs');container.innerHTML='<p class="muted">Loading playlist songs…</p>';
+  await playlistRailPeerFallback(p);
+  if(playlistRailState.selected!==id||!playlistRailState.open)return;
+  container.innerHTML=arr(p.tracks).map((raw,i)=>{
+    const id=typeof raw==='object'?(raw.ref||raw.track_id||raw.id):raw,t=byId[id];
+    return `<button type="button" class="playlist-rail-track" data-rail-track="${esc(id||'')}" ${!t||t.delisted?'disabled':''}>
+      <span class="playlist-rail-track-number">${i+1}</span>${t?art(albumArt(t),t.title):'<span class="playlist-rail-unavailable-art">♪</span>'}
+      <span class="playlist-rail-track-meta"><b>${esc(t?.title||'Unavailable recording')}</b><small>${esc(t?artistLine(t):'Missing · review from playlist page')}</small></span>
+    </button>`;
+  }).join('')||'<p class="muted">No songs yet. Drag a song or album here, or use + on a track.</p>';
+}
+async function playlistRailPlay(p,id=null){
+  await playlistRailPeerFallback(p);
+  const ids=playlistRailTrackIds(p);if(!ids.length){popup('Nothing playable','This playlist has no available songs.');return;}
+  startQueue(ids,id&&ids.includes(id)?id:ids[0],`Playlist “${p.name}”`,p.id);
+}
+async function playlistRailCreate(){
+  if(requireUserForPlaylist())return;
+  try{
+    const used=new Set(playlistRailState.playlists.map(p=>p.name.toLowerCase()));let name='New playlist',num=2;
+    while(used.has(name.toLowerCase()))name='New playlist '+num++;
+    const r=await postJSON('/api/user/playlists',{name,is_public:false});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(j.error||'Unable to create playlist');
+    await playlistRailRefresh();await playlistRailShowTracks(j.id);
+    popup('Playlist created','New empty private playlist. Change its title, cover and visibility in Settings.');
+  }catch(e){popup('Playlist not created',e.message||'Try again.');}
+}
+function playlistRailShowImport(){if(requireUserForPlaylist())return;
+  $('#playlistRailImportError').textContent='';$('#playlistRailImportUrl').value='';playlistImportDlg.showModal();}
+$('#playlistRailImportCancel').onclick=()=>playlistImportDlg.close();
+playlistImportDlg.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();const button=$('#playlistRailImportSubmit'),err=$('#playlistRailImportError');button.disabled=true;err.textContent='';
+  try{const r=await postJSON('/api/user/spotify-import',{url:$('#playlistRailImportUrl').value.trim()});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(j.error||'Unable to import playlist');playlistImportDlg.close();
+    await playlistRailRefresh();await playlistRailShowTracks(j.playlist_id);
+    popup('Import started',`${j.local||0} local · ${j.peer||0} peer songs found. ${j.missing||0} still missing. Use playlist Settings to review recovery.`);
+  }catch(e){err.textContent=e.message||'Import failed.';}finally{button.disabled=false;}
+};
+$('#playlistRailImport').onclick=playlistRailShowImport;
+$('#playlistRailCreate').onclick=playlistRailCreate;
+$('#playlistRailClose').onclick=closePlaylistRail;
+$('#playlistTrackClose').onclick=()=>{playlistTracksEl.hidden=true;playlistRailSyncLayout();};
+$('#playlistRailSettings').onclick=()=>{const p=playlistRailSelected();if(!p)return;closePlaylistRail();location.hash='#userplaylist/'+enc(p.id);};
+playlistRailEl.addEventListener('click',e=>{
+  const play=e.target.closest('[data-rail-play]');if(play){e.stopPropagation();const p=playlistRailState.playlists.find(p=>p.id===play.dataset.railPlay);if(p)void playlistRailPlay(p);return;}
+  const entry=e.target.closest('[data-rail-playlist]');if(entry)void playlistRailShowTracks(entry.dataset.railPlaylist);
+});
+playlistRailEl.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-rail-playlist]')){e.preventDefault();void playlistRailShowTracks(e.target.dataset.railPlaylist);}});
+playlistTracksEl.addEventListener('click',e=>{const row=e.target.closest('[data-rail-track]');if(!row)return;const p=playlistRailSelected();if(p)void playlistRailPlay(p,row.dataset.railTrack);});
+// Preserve the existing + add-to-playlist flow and authentication checks.
+document.addEventListener('click',e=>{
+  const button=e.target.closest('#list [data-add-track]');if(!button)return;
+  e.preventDefault();e.stopPropagation();void openPlaylistAdd([button.dataset.addTrack]);
+},true);
+// Nav click opens the drawer, not a full page redraw. Deep links to existing
+// playlist detail / settings retain their original behavior.
+document.addEventListener('click',e=>{
+  const anchor=e.target.closest('#nav a[href="#user"]');if(!anchor||e.defaultPrevented||e.button!==0||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
+  e.preventDefault();if(playlistRailState.open)closePlaylistRail();else void openPlaylistRail();
+},true);
+// Dragging is opt-in and never changes playback or album catalogue ownership.
+// Only local browser events may submit a drop; text/plain URLs are ignored.
+function playlistRailDragPayload(target){
+  if(target.closest('#pc')){const t=cur();return t?{type:'track',ids:[t.id],name:t.title}:null;}
+  const line=target.closest('[data-id]');if(line?.dataset.id&&byId[line.dataset.id]&&!byId[line.dataset.id].delisted)return {type:'track',ids:[line.dataset.id],name:byId[line.dataset.id].title};
+  const hero=target.closest('[data-album-hero]');if(hero&&parse().a==='album'&&view.ids?.length)return {type:'album',ids:view.ids.filter(id=>byId[id]&&!byId[id].delisted),name:view.label||'Album'};
+  const album=target.closest('[data-album-expand]');if(album){const group=albumGridEntries[Number(album.dataset.albumExpand)];if(group?.tracks?.length)return {type:'album',ids:group.tracks.filter(t=>!t.delisted).map(t=>t.id),name:group.name};}
+  const release=target.closest('[data-artist-release]');if(release&&artistDiscographyView){const item=artistDiscographyView.visible[Number(release.dataset.artistRelease)];if(item?.tracks?.length)return {type:'album',ids:item.tracks.filter(t=>!t.delisted).map(t=>t.id),name:item.name};}
+  return null;
+}
+document.addEventListener('dragstart',e=>{
+  if(!(e.target instanceof Element)||e.target.closest('.my-playlist-rail,.my-playlist-tracks'))return;
+  const payload=playlistRailDragPayload(e.target);if(!payload?.ids?.length)return;
+  playlistRailDrag=payload;e.dataTransfer.effectAllowed='copy';
+  e.dataTransfer.setData('application/x-wasp-playlist',JSON.stringify(payload));
+  e.dataTransfer.setData('text/plain','WASP playlist music');
+  if(currentAccount?.role==='user'&&!playlistRailState.open)void openPlaylistRail();
+},true);
+document.addEventListener('dragend',()=>{playlistRailDrag=null;playlistRailEl.querySelectorAll('.rail-drop-over').forEach(x=>x.classList.remove('rail-drop-over'));},true);
+playlistRailEl.addEventListener('dragover',e=>{const entry=e.target.closest('[data-rail-playlist]');if(!entry||!playlistRailDrag)return;e.preventDefault();e.dataTransfer.dropEffect='copy';entry.classList.add('rail-drop-over');});
+playlistRailEl.addEventListener('dragleave',e=>{const entry=e.target.closest('[data-rail-playlist]');if(entry&&!entry.contains(e.relatedTarget))entry.classList.remove('rail-drop-over');});
+playlistRailEl.addEventListener('drop',async e=>{
+  const entry=e.target.closest('[data-rail-playlist]'),payload=playlistRailDrag;playlistRailDrag=null;
+  if(!entry||!payload?.ids?.length)return;e.preventDefault();entry.classList.remove('rail-drop-over');
+  const p=playlistRailState.playlists.find(p=>p.id===entry.dataset.railPlaylist);if(!p)return;
+  const ids=playlistDropTrackIds(payload.ids).filter(id=>byId[id]&&!byId[id].delisted);if(!ids.length)return;
+  if(payload.type==='album'){playlistRailAlbumPending={p,ids,name:payload.name};
+    $('#playlistRailAlbumTitle').textContent=`Add “${payload.name}” to “${p.name}”?`;
+    $('#playlistRailAlbumSummary').textContent=`Add ${ids.length} songs from this album. Existing songs remain in the playlist. No music files are copied.`;
+    $('#playlistRailAlbumError').textContent='';playlistAlbumDlg.showModal();return;
+  }
+  try{await addToPlaylist(p.id,ids);await playlistRailRefresh();await playlistRailShowTracks(p.id);popup('Added to playlist',`Added ${ids.length} song${ids.length===1?'':'s'} to ${p.name}.`);}
+  catch(error){popup('Unable to add music',error.message||'Try again.');}
+});
+$('#playlistRailAlbumCancel').onclick=()=>{playlistRailAlbumPending=null;playlistAlbumDlg.close();};
+playlistAlbumDlg.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();const pending=playlistRailAlbumPending;if(!pending)return;
+  const button=$('#playlistRailAlbumConfirm');button.disabled=true;$('#playlistRailAlbumError').textContent='';
+  try{const refs=await registerPlaylistTracks({tracks:pending.ids});const r=await postJSON(`/api/user/playlists/${enc(pending.p.id)}/tracks/batch`,{tracks:refs});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(j.error||'Unable to add album');playlistRailAlbumPending=null;playlistAlbumDlg.close();
+    await playlistRailRefresh();await playlistRailShowTracks(pending.p.id);popup('Album added',`${j.added??refs.length} song(s) added to ${pending.p.name}.`);
+  }catch(err){$('#playlistRailAlbumError').textContent=err.message||'Unable to add album.';}finally{button.disabled=false;}
+};
+// Keep the rail in sync after account changes or playlist settings saves, without
+// making any new polling requests while the rail is closed.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playlistRailState.open)void playlistRailRefresh();});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!playlistRailState.open||document.querySelector('dialog[open]'))return;
+  if(!playlistTracksEl.hidden){playlistTracksEl.hidden=true;playlistRailSyncLayout();}
+  else closePlaylistRail();
+});
+
 // Copy all songs to a private playlist, or append the songs to one you already own.
 // The peer URL + original track ID are retained so playback uses the source server.
 async function registerPlaylistTracks(p){

@@ -1,81 +1,58 @@
 {
-  "release": "v18.9.7c",
-  "from": "v18.9.7b",
-  "changed_files": [
+  "version": "18.9.7d",
+  "upgrade_from": "18.9.7c",
+  "files": [
     {
-      "path": "FILE-SHA256-MANIFEST.json",
-      "sha256": "8c8cfbfd8e680bb36633ad18c93a74b267c8e6fe2b868cfbe0739ff4946af117",
-      "size": 79317
+      "path": "V18-9-7D-GITHUB-RELEASE-NOTES.md",
+      "sha256": "edaad0dcaa43eb15aad15b183060e87f3137c62c3c36d7f4852d22a76244686d"
     },
     {
-      "path": "PATCH-INSTRUCTIONS.md",
-      "sha256": "0ffe1fe30623469d3c251d37cc1b93b9ec00b95cef199a15fae97897705d10df",
-      "size": 914
+      "path": "V18-9-7D-GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "sha256": "df68f15a2fbd9aa2072687acc39cb7891ddd1431afe1517f161805def6c49a68"
     },
     {
-      "path": "docs/V18-9-7C-WASP-MASTER-SEARCH.md",
-      "sha256": "e03243560890fc3ef93ca95b1af173152a1428f2d083089853eca5ee2176014c",
-      "size": 2867
+      "path": "docs/V18-9-7D-MY-PLAYLISTS.md",
+      "sha256": "edaad0dcaa43eb15aad15b183060e87f3137c62c3c36d7f4852d22a76244686d"
     },
     {
       "path": "package.json",
-      "sha256": "0fb20058d8e53d0cf27b660184cccaff05b75cd2f865e949f3dc3e3929ef578c",
-      "size": 767
+      "sha256": "b3b5894ce3a5bdc2a9093ec2030921511a0a3c1c4b58b18db203f8df612efab6"
     },
     {
       "path": "public/admin.html",
-      "sha256": "423d413f5b5e84cf365e74399875a4bed3428912d2a37adeaaa4cf038af997b7",
-      "size": 91392
-    },
-    {
-      "path": "public/admin.js",
-      "sha256": "7dbbf80366342ab2133015623a60c525327016b08bcda845bf0359fac4bab08d",
-      "size": 274981
+      "sha256": "4b914e6e8a37a1d0912677ddea41208ab66bc804a9b9060a2995bec7246535e2"
     },
     {
       "path": "public/app.js",
-      "sha256": "cabdb702cde14592e5c52f862d23739b3293e9d27b7a4644c2ba7902dae23390",
-      "size": 319586
+      "sha256": "8b3e1d92de03618adefa2af72bab53cf195d4908fe01b008758d9364435d5877"
     },
     {
       "path": "public/index.html",
-      "sha256": "2c76b031e4fe0817adfb11c3f07be10cbc794ebde09dfec86554c4a1d583de7a",
-      "size": 16225
+      "sha256": "04d28699e25113cb664c4114f5367f7afec18a1bd35fe9cd01fb2f8a259a27a1"
+    },
+    {
+      "path": "public/playlist-rail.mjs",
+      "sha256": "70e717808502f5912af23e1edca362c00eb00ba276d3741dc8e4e738006fa25e"
     },
     {
       "path": "public/style.css",
-      "sha256": "cb5e8b40d551b17beb84b074e6b6d04b18dc75573b30106c8e1a1693798065ff",
-      "size": 165861
+      "sha256": "a7c9b18a6a801a5e890b0a2202526ce87ca564f4527e5ee13ae191c4fc9f80d3"
     },
     {
       "path": "scripts/sync-version.mjs",
-      "sha256": "c10456982e4d6e64b5aa9f418c295416cfa97b0df0a67889f945a8e38fd7e0a1",
-      "size": 3244
+      "sha256": "646ac792a42f430a98542d8bbe449f24ea73986f9ed9a2f257ea6ebb5a76044e"
     },
     {
       "path": "src/index.js",
-      "sha256": "ac746d2ac7c3372a5b8fbbf372593bc5467c695a659fddad100d7d672c2494d3",
-      "size": 420387
+      "sha256": "cd9444d422d405299361315df1c185c967f3871d80d258c9afa7992bc6495f74"
     },
     {
       "path": "src/mobile-bridge.js",
-      "sha256": "d02c72f42d24ffc249ad8c259d92f77976adc7cc7c64d479f2788812226ee471",
-      "size": 52309
+      "sha256": "e3a80bf7f7e249113da6d07fc5ecb4687beb70a6bedf03effc373eadeb2976c2"
     },
     {
-      "path": "src/release-docs.js",
-      "sha256": "025e054aee0266522f8e7b488f4d5193fd824ff30fc55fdbf802de226f17f45f",
-      "size": 537901
-    },
-    {
-      "path": "src/wasp-master-create.js",
-      "sha256": "45e67c758e37aae21a1200af43d3b17f0a7f5b235203a0c74e349cdbd4cbe4c9",
-      "size": 1087
-    },
-    {
-      "path": "tests/v18_9_7c_wasp_master_create.test.mjs",
-      "sha256": "5fa427979a91c4407fcfa099b234eb788b9a696f6c1180027574280f7edc07ca",
-      "size": 3574
+      "path": "tests/v18_9_7d_playlist_rail.test.mjs",
+      "sha256": "44c2d154ec775b792e4b1593caff683e0a66ae554aa404fb3944e1426cecb5cc"
     }
   ]
 }

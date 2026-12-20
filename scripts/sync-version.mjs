@@ -58,7 +58,7 @@ update('public/app.js',(before)=>{
  let after=before.includes(old)?before.replace(old,replacement):before;
  // The artist merge and sort browser modules are imported with explicit URLs.
  // Bump all of them so no stale cached script survives an upgrade.
- after=after.replace(/(from\s+['"]\/(?:artists-sort|artist-merges|artist-name)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
+ after=after.replace(/(from\s+['"]\/(?:artists-sort|artist-merges|artist-name|playlist-rail)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
  return after;
 });
 
