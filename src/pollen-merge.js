@@ -3,6 +3,7 @@
 export const aliasKey = value => String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en');
 const goodName = value => typeof value==='string' && !!value.trim() && value.trim().length<=200 && !/[\x00-\x1f\x7f]/.test(value);
 const goodId = value => typeof value==='string' && /^[a-zA-Z0-9_-]{1,90}$/.test(value);
+export const isJoinedCredit = name => /(?:\s(?:&|and|x|feat\.?|ft\.?|featuring|with)\s|\s[+×]\s|\s\/\s)/i.test(String(name||''));
 export function normalizePollenGroups(items,{allowCustom=false}={}){
   if(!Array.isArray(items)||items.length>120)throw Error('Too many master artist profiles');
   const reserved=new Map(),masters=new Set(),result=[];
@@ -17,7 +18,7 @@ export function normalizePollenGroups(items,{allowCustom=false}={}){
       if(!goodName(name))continue;
       const key=aliasKey(name);if(!key||seen.has(key))continue;
       const current=reserved.get(key);
-      if(current&&current!==row.master_artist_id)throw Error('Artist alias belongs to multiple master profiles: '+name);
+      if(current&&current!==row.master_artist_id&&!isJoinedCredit(name))throw Error('Artist alias belongs to multiple master profiles: '+name);
       reserved.set(key,row.master_artist_id);seen.add(key);aliases.push(name.trim());
     }
     // Reserve the master display name so the page itself cannot be claimed by another master.
@@ -27,15 +28,16 @@ export function normalizePollenGroups(items,{allowCustom=false}={}){
     if(!aliases.length)throw Error('Choose at least one exact WASP artist credit for '+row.master_name);
     const group={master_artist_id:row.master_artist_id,master_name:row.master_name.trim(),
       primary_wasp_name:goodName(row.primary_wasp_name)?row.primary_wasp_name.trim():aliases[0],wasp_aliases:aliases};
-    if(allowCustom&&row.manual===true)group.manual=true;
+    if(row.manual===true&&allowCustom)group.manual=true;
     result.push(group);
   }
   return result;
 }
 export function selectApprovedPollenGroups(proposed,published){
   const verified=new Map(normalizePollenGroups(published).map(g=>[g.master_artist_id,g]));
-  const input=normalizePollenGroups(proposed);
+  const input=normalizePollenGroups(proposed,{allowCustom:true});
   for(const g of input){
+    if(g.manual===true&&g.master_artist_id.startsWith('wasp_'))continue;
     const source=verified.get(g.master_artist_id);
     if(!source)throw Error('Selected master profile is no longer published by PollenForager');
     // WASP may include explicit manual collaboration credits, but may not rewrite

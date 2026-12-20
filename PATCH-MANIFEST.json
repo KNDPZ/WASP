@@ -1,104 +1,62 @@
 {
-  "release": "17.0.1",
-  "base": "17.0.0",
-  "applies_to": "exact WASP v17.0.0 source",
-  "base_zip_sha256": "3c341421f01e06361fe99c4f9fe794adefa578fd8bbbcb65fbe1dc7ae2d2acb9",
+  "release": "v18.9.7b",
+  "from": "v18.9.7a",
   "changed_files": [
     {
-      "path": "README.md",
-      "sha256": "bcf00ebec20a830fe6e02f500421762bd4cfb4baa404b19239f3468ea42e1043",
-      "bytes": 24471
+      "path": "FILE-SHA256-MANIFEST.json",
+      "sha256": "41b5efd550dc6b153f89bdef2b49682e003595c233098b2fcd9e56cae4984fb0"
     },
     {
-      "path": "docker/gateway.mjs",
-      "sha256": "4f40fac887c1c35e661ef2fba0d79c05fc86bb2849662eb00ecea2b6c7fbcd56",
-      "bytes": 11150
-    },
-    {
-      "path": "docs/V17-0-1-TELEMETRY-VISUAL-REFINEMENT.md",
-      "sha256": "2acef8edacb9dde51086fcbc4ffba83e05152845dcfc1b767020f6d707013adc",
-      "bytes": 4609
+      "path": "docs/V18-9-7B-INDEPENDENT-MASTERS.md",
+      "sha256": "01c54360401e65a90e6e652ecafee93bc673a2599e5f909c5c24e719ab5fb6f7"
     },
     {
       "path": "package.json",
-      "sha256": "5f80684d4d0855b9a5fe9272d89e6547bfa2028b37c67e09d41cbeb70b96be83",
-      "bytes": 465
+      "sha256": "7e5cb55ecbe07e01c62aa515ed6d5ed5c5126d9e08705f82a45ba52948895d80"
     },
     {
-      "path": "public/id3.js",
-      "sha256": "da52f7c9a5817f97e1d3c242acad5afbf18ea0b52474a688b0309911252341f5",
-      "bytes": 2740
+      "path": "public/admin.html",
+      "sha256": "89d89f2df20c74ce74d186db38dc1488a2e8504335be19c55829e39d539648d2"
+    },
+    {
+      "path": "public/admin.js",
+      "sha256": "b907e1ac6da14a52a23395aaa9f59a63baae9dc8dbe3e8d1ff5b8e95beae0150"
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "541919ea5fec9a3d26fbe38dc4753b5687bea54887cfcf92d1ba3ca0d6cf49d2"
+    },
+    {
+      "path": "public/artist-merges.mjs",
+      "sha256": "8b48dfeb6b31be8b0f5016e99cc39eb7e05b248d6dbbb846392b060c694bba73"
     },
     {
       "path": "public/index.html",
-      "sha256": "93b8ebe15a6947a98e57ae0ed540f22ec0dad2df799a636dce0788bcf4a23aab",
-      "bytes": 12640
+      "sha256": "0f1aecf0d7a7ce98a0bb166eea9209c2295f991018252d34e4e0a10b427da2a6"
     },
     {
-      "path": "public/telemetry-view.js",
-      "sha256": "3f3936d2b0a779cdf455d84519c86fd431b387042fb6e6de5e86c77f9346e664",
-      "bytes": 23429
+      "path": "public/style.css",
+      "sha256": "72ac7761e97887989212b2aee0eb65dae7f94c8a12dc882a11bbad884b50c71e"
     },
     {
-      "path": "public/telemetry-world.json",
-      "sha256": "ce253925cd9ada5c6e710ae9631833a673cd0890b938ad34b86ad7a5d1c49bc4",
-      "bytes": 53883
-    },
-    {
-      "path": "public/telemetry.css",
-      "sha256": "41a592f8b59a528d70c3a7e7b377b52f8cdf9ca679af97b29161af6f563a369b",
-      "bytes": 11115
-    },
-    {
-      "path": "public/telemetry.html",
-      "sha256": "3f1425399050cf29bc0d3a8ee53b24120b11f0c96fa78e09597901ac45cab70a",
-      "bytes": 423
+      "path": "src/bioscrapper-integration.js",
+      "sha256": "1828846ab11ed220e25cb7b2f948b224126ba713b0d042e3fc818e3ae8259ec3"
     },
     {
       "path": "src/index.js",
-      "sha256": "7d2f88ee81a57e9d2df8f79d450d37253c78f0323b2dda0a1f82591cf8e2ca15",
-      "bytes": 205047
+      "sha256": "fc309545d6f09dd3308207be0946151a0dfd2387511dc9d5b4dd9ce233597e84"
     },
     {
-      "path": "src/mobile-bridge.js",
-      "sha256": "9913bb7899415879caf560a34b04747dcdbbf30364a16dde1bcb015b92f03553",
-      "bytes": 51244
+      "path": "src/pollen-merge.js",
+      "sha256": "a1444dbd708d116d38d61e4cdda62905d7efdb6a49863b57fb5cb0c70ec27f97"
     },
     {
       "path": "src/release-docs.js",
-      "sha256": "78faf733199fc44e222b749f2407351917ed789501755cd976db85199e008add",
-      "bytes": 154539
+      "sha256": "4ffd1caff4545a2bcc0a4eebbdc83267991529d83790d71ec236226cfddadba6"
     },
     {
-      "path": "src/telemetry.js",
-      "sha256": "b93b0602d4716db4f4aba739a328017b8764e0d69ee170e427325b68065218c6",
-      "bytes": 25312
-    },
-    {
-      "path": "tests/ui_v16_0_1_mobile_admin.py",
-      "sha256": "cfbb54ee530af09bdd0a44f9d5080a40d39f77f188c55d5a18b19c6e4b122f06",
-      "bytes": 3732
-    },
-    {
-      "path": "tests/ui_v17_0_1_charts.py",
-      "sha256": "c34c41a88bd5ff76619fea2045fe82a54a6a68cece99cc6fa237be180ea8b70c",
-      "bytes": 3692
-    },
-    {
-      "path": "tests/v14_0_2_refresh_crons_peerplays.test.mjs",
-      "sha256": "bbd5e79df7f8ec88b9411e6eebedcab1d6c0f59ffa8afcc62ea58a60e75539f7",
-      "bytes": 8175
-    },
-    {
-      "path": "tests/v17_0_1_visual_aggregates.test.mjs",
-      "sha256": "e7bff85728e95506018f224f49a6dea01fd65191f90ede92712f4ac8b835dd6d",
-      "bytes": 4356
-    },
-    {
-      "path": "tests/v17_telemetry.test.mjs",
-      "sha256": "4c0f7708e763ce86e2c956adda4e0995f1d8491c3a80101b09151d02450ec4e8",
-      "bytes": 6180
+      "path": "tests/master-collaboration-and-gallery.test.mjs",
+      "sha256": "8a2c8d88f27a03018015dc88ebe19dd0524306602a44e0084eaad95d7422072e"
     }
-  ],
-  "removed_files": []
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "18.9.7a",
+  "version": "18.9.7b",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -18,6 +18,6 @@
   "dependencies": {
     "music-metadata": "^11.0.0"
   },
-  "waspReleaseLabel": "Artist Merge Manager",
-  "waspVersion": "18.9.7a"
+  "waspReleaseLabel": "Independent Masters & Shared Galleries",
+  "waspVersion": "18.9.7b"
 }

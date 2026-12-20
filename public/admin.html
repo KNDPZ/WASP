@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.7a">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7a">
+<link rel="stylesheet" href="/style.css?v=18.9.7b">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7b">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -102,6 +102,9 @@
           <div class="bio-key-line"><input id="bioReadKey" type="password" placeholder="Leave empty to keep existing key" autocomplete="new-password" spellcheck="false"><button id="bioKeyReveal" class="btn ghost" type="button" aria-label="Show or hide API key">Show</button></div>
           <small class="muted" id="bioKeyHint">A saved key is kept on WASP's server, never sent to public artist pages.</small>
           <label class="bio-remove-key"><input id="bioRemoveKey" type="checkbox"> Remove saved key (legacy environment key, if any, remains available)</label>
+          <label for="pollenSyncKey">PollenForager write-sync key (optional, for sending WASP-created masters)</label>
+          <input id="pollenSyncKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="Leave blank to keep existing sync key" style="width:100%">
+          <small class="muted">Copy from PollenForager → API Access. Separate from its read-only API key. Never upload this key to GitHub.</small>
           <label for="bioPriority">Preferred metadata source</label>
           <select id="bioPriority"><option value="bioscrapper">PollenForager first (WASP fallback)</option><option value="wasp">Existing WASP metadata first</option></select>
           <p class="muted">Save the URL and read-only API key here; no Portainer environment edit is required. Changes are stored in this WASP instance's server-side database. For S1 or nullsec.site, use an HTTPS endpoint reachable by that WASP server (or a private route); a local 192.168.x.x address is only reachable inside your LAN. The key is not exposed to browsers. Back up your WASP database and use HTTPS for remote admin access.</p>
@@ -116,7 +119,7 @@
       <div class="card"><h2>Artist identity safety</h2><p class="muted">When PollenForager identifies multiple performers with the same name, WASP will not silently mix their biographies or pictures. Unresolved songs remain playable in the existing WASP catalogue; verified track separation requires matching identifiers or administrator approval.</p></div>
     </section>
 
-    <!-- v18.9.7a: dedicated administrator-only master artist merge workflow. -->
+    <!-- v18.9.7b: dedicated administrator-only master artist merge workflow. -->
     <section class="pane hidden" id="s-merge">
       <h1>Artist Merge Manager</h1>
       <div class="card" id="pollenMasterManager">
@@ -129,6 +132,10 @@
             <input id="pollenMasterSearch" type="search" placeholder="Find a master artist…" autocomplete="off">
           </label>
         </div>
+        <div class="form wasp-master-create"><label for="waspNewMasterName">Create a WASP-only master artist (PollenForager not required)
+          <input id="waspNewMasterName" type="text" maxlength="200" placeholder="New master artist name" autocomplete="off"></label>
+          <button class="btn ghost" id="waspCreateMaster" type="button">Create master</button></div>
+        <p class="muted">A WASP master starts empty. Add approved artist credits using the search below. One exact collaboration credit can belong to multiple masters.</p>
         <div id="pollenMergeRows" class="pollen-master-grid" aria-label="Master artists"></div>
         <div id="pollenMergeEditor" class="pollen-master-editor hidden">
           <div id="pollenSelectedMaster" class="pollen-selected-master"></div>
@@ -138,6 +145,7 @@
           <div id="pollenArtistResults" class="pollen-search-results" aria-live="polite"></div>
           <h3>Artists grouped under this master</h3>
           <div id="pollenSelectedAliases" class="pollen-selected-aliases" aria-live="polite"></div>
+          <div class="form"><button class="btn ghost" type="button" id="pollenSyncWasp">Send reviewed masters to PollenForager</button><small class="muted">Optional. Requires a separately authorized PollenForager synchronization key; WASP-only grouping works offline.</small></div>
         </div>
         <label class="pollen-toggle"><input type="checkbox" id="pollenMergeEnable"> Enable reviewed master-profile grouping in WASP</label>
         <div class="form"><button class="btn" id="pollenMergeApply" type="button">Apply selected profiles</button><button class="btn ghost" id="pollenMergeDisable" type="button">Disable grouping</button></div>
@@ -910,7 +918,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.9.7a"></script>
+<script type="module" src="/admin.js?v=18.9.7b"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -919,8 +927,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=18.9.7a"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=18.9.7b"></script>
 
-<script type="module" src="/wasp-marque-admin.mjs?v=18.9.7a"></script>
+<script type="module" src="/wasp-marque-admin.mjs?v=18.9.7b"></script>
 </body>
 </html>

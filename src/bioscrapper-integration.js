@@ -36,7 +36,37 @@ export function rankedHIVETracks(ts,top){
     if(match){seen.add(match.id);ranked.push(match);}}
   return ranked;
 }
-export async function readBioSnapshot({base,key,name,identityId='',masterArtistId='',request=bioRequest}){
+
+// Only merge saved PollenForager records for explicitly admin-approved aliases.
+// Never attempt a Last.fm scrape from a viewer request. A shared or ambiguous
+// provider name is excluded instead of attaching an unrelated artist's photos.
+export async function linkedArtistGallery({base,key,aliases=[],primary=[],request=bioRequest,maxPhotos=150}){
+  const result=[],seen=new Set(),artistIds=new Set();
+  const add=(item)=>{
+    const hash=String(item.source_url||item.photo_id||item.url||'');
+    if(!hash||seen.has(hash)||result.length>=maxPhotos)return;
+    seen.add(hash);result.push(item);
+  };
+  for(const item of primary||[]){if(item.artist_id)artistIds.add(item.artist_id);add(item);}
+  const names=[...new Set((aliases||[]).filter(x=>typeof x==='string'&&x.trim()&&x.length<=200).map(x=>x.trim()))].slice(0,12);
+  const sections=await Promise.all(names.map(async name=>{
+    try{
+      const list=await request(base,key,'/api/v1/artists?query='+encodeURIComponent(name)+'&limit=30');
+      // The manually approved alias must exactly identify ONE saved Pollen artist.
+      const exact=(list.items||[]).filter(x=>safeId(x.id)&&[x.name,x.wasp_name].some(n=>artistNameKey(n)===artistNameKey(name)));
+      if(exact.length!==1)return [];
+      const id=exact[0].id;
+      if(artistIds.has(id))return [];
+      const gallery=await request(base,key,'/api/v1/artists/'+encodeURIComponent(id)+'/gallery');
+      return (gallery.items||[]).filter(x=>safeId(x.id)).slice(0,50).map((item,index)=>({
+        artist_id:id,photo_id:item.id,source_url:item.source_url||'',index,
+        url:'/api/bioscrapper/photo?artist_id='+encodeURIComponent(id)+'&index='+index}));
+    }catch{return [];}
+  }));
+  for(const group of sections)for(const image of group)add(image);
+  return result;
+}
+export async function readBioSnapshot({base,key,name,identityId='',masterArtistId='',mergeAliases=[],request=bioRequest}){
   if(masterArtistId){
     if(!safeId(masterArtistId)||!base||!key)return {status:'missing'};
     const artist=await request(base,key,'/api/v1/artists/'+encodeURIComponent(masterArtistId));
@@ -45,7 +75,8 @@ export async function readBioSnapshot({base,key,name,identityId='',masterArtistI
     try{const g=await request(base,key,'/api/v1/artists/'+encodeURIComponent(masterArtistId)+'/gallery');
       gallery=(g.items||[]).filter(x=>safeId(x.id)).slice(0,50).map((item,index)=>({
         url:'/api/bioscrapper/photo?artist_id='+encodeURIComponent(masterArtistId)+'&index='+index,
-        source_url:item.source_url||'',index}));}catch{}
+        source_url:item.source_url||'',artist_id:masterArtistId,photo_id:item.id,index}));}catch{}
+    if(mergeAliases.length)gallery=await linkedArtistGallery({base,key,aliases:mergeAliases,primary:gallery,request});
     return {status:'ok',merged:true,artist_id:masterArtistId,master_name:artist.display_name||artist.name||name,
       identities:[],sections:asBioSections(data),gallery,manual_biography:data?.manual_biography||'',
       manual_biography_source:data?.manual_biography_source||'',source:'PollenForager'};
@@ -75,6 +106,7 @@ export async function readBioSnapshot({base,key,name,identityId='',masterArtistI
   const galleryAllowed=!!safeLegacySource;
   let gallery=[];
   if(galleryAllowed){try{const g=await request(base,key,'/api/v1/artists/'+encodeURIComponent(artist.id)+'/gallery');gallery=(g.items||[]).filter(x=>safeId(x.id)).slice(0,50).map((item,index)=>({url:'/api/bioscrapper/photo?artist_id='+encodeURIComponent(artist.id)+'&index='+index,source_url:item.source_url||'',index}));}catch{}}
+  if(mergeAliases.length)gallery=await linkedArtistGallery({base,key,aliases:mergeAliases,primary:gallery,request});
   return {status:'ok',artist_id:artist.id,identity:chosen?{id:chosen.id,label:chosen.label,disambiguation:chosen.disambiguation}:null,
     identities:identities.map(x=>({id:x.id,label:x.label,disambiguation:x.disambiguation})),
     sections,gallery,manual_biography:legacy?.manual_biography||'',manual_biography_source:legacy?.manual_biography_source||'',source:'BioScrapper'};

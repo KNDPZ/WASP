@@ -4,9 +4,9 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.7a';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup} from '/artist-merges.mjs?v=18.9.7a';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.7a";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.7b';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.7b';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.7b";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -48,10 +48,17 @@ const albumArt = (t) => {
   const u = _albumArt(t && t.remote_id ? {...t,id:t.remote_id} : t);
   return t && t.origin && u.startsWith("/") ? peerResourceUrl(t.origin,u) : u;
 };
+// Master artwork: PollenForager's saved first photo, then the original WASP
+// credit's artwork, then the WASP icon. Never leave a merged artist avatar blank.
 const artistArt = (name, origin) => {
-  const u = _artistArt(name);
-  const peerOrigin = origin || getArtistIndex().coverOrigin.get(getArtistIndex().displayByKey.get(artistIdentity(name))||name);
-  return peerOrigin && u.startsWith("/") ? peerResourceUrl(peerOrigin,u) : u;
+  const group=groupForName(name);
+  const isMaster=group&&exactArtistKey(group.master_name)===exactArtistKey(name);
+  if(isMaster&&!group.manual&&/^[A-Za-z0-9_-]{1,90}$/.test(group.master_artist_id))
+    return '/api/bioscrapper/photo?artist_id='+encodeURIComponent(group.master_artist_id)+'&index=0';
+  const source=isMaster?(group.primary_wasp_name||group.wasp_aliases?.[0]||name):name;
+  const u=_artistArt(source);
+  const peerOrigin=origin||getArtistIndex().coverOrigin.get(getArtistIndex().displayByKey.get(artistIdentity(source))||source);
+  return peerOrigin&&u.startsWith('/')?peerResourceUrl(peerOrigin,u):u||'/wasp-icon.png';
 };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -466,6 +473,10 @@ document.addEventListener("error",e=>{
  let candidates=artworkFallbacks.get(img);
  if(!candidates){
   const src=new URL(img.src,location.href),kind=src.pathname.split("/").at(-1);
+  if(src.pathname==='/api/bioscrapper/photo'){
+    const id=src.searchParams.get('artist_id');const master=appliedArtistMerges.find(g=>g.master_artist_id===id);
+    img.src=master?_artistArt(master.primary_wasp_name||master.wasp_aliases?.[0]||master.master_name):'/wasp-icon.png';return;
+  }
   if(!["artist","album","track"].includes(kind)||!src.pathname.includes("/art/")){
    img.remove();return;
   }
@@ -474,7 +485,7 @@ document.addEventListener("error",e=>{
   artworkFallbacks.set(img,candidates);
  }
  const next=candidates.shift();if(next){img.src=next;return;}
- img.remove();
+ if(kind==='artist')img.src='/wasp-icon.png';else img.remove();
 },true);
 
 let loadError = "";
@@ -2284,7 +2295,7 @@ function artistPage(el, name) {
   const features=featuringArtistPlaylists(name,[...playlists,...userPublicPlaylists,...peerPlaylists,...ownedPlaylistIndex.values()],byId,mergedArtistsOf,canonicalArtistKey).slice(0,12);
   const discGrid=store.get('artistDiscographyDisplay','grid');
   artistDiscographyView={name,releases,full,type:'all',display:discGrid==='list'?'list':'grid',sort:'date',reverse:false,expanded:null,visible:[]};
-  const heroImage=artistArt(group?.primary_wasp_name||name);
+  const heroImage=artistArt(name);
   el.innerHTML=`<a class="back" href="#artists">← All artists</a>
     <section class="artist-hero-banner artist-hero-expanded" aria-label="${esc(name)} artist"><img class="artist-hero-photo" src="${esc(heroImage)}" alt="Expand ${esc(name)} artist portrait" loading="lazy" tabindex="0" role="button" aria-label="Expand ${esc(name)} artist portrait"/><div class="artist-hero-gradient"></div><div class="artist-banner-content"><span class="artist-badge">Across the HIVE</span><h1>${esc(name)}</h1><span class="artist-banner-counts"><span>${plural(ts.length,'available song')} · ${plural(releases.length,'release')}</span>${sourceIcons(artistSources(name))}</span>${full?'':`<div class="artist-hero-details"><div class="tabs" id="atabs" role="group" aria-label="About ${esc(name)}"></div><div class="apanel" id="apanel" aria-live="polite"></div></div>`}</div></section>
     <div class="artist-hero-actions">${actions(true,{type:'artist',key:name})}</div>

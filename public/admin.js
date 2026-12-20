@@ -2992,15 +2992,15 @@ async function loadBioSettings(){
  const status=$('#bioStatus');
  try{const r=await fetch('/api/bioscrapper/admin/config',{cache:'no-store'});if(!r.ok)throw Error('Administrator login required');const cfg=await r.json();
    $('#bioEnable').checked=!!cfg.enabled;$('#bioServer').value=cfg.url||'';$('#bioPriority').value=cfg.priority||'bioscrapper';
-   $('#bioReadKey').value='';$('#bioRemoveKey').checked=false;
+   $('#bioReadKey').value='';$('#pollenSyncKey').value='';$('#bioRemoveKey').checked=false;
    $('#bioKeyHint').textContent=cfg.key_configured?'Existing API key configured ('+(cfg.key_source==='saved'?'saved in WASP':'legacy environment')+'). Leave blank to retain it.':'No key saved yet. Paste the read-only key from PollenForager → API Access.';
    status.textContent=cfg.key_configured?'Read API key ready.':'Add a read API key to enable integration.';
  }catch(e){status.textContent=e.message;}
 }
 $('#bioSave').onclick=async()=>{
  const status=$('#bioStatus');status.textContent='Saving PollenForager settings…';
- try{const r=await post('/api/bioscrapper/admin/config',{enabled:$('#bioEnable').checked,url:$('#bioServer').value.trim(),priority:$('#bioPriority').value,api_key:$('#bioReadKey').value.trim(),remove_api_key:$('#bioRemoveKey').checked},'PUT');
- const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');$('#bioReadKey').value='';$('#bioRemoveKey').checked=false;
+ try{const r=await post('/api/bioscrapper/admin/config',{enabled:$('#bioEnable').checked,url:$('#bioServer').value.trim(),priority:$('#bioPriority').value,api_key:$('#bioReadKey').value.trim(),remove_api_key:$('#bioRemoveKey').checked,sync_key:$('#pollenSyncKey').value.trim()},'PUT');
+ const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');$('#bioReadKey').value='';$('#pollenSyncKey').value='';$('#bioRemoveKey').checked=false;
  status.textContent='Saved. '+(data.key_configured?'API key configured.':'No API key configured.');await loadBioSettings();}
  catch(e){status.textContent=e.message;}
 };
@@ -3013,7 +3013,7 @@ $('#bioTest').onclick=async()=>{
 $('#bioKeyReveal').onclick=()=>{const el=$('#bioReadKey'),shown=el.type==='text';el.type=shown?'password':'text';$('#bioKeyReveal').textContent=shown?'Show':'Hide';};
 
 
-// v18.9.7a — separate Artist Merge Manager with a catalogue-backed credit picker.
+// v18.9.7b — separate Artist Merge Manager with a catalogue-backed credit picker.
 // No music/playlist/track records are modified by the merge workflow.
 let pollenMergePreview=[],pollenSelectedMasterId='',pollenMergeLoaded=false,pollenMergePending=null;
 const pollenMergeChosen=new Set(),pollenMergeExtras=new Map(),pollenMergeArea=$('#pollenMergeRows'),pollenMergeMessage=$('#pollenMergeStatus');
@@ -3061,7 +3061,7 @@ function pollenRenderSelected(){
  const base=new Set((g.wasp_aliases||[]).map(pollenAliasKey));
  const aliases=pollenGroupAllAliases(g);
  $('#pollenSelectedAliases').innerHTML=aliases.length?aliases.map(name=>{
-   const extra=!base.has(pollenAliasKey(name));return `<div class="pollen-alias-card"><img src="${pollenText(pollenSafeArt(name))}" loading="lazy" alt=""><div><strong>${pollenText(name)}</strong><small class="muted">${extra?'Added WASP credit':'PollenForager approved credit'}</small></div>${extra?`<button class="btn ghost" type="button" data-pollen-remove="${pollenText(name)}" aria-label="Remove ${pollenText(name)}">Remove</button>`:''}</div>`;
+   const extra=g.manual?pollenAliasKey(name)!==pollenAliasKey(g.primary_wasp_name):!base.has(pollenAliasKey(name));return `<div class="pollen-alias-card"><img src="${pollenText(pollenSafeArt(name))}" loading="lazy" alt=""><div><strong>${pollenText(name)}</strong><small class="muted">${extra?'Added WASP credit':g.manual?'WASP master credit':'PollenForager approved credit'}</small></div>${extra?`<button class="btn ghost" type="button" data-pollen-remove="${pollenText(name)}" aria-label="Remove ${pollenText(name)}">Remove</button>`:''}</div>`;
  }).join(''):'<p class="muted">No credits have been assigned yet.</p>';
  pollenRenderMatches();
 }
@@ -3070,7 +3070,7 @@ function pollenRenderMatches(){
  const aliases=new Set(pollenGroupAllAliases(g).map(pollenAliasKey));
  const conflict=new Map();for(const other of pollenMergePreview){
    if(other.master_artist_id===g.master_artist_id||!pollenMergeChosen.has(other.master_artist_id))continue;
-   for(const name of pollenGroupAllAliases(other))conflict.set(pollenAliasKey(name),other.master_name);
+   for(const name of pollenGroupAllAliases(other))if(!/(?:\s(?:&|and|x|feat\.?|ft\.?|featuring|with)\s|\s[+×]\s|\s\/\s)/i.test(name))conflict.set(pollenAliasKey(name),other.master_name);
  }
  $('#pollenArtistResults').innerHTML=pollenSearchMatches.length?pollenSearchMatches.map((entry,i)=>{
    const inGroup=aliases.has(pollenAliasKey(entry.name)),belongs=conflict.get(pollenAliasKey(entry.name));
@@ -3118,7 +3118,10 @@ $('#pollenArtistResults').addEventListener('click',e=>{
 $('#pollenSelectedAliases').addEventListener('click',e=>{
  const btn=e.target.closest('[data-pollen-remove]');if(!btn)return;
  const id=pollenSelectedMasterId,remove=pollenAliasKey(btn.dataset.pollenRemove);
- pollenMergeExtras.set(id,pollenGroupExtras(id).filter(name=>pollenAliasKey(name)!==remove));pollenMergeRender();
+ const group=pollenGroup(id);
+ if(group?.manual){group.wasp_aliases=(group.wasp_aliases||[]).filter(name=>pollenAliasKey(name)!==remove);}
+ else pollenMergeExtras.set(id,pollenGroupExtras(id).filter(name=>pollenAliasKey(name)!==remove));
+ pollenMergeRender();
 });
 async function pollenLoadApplied(){
  try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config');
@@ -3130,7 +3133,8 @@ async function pollenLoadRemote(){
  pollenMergeMessage.textContent='Loading master artists from PollenForager…';
  try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-preview');
    const enabled=$('#pollenMergeEnable').checked;
-   pollenPopulate(d.items||[],d.applied||[],enabled);
+   const local=pollenMergePreview.filter(g=>g.manual);
+   pollenPopulate([...d.items.filter(g=>!local.some(l=>l.master_artist_id===g.master_artist_id)),...local],d.applied||[],enabled);
    pollenMergeMessage.textContent=`${(d.items||[]).length} published master profiles available. Select a master, search artists, then review and apply.`;
  }catch(e){pollenMergeMessage.textContent=e.message;}
 }
@@ -3139,10 +3143,20 @@ async function loadMergeManager(){
  if(pollenMergePending)return pollenMergePending;
  pollenMergePending=(async()=>{
    try{await pollenLoadApplied();}catch{}
-   await pollenLoadRemote();pollenMergeLoaded=true;
+   if($('#bioEnable')?.checked){await pollenLoadRemote();}pollenMergeLoaded=true;
  })().finally(()=>{pollenMergePending=null;});
  return pollenMergePending;
 }
+$('#waspCreateMaster').onclick=()=>{
+ const name=$('#waspNewMasterName').value.trim();
+ if(!name||name.length>200){pollenMergeMessage.textContent='Enter a valid master artist name.';return;}
+ if(pollenMergePreview.some(g=>pollenAliasKey(g.master_name)===pollenAliasKey(name))){pollenMergeMessage.textContent='That master already exists.';return;}
+ const id='wasp_'+crypto.randomUUID().replace(/-/g,'');
+ const g={master_artist_id:id,master_name:name,primary_wasp_name:name,wasp_aliases:[name],manual:true};
+ pollenMergePreview.push(g);pollenMergeChosen.add(id);pollenSelectedMasterId=id;
+ $('#waspNewMasterName').value='';pollenMergeRender();
+ pollenMergeMessage.textContent='WASP master created in this editor. Search and add artist credits, then Apply selected profiles to save.';
+};
 $('#pollenPreview').onclick=pollenLoadRemote;
 $('#pollenReload').onclick=pollenLoadApplied;
 $('#pollenMergeApply').onclick=async()=>{
@@ -3150,12 +3164,21 @@ $('#pollenMergeApply').onclick=async()=>{
  const enabled=$('#pollenMergeEnable').checked;
  if(enabled&&!entries.length){pollenMergeMessage.textContent='Select at least one master profile before enabling.';return;}
  const owners=new Map();for(const g of entries){for(const name of [g.master_name,...g.wasp_aliases]){
-   const key=pollenAliasKey(name),owner=owners.get(key);if(owner&&owner!==g.master_artist_id){pollenMergeMessage.textContent=`Conflict: ${name} is assigned to multiple masters. Remove one assignment before applying.`;return;}owners.set(key,g.master_artist_id);
+   const key=pollenAliasKey(name),owner=owners.get(key);if(owner&&owner!==g.master_artist_id&&!/(?:\s(?:&|and|x|feat\.?|ft\.?|featuring|with)\s|\s[+×]\s|\s\/\s)/i.test(name)){pollenMergeMessage.textContent=`Conflict: ${name} is assigned to multiple masters. Remove one assignment before applying.`;return;}owners.set(key,g.master_artist_id);
  }}
  if(prompt(`Apply ${entries.length} reviewed artist group(s) to WASP? Original song credits and audio are unchanged. Type: apply master artist merges`)!=='apply master artist merges')return;
  pollenMergeMessage.textContent='Validating master profiles and saving…';
  try{const r=await post('/api/bioscrapper/admin/merge-config',{enabled,items:entries,confirm:'apply master artist merges'},'PUT'),d=await r.json();if(!r.ok)throw Error(d.error||'Apply failed');
    pollenMergeMessage.textContent=`Saved ${d.groups} master groups and ${d.aliases} exact credits. Refresh the WASP player to update artist cards.`;
+ }catch(e){pollenMergeMessage.textContent=e.message;}
+};
+$('#pollenSyncWasp').onclick=async()=>{
+ if(!confirm('Send your currently approved WASP master profile names and exact credits to PollenForager? No songs or images will be uploaded.'))return;
+ pollenMergeMessage.textContent='Synchronizing approved master profile mapping…';
+ try{
+   const response=await post('/api/bioscrapper/admin/sync-masters',{confirm:'sync wasp masters'},'POST');
+   const data=await response.json();if(!response.ok)throw Error(data.error||'Synchronization failed');
+   pollenMergeMessage.textContent=`Sent ${data.received} reviewed master mappings to PollenForager. Original audio and galleries are unchanged.`;
  }catch(e){pollenMergeMessage.textContent=e.message;}
 };
 $('#pollenMergeDisable').onclick=async()=>{
