@@ -44,7 +44,7 @@ test('photo viewer hides external original link, keeps constant stage and subtle
 test('biography uses full-width panel and release is consistent',()=>{
  assert.ok(css.includes('.artist-hero-details .apanel>.bio{max-width:none;width:100%'));
  const pkg=JSON.parse(source('package.json'));
- assert.equal(pkg.waspVersion,'18.9.6a');
- assert.ok(index.includes('WASP v18.9.6a'));
- assert.ok(source('public/app.js').includes('artists-sort.mjs?v=18.9.6a'));
+ assert.equal(pkg.waspVersion,pkg.version);
+ assert.ok(index.includes('WASP v'+pkg.version));
+ assert.ok(source('public/app.js').includes('artists-sort.mjs?v='+pkg.version));
 });

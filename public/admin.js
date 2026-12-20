@@ -69,7 +69,7 @@ $('#dockerMusicRoots').onclick=async e=>{
  catch(err){$('#dockerMusicMessage').textContent=err.message;button.disabled=false;}
 };
 // ---------- sections (left menu) ----------
-const PANES = { artistbio: "Artist information & BioScrapper", collection: "Music collection", duplicates: "Duplicate management", add: "Add music", playlists: "Playlists", requests: "Requests", settings: "General settings", account: "Account settings", network: "Network, Metadata, Telemetry", processes: "Running processes", danger: "Danger", users: "Users & Announcements", docs: "Update documentations" };
+const PANES = { artistbio: "Artist information & PollenForager", collection: "Music collection", duplicates: "Duplicate management", add: "Add music", playlists: "Playlists", requests: "Requests", settings: "General settings", account: "Account settings", network: "Network, Metadata, Telemetry", processes: "Running processes", danger: "Danger", users: "Users & Announcements", docs: "Update documentations" };
 function showPane() {
   const route = location.hash.slice(1);
   const section = route.split("/")[0];
@@ -2992,21 +2992,73 @@ async function loadBioSettings(){
  try{const r=await fetch('/api/bioscrapper/admin/config',{cache:'no-store'});if(!r.ok)throw Error('Administrator login required');const cfg=await r.json();
    $('#bioEnable').checked=!!cfg.enabled;$('#bioServer').value=cfg.url||'';$('#bioPriority').value=cfg.priority||'bioscrapper';
    $('#bioReadKey').value='';$('#bioRemoveKey').checked=false;
-   $('#bioKeyHint').textContent=cfg.key_configured?'Existing API key configured ('+(cfg.key_source==='saved'?'saved in WASP':'legacy environment')+'). Leave blank to retain it.':'No key saved yet. Paste the read-only key from BioScrapper → API Access.';
+   $('#bioKeyHint').textContent=cfg.key_configured?'Existing API key configured ('+(cfg.key_source==='saved'?'saved in WASP':'legacy environment')+'). Leave blank to retain it.':'No key saved yet. Paste the read-only key from PollenForager → API Access.';
    status.textContent=cfg.key_configured?'Read API key ready.':'Add a read API key to enable integration.';
  }catch(e){status.textContent=e.message;}
 }
 $('#bioSave').onclick=async()=>{
- const status=$('#bioStatus');status.textContent='Saving BioScrapper settings…';
+ const status=$('#bioStatus');status.textContent='Saving PollenForager settings…';
  try{const r=await post('/api/bioscrapper/admin/config',{enabled:$('#bioEnable').checked,url:$('#bioServer').value.trim(),priority:$('#bioPriority').value,api_key:$('#bioReadKey').value.trim(),remove_api_key:$('#bioRemoveKey').checked},'PUT');
  const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');$('#bioReadKey').value='';$('#bioRemoveKey').checked=false;
  status.textContent='Saved. '+(data.key_configured?'API key configured.':'No API key configured.');await loadBioSettings();}
  catch(e){status.textContent=e.message;}
 };
 $('#bioTest').onclick=async()=>{
- const status=$('#bioStatus');status.textContent='Testing BioScrapper connection…';
+ const status=$('#bioStatus');status.textContent='Testing PollenForager connection…';
  try{const r=await fetch('/api/bioscrapper/admin/test',{cache:'no-store'});const d=await r.json();status.textContent=d.ok?'Connection succeeded.':'Connection failed: '+(d.reason||'Unknown error');}
  catch(e){status.textContent='Connection failed: '+e.message;}
 };
 
 $('#bioKeyReveal').onclick=()=>{const el=$('#bioReadKey'),shown=el.type==='text';el.type=shown?'password':'text';$('#bioKeyReveal').textContent=shown?'Show':'Hide';};
+
+
+// v18.9.7: master profile mappings require a deliberate administrator approval.
+// They never mutate track or playlist records. Only exact credit aliases match.
+let pollenMergePreview=[];
+const pollenMergeArea=$('#pollenMergeRows'),pollenMergeMessage=$('#pollenMergeStatus');
+function pollenText(value){return String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function pollenMergeRender(groups,approved=[]){
+ pollenMergePreview=groups;
+ const active=new Set((approved||[]).map(g=>g.master_artist_id));
+ pollenMergeArea.innerHTML=groups.length?groups.map((g,i)=>`<div class="pollen-merge-card" data-pollen-group="${i}">
+   <label><input type="checkbox" data-pollen-selected ${active.has(g.master_artist_id)?'checked':''}> <strong>${pollenText(g.master_name)}</strong> <small class="muted">${pollenText(g.master_artist_id)}</small></label>
+   <div class="muted">Source WASP name: ${pollenText(g.primary_wasp_name)} · Approved names: ${pollenText((g.wasp_aliases||[]).join(', '))}</div>
+   <label>Additional exact WASP credits (one per line; collaborations allowed)
+     <textarea rows="2" data-pollen-extra placeholder="Sabaton &amp; Tina Guo"></textarea>
+   </label></div>`).join(''):'<p class="muted">No master artist profiles available. Configure them in PollenForager first.</p>';
+ for(const [i,g] of groups.entries()){
+   const extra=(approved||[]).find(x=>x.master_artist_id===g.master_artist_id)?.wasp_aliases||[];
+   const source=new Set([g.primary_wasp_name,...(g.wasp_aliases||[])].map(x=>String(x||'').normalize('NFKC').trim().toLowerCase()));
+   pollenMergeArea.querySelector(`[data-pollen-group="${i}"] [data-pollen-extra]`).value=extra.filter(x=>!source.has(String(x||'').normalize('NFKC').trim().toLowerCase())).join('\n');
+ }
+}
+async function getPollenMerge(path){const r=await fetch(path,{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d;}
+$('#pollenPreview').onclick=async()=>{pollenMergeMessage.textContent='Loading master profiles from PollenForager…';
+ try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-preview');pollenMergeRender(d.items||[],d.applied||[]);pollenMergeMessage.textContent=`${d.items.length} profiles available. Choose which to apply.`;}
+ catch(e){pollenMergeMessage.textContent=e.message;}
+};
+$('#pollenReload').onclick=async()=>{try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config');
+ pollenMergeRender(d.items||[],d.items||[]);$('#pollenMergeEnable').checked=!!d.enabled;pollenMergeMessage.textContent=`${d.items.length} locally approved master profiles.`;}
+ catch(e){pollenMergeMessage.textContent=e.message;}};
+$('#pollenMergeApply').onclick=async()=>{
+ const entries=[];
+ for(const [i,g] of pollenMergePreview.entries()){
+   const item=pollenMergeArea.querySelector(`[data-pollen-group="${i}"]`);if(!item?.querySelector('[data-pollen-selected]')?.checked)continue;
+   const extra=item.querySelector('[data-pollen-extra]').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   entries.push({...g,wasp_aliases:[...(g.wasp_aliases||[]),...extra]});
+ }
+ const enabled=$('#pollenMergeEnable').checked;
+ if(enabled&&!entries.length){pollenMergeMessage.textContent='Select at least one master profile before enabling.';return;}
+ if(prompt(`Apply ${entries.length} reviewed master artist groups to this WASP instance? The display grouping is reversible; files and playlists are unchanged. Type: apply master artist merges`)!=='apply master artist merges')return;
+ pollenMergeMessage.textContent='Validating with PollenForager and saving…';
+ try{const r=await post('/api/bioscrapper/admin/merge-config',{enabled,items:entries,confirm:'apply master artist merges'},'PUT');const d=await r.json();if(!r.ok)throw Error(d.error||'Apply failed');
+ pollenMergeMessage.textContent=`Saved ${d.groups} groups with ${d.aliases} aliases. Refresh the WASP web player to rebuild artist cards.`;}
+ catch(e){pollenMergeMessage.textContent=e.message;}
+};
+$('#pollenMergeDisable').onclick=async()=>{
+ if(!confirm('Disable master artist grouping? Original artist pages will reappear after refresh.'))return;
+ try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config');const r=await post('/api/bioscrapper/admin/merge-config',{enabled:false,items:d.items||[],confirm:'apply master artist merges'},'PUT');
+ const result=await r.json();if(!r.ok)throw Error(result.error||'Disable failed');$('#pollenMergeEnable').checked=false;pollenMergeMessage.textContent='Grouping disabled. Refresh WASP to restore original artist grouping.';}
+ catch(e){pollenMergeMessage.textContent=e.message;}
+};
+void $('#pollenReload').onclick();

@@ -1858,3 +1858,9 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 @media(prefers-reduced-motion:reduce){.artist-quick-results{animation:none}.bioscrapper-gallery-arrow{transition:none}}
 
 .artist-tag-pager{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:14px;margin:24px 0}.artist-tag-pager a[aria-disabled=true]{opacity:.35;pointer-events:none}
+
+/* v18.9.7 — PollenForager master profile review; never edits audio tags. */
+.pollen-merge-rows{display:grid;gap:12px;margin:16px 0;max-height:540px;overflow:auto}
+.pollen-merge-card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;background:rgba(110,110,110,.06)}
+.pollen-merge-card label{display:block}.pollen-merge-card textarea{width:100%;max-width:820px;box-sizing:border-box;min-height:62px;margin-top:6px}
+.pollen-toggle{display:block;margin:14px 0}

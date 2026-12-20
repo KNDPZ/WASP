@@ -7,7 +7,10 @@ const LOOKALIKE={
 };
 export function artistIdentity(name){
   const transliterated=String(name||'').normalize('NFKD').replace(/[а-яіїјѕ]/gi,c=>LOOKALIKE[c.toLowerCase()]||c);
-  return transliterated.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const ascii=transliterated.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  // Keep legacy ASCII keys unchanged; rescue fully non-Latin artist names
+  // (e.g. +α/あるふぁきゅん。), previously all normalized to the empty key.
+  return ascii || ('unicode '+transliterated.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim());
 }
 // "AC" may also be an independent artist. Repair only recognizable AC/DC
 // recordings, and only when AC/DC is present in the same catalogue.

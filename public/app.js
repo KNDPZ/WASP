@@ -4,8 +4,9 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.6a';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.2";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.7';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup} from '/artist-merges.mjs?v=18.9.7';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.7";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -190,6 +191,29 @@ setInterval(()=>{if(!document.hidden)void refreshDelists({rerender:true});},3000
 
 // Recreated only after loading a fresh catalogue (including peer snapshots).
 // Artist cards never scan the entire local/HIVE library one by one.
+// PollenForager approved artist groups affect ONLY catalogue presentation.
+// Original tags, file hashes, delist decisions and track references are intact.
+let appliedArtistMerges=[],artistMergeIndex=new Map(),artistMergeFetched=false;
+const groupForName=name=>groupForArtist(name,artistMergeIndex);
+const mergedArtistsOf=track=>mergedCreditNames(track,artistsOf,artistMergeIndex);
+function artistMatchesSearch(name,query){
+ const group=groupForName(name);
+ const variants=group?[name,...artistAliasesForGroup(group)]:[name];
+ return variants.some(value=>artistIdentity(value).includes(query));
+}
+async function refreshArtistMergeMap({rerender=true}={}){
+  try{
+    const response=await fetch('/api/bioscrapper/merges',{cache:'no-store',signal:AbortSignal.timeout(2200)});
+    if(!response.ok)return;
+    const data=await response.json();
+    const next=data.enabled&&Array.isArray(data.items)?data.items:[];
+    if(JSON.stringify(next)===JSON.stringify(appliedArtistMerges))return;
+    appliedArtistMerges=next;artistMergeIndex=artistMergeLookup(next);
+    invalidateArtistIndex();
+    if(rerender&&!loadingCatalogue)render();
+  }catch{/* PollenForager unavailable never blocks the original music catalogue. */}
+  finally{artistMergeFetched=true;}
+}
 let artistIndexCache = null;
 let searchIndexCache = null;
 let listeningTrackIndexCache = null;
@@ -205,19 +229,21 @@ function invalidateArtistIndex() {
   homePlaylistCache=null;
 }
 function getArtistIndex() {
-  if (!artistIndexCache) artistIndexCache=buildArtistIndex(tracks,peerTrackLookup.values(),artistsOf,normalizeRecording);
+  if (!artistIndexCache) artistIndexCache=buildArtistIndex(tracks,peerTrackLookup.values(),mergedArtistsOf,normalizeRecording);
   return artistIndexCache;
 }
 function canonicalArtistKey(name,track){
   const index=getArtistIndex();
-  return artistKeyForTrack(name,track,index.hasAcDc,index.acdcAlbums);
+  const canonical=groupForName(name)?.master_name||name;
+  return artistKeyForTrack(canonical,track,index.hasAcDc,index.acdcAlbums);
 }
 function displayArtistName(name,track){
-  const index=getArtistIndex(),key=artistKeyForTrack(name,track,index.hasAcDc,index.acdcAlbums);
-  return index.displayByKey.get(key)||name;
+  const index=getArtistIndex(),master=groupForName(name)?.master_name||name;
+  const key=artistKeyForTrack(master,track,index.hasAcDc,index.acdcAlbums);
+  return index.displayByKey.get(key)||master;
 }
 function canonicalArtistLine(track){
-  return [...new Set(artistsOf(track).map(name=>displayArtistName(name,track)))].join(', ');
+  return [...new Set(mergedArtistsOf(track).map(name=>displayArtistName(name,track)))].join(', ');
 }
 // Index visible, searchable metadata once per catalogue/delist change. Reaction
 // history can hold remote tracks outside the main catalogue; those are indexed
@@ -783,6 +809,7 @@ async function load({background=false,force=false}={}) {
   restorePlaybackQueue(); // leaves the current playing queue intact
   if(!background)paintBoot(100, "Songs, artists and playlists");
   render(); // only the current browse content is replaced, never #audio or player controls
+  if(!artistMergeFetched)void refreshArtistMergeMap();
   if(!background){hideBoot();schedulePostBootPeerRefresh();}
   return true;
   } catch (e) {
@@ -928,7 +955,7 @@ function artistSources(name){
 const sourceTitle=(text,src)=>`${sourceIcons(src)}${esc(text)}`;
 
 function artistLinks(t){
-  return [...new Set(artistsOf(t).map(name=>displayArtistName(name,t)))].map(name=>`<span class="artist-inline-link" role="link" tabindex="0" data-artist-link="${esc(name)}" title="View ${esc(name)}">${esc(name)}</span>`).join('<span class="artist-separator" aria-hidden="true">, </span>');
+  return [...new Set(mergedArtistsOf(t).map(name=>displayArtistName(name,t)))].map(name=>`<span class="artist-inline-link" role="link" tabindex="0" data-artist-link="${esc(name)}" title="View ${esc(name)}">${esc(name)}</span>`).join('<span class="artist-separator" aria-hidden="true">, </span>');
 }
 function row(t, num, extra = "", cover = false) {
   // Metadata is shown only when verified/available; never infer a release year.
@@ -1880,12 +1907,12 @@ function artistGrid(el, recent) {
   if (recent && query) {
     // Recently added > Artists is song-search-based, unlike Artists tab's
     // artist-name search. Keep this old behavior without an N×N scan.
-    const subset=buildArtistIndex(tracks.filter(match),[],artistsOf,normalizeRecording,{hasAcDc:index.hasAcDc,acdcAlbums:index.acdcAlbums});
+    const subset=buildArtistIndex(tracks.filter(match),[],mergedArtistsOf,normalizeRecording,{hasAcDc:index.hasAcDc,acdcAlbums:index.acdcAlbums});
     entries=subset.newest;
   } else entries=recent?index.newest:index.alphabetical;
   if (searchTokens.length) {
     const visible=getSearchIndex().visibleArtistKeys;
-    entries=entries.filter(e=>searchTokens.some(token=>artistIdentity(e.name).includes(token))&&visible.has(artistIdentity(e.name)));
+    entries=entries.filter(e=>searchTokens.some(token=>artistMatchesSearch(e.name,token))&&visible.has(artistIdentity(e.name)));
   }
   if(!recent) entries=sortArtistEntries(entries,{mode:artistListSortMode,reverse:artistListSortReverse});
   noView();
@@ -2150,7 +2177,7 @@ async function loadBioScrapper(name,identity=''){
 }
 function artistPopularFromBioscrapper(ts,ranked){
   if(!Array.isArray(ranked)||!ranked.length)return [];
-  const norm=v=>String(v||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const used=new Set(),result=[];
   for(const item of ranked){const title=norm(item?.name);if(!title)continue;
     const track=ts.find(t=>!used.has(t.id)&&norm(t.title)===title);
@@ -2162,7 +2189,7 @@ function artistPopularDisplay(v){
   const b=v.bioscrapper;
   // No cross-identity track ranking until WASP has verified mapping for
   // each individual song. Choosing a biography alone is not proof of ownership.
-  if(!b||b.status!=='ok'||b.preferred==='wasp'||(b.identities||[]).length>1)return {list:local.tracks,ranked:false,hasPlays:local.hasPlays};
+  if(!b||b.status!=='ok'||b.preferred==='wasp'||(!b.merged&&(b.identities||[]).length>1))return {list:local.tracks,ranked:false,hasPlays:local.hasPlays};
   const ranked=artistPopularFromBioscrapper(v.tracks||[],b.sections?.popular_tracks?.data);
   return ranked.length?{list:ranked.slice(0,10),ranked:true,hasPlays:local.hasPlays}:{list:local.tracks,ranked:false,hasPlays:local.hasPlays};
 }
@@ -2206,7 +2233,7 @@ function renderBioGallery(){
 }
 async function fetchArtistsByTag(tag,{limit=9,offset=0}={}){
   const res=await fetch('/api/bioscrapper/tagged?tag='+encodeURIComponent(tag)+'&limit='+limit+'&offset='+offset,{signal:AbortSignal.timeout(6500),cache:'no-store'});
-  if(!res.ok)throw Error('BioScrapper tag lookup unavailable');
+  if(!res.ok)throw Error('PollenForager tag lookup unavailable');
   const data=await res.json();return {items:(Array.isArray(data.items)?data.items:[]).filter(x=>x&&typeof x.name==='string'&&x.name),total:Math.max(0,Number(data.total)||0)};
 }
 async function loadArtistsByTag(tag){
@@ -2238,22 +2265,26 @@ async function tagPage(el,tag,page=1){
 }
 function artistPage(el, name) {
   const full=arguments[2]===true;
+  const group=groupForName(name);
+  if(group&&name!==group.master_name){
+    location.hash='#artist/'+enc(group.master_name)+(full?'/discography':'');return;
+  }
   let ts=getArtistIndex().tracksByNormalized.get(artistIdentity(name)) || [];
-  if(!ts.length)ts=[...peerTrackLookup.values()].filter(t=>artistsOf(t).some(a=>canonicalArtistKey(a,t)===artistIdentity(name)));
+  if(!ts.length)ts=[...peerTrackLookup.values()].filter(t=>mergedArtistsOf(t).some(a=>canonicalArtistKey(a,t)===artistIdentity(name)));
   if(!ts.length){el.innerHTML=`<a class="back" href="#artists">← All artists</a>`+empty('Artist not found.');noView();return;}
   // Aggregated HIVE plays on catalogue tracks are already deduplicated during load().
   // When there is no play telemetry, display available songs without claiming
   // unsupported Spotify popularity or fetching another API.
   const popular=artistPopularTracks(ts,10),releases=buildArtistDiscography(
-    artistDiscographyTracks(name,artistDiscographyCatalogue.length?artistDiscographyCatalogue:tracks,artistsOf,canonicalArtistKey));
+    artistDiscographyTracks(name,artistDiscographyCatalogue.length?artistDiscographyCatalogue:tracks,mergedArtistsOf,canonicalArtistKey));
   const allIds=popular.tracks.map(t=>t.id).concat(ts.map(t=>t.id).filter(id=>!popular.tracks.some(t=>t.id===id)));
   view={ids:allIds,label:name,pl:null};
   const preview=popular.tracks.slice(0,5);
   const popularRows=preview.map((t,i)=>`<div class="artist-popular-row">${row(t,i+1)}<span class="artist-popular-count">${popular.hasPlays?plural(Math.max(0,Number(t.plays)||0),'HIVE play'):'Available in HIVE'}</span></div>`).join('');
-  const features=featuringArtistPlaylists(name,[...playlists,...userPublicPlaylists,...peerPlaylists,...ownedPlaylistIndex.values()],byId,artistsOf,canonicalArtistKey).slice(0,12);
+  const features=featuringArtistPlaylists(name,[...playlists,...userPublicPlaylists,...peerPlaylists,...ownedPlaylistIndex.values()],byId,mergedArtistsOf,canonicalArtistKey).slice(0,12);
   const discGrid=store.get('artistDiscographyDisplay','grid');
   artistDiscographyView={name,releases,full,type:'all',display:discGrid==='list'?'list':'grid',sort:'date',reverse:false,expanded:null,visible:[]};
-  const heroImage=artistArt(name);
+  const heroImage=artistArt(group?.primary_wasp_name||name);
   el.innerHTML=`<a class="back" href="#artists">← All artists</a>
     <section class="artist-hero-banner artist-hero-expanded" aria-label="${esc(name)} artist"><img class="artist-hero-photo" src="${esc(heroImage)}" alt="Expand ${esc(name)} artist portrait" loading="lazy" tabindex="0" role="button" aria-label="Expand ${esc(name)} artist portrait"/><div class="artist-hero-gradient"></div><div class="artist-banner-content"><span class="artist-badge">Across the HIVE</span><h1>${esc(name)}</h1><span class="artist-banner-counts"><span>${plural(ts.length,'available song')} · ${plural(releases.length,'release')}</span>${sourceIcons(artistSources(name))}</span>${full?'':`<div class="artist-hero-details"><div class="tabs" id="atabs" role="group" aria-label="About ${esc(name)}"></div><div class="apanel" id="apanel" aria-live="polite"></div></div>`}</div></section>
     <div class="artist-hero-actions">${actions(true,{type:'artist',key:name})}</div>
@@ -2274,7 +2305,7 @@ function artistAvailability(name) {
   const catalogue=[...tracks,...peerTrackLookup.values()];
   let peer=null;
   for (const track of catalogue) {
-    const matched=artistsOf(track).find(a=>canonicalArtistKey(a,track)===wanted);
+    const matched=mergedArtistsOf(track).find(a=>canonicalArtistKey(a,track)===wanted);
     if (!matched) continue;
     if (!track.origin || track.origin===primaryPeerOrigin) return {kind:"local", name:displayArtistName(matched,track), origin:track.origin||null};
     if (!peer) peer={kind:"peer",name:displayArtistName(matched,track),origin:track.origin};
@@ -2305,7 +2336,7 @@ function paintArtist() {
     html = m.length ? `<div class="artist-hero-lineup" aria-label="All known lineup members">${m.map(memberTile).join("")}</div><p class="muted artist-hero-credit">${plural(m.length,'lineup member')} · Biographical details from available sources.</p>` : `<p class="muted">No lineup information found.</p>`;
   } else if(v.tab==='gallery'){
     const pictures=v.bioscrapper?.gallery||[];
-    html=pictures.length?`<div class="bioscrapper-gallery-grid">${pictures.map((item,i)=>`<button type="button" data-bioscrapper-gallery-photo="${i}" aria-label="Open artist photo ${i+1}"><img src="${esc(item.url)}" alt="${esc(v.name)} artist photo" loading="lazy"></button>`).join('')}</div>`:'<p class="muted">No BioScrapper gallery is saved for this artist.</p>';
+    html=pictures.length?`<div class="bioscrapper-gallery-grid">${pictures.map((item,i)=>`<button type="button" data-bioscrapper-gallery-photo="${i}" aria-label="Open artist photo ${i+1}"><img src="${esc(item.url)}" alt="${esc(v.name)} artist photo" loading="lazy"></button>`).join('')}</div>`:'<p class="muted">No PollenForager gallery is saved for this artist.</p>';
   } else if(v.tab==='tags'){
     const tags=v.bioscrapper?.sections?.tags?.data;
     html=Array.isArray(tags)&&tags.length?`<div class="bioscrapper-tags">${tags.slice(0,50).map(t=>`<button type="button" class="pill" data-artist-tag="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</div>`:(Array.isArray(genreCache[v.name])&&genreCache[v.name].length?`<div class="bioscrapper-tags">${genreCache[v.name].map(tag=>`<span class="pill">${esc(tag)}</span>`).join('')}</div>`:'<p class="muted">No saved artist tags.</p>');
@@ -2343,7 +2374,7 @@ async function fetchArtistInfo(name, endpoint) {
 }
 async function loadLineup(name) {
   let members = null;
-  const details = await fetchArtistInfo(name, "/api/lineup");
+  const details = await fetchArtistInfo(groupForName(name)?.primary_wasp_name||name, "/api/lineup");
   if (details) members = arr(details.members);
   if (!members || !artistView || artistView.name !== name || !artistView.bio) return;
   artistView.bio.members = members;
@@ -2360,7 +2391,7 @@ function simTile(s, big) {
 }
 async function loadBio(name) {
   let b = null;
-  b = await fetchArtistInfo(name, "/api/bio");
+  b = await fetchArtistInfo(groupForName(name)?.primary_wasp_name||name, "/api/bio");
   const cur = parse();
   if (!artistView || artistView.name !== name || cur.a !== "artist" || dec(cur.arg) !== name) return; // the page changed while we waited
   artistView.bio = b;
@@ -2382,7 +2413,7 @@ async function fetchSimilarArtists(name) {
   return [];
 }
 async function loadSimilar(name) {
-  const list=await fetchSimilarArtists(name);
+  const list=await fetchSimilarArtists(groupForName(name)?.primary_wasp_name||name);
   if (!artistView || artistView.name !== name) return;
   artistView.similar=list;
   paintArtist();
@@ -3758,7 +3789,7 @@ function drawArtistQuick(){
   if(!artistQuickContext()||!$('#q').value.trim()){hideArtistQuick();return;}
   const text=artistIdentity($('#q').value.trim());
   const visible=getSearchIndex().visibleArtistKeys;
-  quickMatches=getArtistIndex().alphabetical.filter(x=>artistIdentity(x.name).includes(text)&&visible.has(artistIdentity(x.name))).sort((a,b)=>{
+  quickMatches=getArtistIndex().alphabetical.filter(x=>artistMatchesSearch(x.name,text)&&visible.has(artistIdentity(x.name))).sort((a,b)=>{
     const ax=artistIdentity(a.name),bx=artistIdentity(b.name);
     return Number(bx===text)-Number(ax===text)||Number(bx.startsWith(text))-Number(ax.startsWith(text))||a.name.localeCompare(b.name);
   }).slice(0,8);

@@ -1,4 +1,5 @@
-import {validBioBase,readBioSnapshot,bioProxyPhoto} from './bioscrapper-integration.js';
+import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
+import {normalizePollenGroups,selectApprovedPollenGroups,findMasterGroup} from './pollen-merge.js';
 import {localInteractionExport} from './peer-interaction-export.js';
 import {deezerPlaylist,deezerPlaylistId,deezerSearchPlaylists} from './deezer-playlists.js';
 import {ensureAdminOperations, startAdminOperation, finishAdminOperation, clearAdminLog, readAdminLog, parseAdminCursor, readAdminProcesses} from './admin-operations.js';
@@ -27,8 +28,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.9.6a";
-const BUILD_LABEL = "BioScrapper Settings & Artist UI Refinements";
+const BUILD_VERSION = "18.9.7";
+const BUILD_LABEL = "PollenForager Master Artist Profiles";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2369,7 +2370,7 @@ async function api(req, env, url, ctx) {
   if(path.startsWith('/api/bioscrapper/') || path==='/api/artist-enrichment'){
     const adminRoute=path.startsWith('/api/bioscrapper/admin');
     if(adminRoute && (await sessionInfo(req,env))?.role!=='admin')return json({error:'Administrator required'},403);
-    const read=await DB.prepare("SELECT key,value FROM settings WHERE key IN ('bioscrapper_enabled','bioscrapper_url','bioscrapper_priority','bioscrapper_read_key')").all();
+    const read=await DB.prepare("SELECT key,value FROM settings WHERE key IN ('bioscrapper_enabled','bioscrapper_url','bioscrapper_priority','bioscrapper_read_key','pollen_merge_groups','pollen_merge_enabled')").all();
     const settings=Object.fromEntries((read.results||[]).map(row=>[row.key,row.value]));
     const enabled=settings.bioscrapper_enabled==='1';
     const baseValue=settings.bioscrapper_url||String(env.BIOSCRAPPER_URL||'');
@@ -2378,6 +2379,41 @@ async function api(req, env, url, ctx) {
     const key=String(settings.bioscrapper_read_key||env.BIOSCRAPPER_API_KEY||'');
     let base='';try{base=validBioBase(baseValue);}catch{}
     const priority=settings.bioscrapper_priority==='wasp'?'wasp':'bioscrapper';
+    let approvedGroups=[];
+    try{approvedGroups=normalizePollenGroups(JSON.parse(settings.pollen_merge_groups||'[]'));}catch{}
+    const mergesEnabled=enabled&&settings.pollen_merge_enabled==='1';
+    // Applied mappings are a tiny reviewed snapshot stored in the existing settings
+    // table, so artist pages continue to work when PollenForager is temporarily down.
+    if(path==='/api/bioscrapper/merges' && m==='GET')
+      return json({enabled:mergesEnabled,items:mergesEnabled?approvedGroups:[]},200,{'cache-control':'private,no-store'});
+    if(path==='/api/bioscrapper/admin/merge-config' && m==='GET')
+      return json({enabled:settings.pollen_merge_enabled==='1',items:approvedGroups},200,{'cache-control':'no-store'});
+    if(path==='/api/bioscrapper/admin/merge-preview' && m==='GET'){
+      if(!base||!key)return json({error:'Configure and save the PollenForager URL and read API key first'},422);
+      try{
+        const remote=await bioRequest(base,key,'/api/v1/artist-merge-map',{timeout:8000});
+        return json({items:normalizePollenGroups(remote.items||[]),applied:approvedGroups},200,{'cache-control':'no-store'});
+      }catch(e){return json({error:'Unable to retrieve PollenForager master profiles: '+String(e.message).slice(0,140)},502);}
+    }
+    if(path==='/api/bioscrapper/admin/merge-config' && m==='PUT'){
+      const body=await req.json().catch(()=>null);
+      if(!body||typeof body.enabled!=='boolean'||body.confirm!=='apply master artist merges')return json({error:'Explicit administrator confirmation required'},422);
+      if(!Array.isArray(body.items)||JSON.stringify(body.items).length>60000)return json({error:'Merge mapping too large'},413);
+      let selected;
+      try{selected=normalizePollenGroups(body.items);}catch(e){return json({error:e.message},422);}
+      if(body.enabled&&selected.length){
+        if(!enabled||!base||!key)return json({error:'Enable and connect PollenForager before applying merges'},422);
+        try{
+          const remote=await bioRequest(base,key,'/api/v1/artist-merge-map',{timeout:8000});
+          selected=selectApprovedPollenGroups(selected,remote.items||[]);
+        }catch(e){return json({error:'Cannot validate master profiles against PollenForager: '+String(e.message).slice(0,140)},422);}
+      }
+      await DB.batch([
+        DB.prepare("INSERT INTO settings(key,value) VALUES('pollen_merge_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.enabled?'1':'0'),
+        DB.prepare("INSERT INTO settings(key,value) VALUES('pollen_merge_groups',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(selected))
+      ]);
+      return json({ok:true,enabled:body.enabled,groups:selected.length,aliases:selected.reduce((n,g)=>n+g.wasp_aliases.length,0)},200,{'cache-control':'no-store'});
+    }
     if(path==='/api/bioscrapper/admin/config' && m==='GET')return json({enabled,url:baseValue,priority,key_configured:!!key,has_url:!!base,key_source:settings.bioscrapper_read_key?'saved':key?'environment':'none'},200,{'cache-control':'no-store'});
     if(path==='/api/bioscrapper/admin/config' && m==='PUT'){
       const body=await req.json().catch(()=>null);
@@ -2407,7 +2443,11 @@ async function api(req, env, url, ctx) {
       const name=clean(url.searchParams.get('name'),200),identityId=clean(url.searchParams.get('identity'),90);
       if(!name)return json({status:'missing'},400);
       if(!enabled||!base||!key)return json({status:'disabled',preferred:priority},200);
-      try{return json({...await readBioSnapshot({base,key,name,identityId}),preferred:priority},200,{'cache-control':'private,no-store'});}
+      try{
+        const selected=mergesEnabled?findMasterGroup(approvedGroups,name):null;
+        return json({...await readBioSnapshot({base,key,name,identityId,masterArtistId:selected?.master_artist_id||''}),
+          preferred:priority},200,{'cache-control':'private,no-store'});
+      }
       catch(e){return json({status:'unavailable',message:'BioScrapper unavailable; WASP metadata remains active'},200);}
     }
     if(path==='/api/bioscrapper/tagged' && m==='GET'){

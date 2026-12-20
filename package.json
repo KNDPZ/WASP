@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "18.9.6a",
+  "version": "18.9.7",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -18,6 +18,6 @@
   "dependencies": {
     "music-metadata": "^11.0.0"
   },
-  "waspReleaseLabel": "BioScrapper Settings & Artist UI Refinements",
-  "waspVersion": "18.9.6a"
+  "waspReleaseLabel": "PollenForager Master Artist Profiles",
+  "waspVersion": "18.9.7"
 }

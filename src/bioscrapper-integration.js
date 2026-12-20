@@ -25,7 +25,7 @@ export function asBioSections(document){
   return out;
 }
 export function rankedHIVETracks(ts,top){
-  const normalize=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\([^)]*(live|remaster|version)[^)]*\)/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const normalize=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\([^)]*(live|remaster|version)[^)]*\)/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   if(!Array.isArray(top)||!top.length)return [];
   const seen=new Set(),ranked=[];
   for(const item of top){const title=normalize(item?.name);if(!title)continue;
@@ -36,7 +36,20 @@ export function rankedHIVETracks(ts,top){
     if(match){seen.add(match.id);ranked.push(match);}}
   return ranked;
 }
-export async function readBioSnapshot({base,key,name,identityId='',request=bioRequest}){
+export async function readBioSnapshot({base,key,name,identityId='',masterArtistId='',request=bioRequest}){
+  if(masterArtistId){
+    if(!safeId(masterArtistId)||!base||!key)return {status:'missing'};
+    const artist=await request(base,key,'/api/v1/artists/'+encodeURIComponent(masterArtistId));
+    const data=await request(base,key,'/api/v1/artists/'+encodeURIComponent(masterArtistId)+'/information?enqueue=false');
+    let gallery=[];
+    try{const g=await request(base,key,'/api/v1/artists/'+encodeURIComponent(masterArtistId)+'/gallery');
+      gallery=(g.items||[]).filter(x=>safeId(x.id)).slice(0,50).map((item,index)=>({
+        url:'/api/bioscrapper/photo?artist_id='+encodeURIComponent(masterArtistId)+'&index='+index,
+        source_url:item.source_url||'',index}));}catch{}
+    return {status:'ok',merged:true,artist_id:masterArtistId,master_name:artist.display_name||artist.name||name,
+      identities:[],sections:asBioSections(data),gallery,manual_biography:data?.manual_biography||'',
+      manual_biography_source:data?.manual_biography_source||'',source:'PollenForager'};
+  }
   if(!name||name.length>200||!base||!key)return {status:'disabled'};
   const catalogue=await request(base,key,'/api/v1/artists?query='+encodeURIComponent(name)+'&limit=20');
   const exact=(catalogue.items||[]).filter(x=>artistNameKey(x.name)===artistNameKey(name)&&safeId(x.id));
