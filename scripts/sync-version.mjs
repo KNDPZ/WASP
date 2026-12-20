@@ -46,14 +46,14 @@ update('public/admin.html',(before)=>{
 });
 
 update('public/app.js',(before)=>{
- // The older browser validator rejected versions with letter suffixes.
+ // Keep the browser version validator compatible with letter-suffixed hotfixes.
  const old="if(!/^\\d+\\.\\d+\\.\\d+$/.test(String(build.version||'')))return;";
  const replacement="if(!/^\\d+\\.\\d+\\.\\d+[a-z]?$/.test(String(build.version||'')))return;";
- if(before.includes(old))return before.replace(old,replacement);
- if(before.includes(replacement))return before;
- // If upstream changed its validation, do not touch unrelated app code.
- console.log('Version sync: app.js validator changed upstream; not modifying it.');
- return before;
+ let after=before.includes(old)?before.replace(old,replacement):before;
+ // The artist merge and sort browser modules are imported with explicit URLs.
+ // Bump all of them so no stale cached script survives an upgrade.
+ after=after.replace(/(from\s+['"]\/(?:artists-sort|artist-merges|artist-name)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
+ return after;
 });
 
 function bumpAssetVersion(input){

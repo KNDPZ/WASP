@@ -69,7 +69,7 @@ $('#dockerMusicRoots').onclick=async e=>{
  catch(err){$('#dockerMusicMessage').textContent=err.message;button.disabled=false;}
 };
 // ---------- sections (left menu) ----------
-const PANES = { artistbio: "Artist information & PollenForager", collection: "Music collection", duplicates: "Duplicate management", add: "Add music", playlists: "Playlists", requests: "Requests", settings: "General settings", account: "Account settings", network: "Network, Metadata, Telemetry", processes: "Running processes", danger: "Danger", users: "Users & Announcements", docs: "Update documentations" };
+const PANES = { artistbio: "Artist information & PollenForager", merge: "Artist Merge Manager", collection: "Music collection", duplicates: "Duplicate management", add: "Add music", playlists: "Playlists", requests: "Requests", settings: "General settings", account: "Account settings", network: "Network, Metadata, Telemetry", processes: "Running processes", danger: "Danger", users: "Users & Announcements", docs: "Update documentations" };
 function showPane() {
   const route = location.hash.slice(1);
   const section = route.split("/")[0];
@@ -79,6 +79,7 @@ function showPane() {
   adminPublishNotificationBadge(pendingPublishCount);
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("hidden", p.id !== "s-" + k));
   if (k === 'artistbio') void loadBioSettings();
+  if (k === 'merge') void loadMergeManager();
   if (k === 'collection') void showCollectionTab(route.split('/')[1]==='music-folders'?'music-folders':'songs');
   if (k === "settings") showSettingsSubtab(['release-updates','rss'].includes(route.split('/')[1]) ? route.split('/')[1] : 'general');
   if (k === 'add') showAddSubtab(route.split('/')[1]==='recreate'?'recreate':'upload');
@@ -3012,53 +3013,157 @@ $('#bioTest').onclick=async()=>{
 $('#bioKeyReveal').onclick=()=>{const el=$('#bioReadKey'),shown=el.type==='text';el.type=shown?'password':'text';$('#bioKeyReveal').textContent=shown?'Show':'Hide';};
 
 
-// v18.9.7: master profile mappings require a deliberate administrator approval.
-// They never mutate track or playlist records. Only exact credit aliases match.
-let pollenMergePreview=[];
-const pollenMergeArea=$('#pollenMergeRows'),pollenMergeMessage=$('#pollenMergeStatus');
-function pollenText(value){return String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
-function pollenMergeRender(groups,approved=[]){
- pollenMergePreview=groups;
- const active=new Set((approved||[]).map(g=>g.master_artist_id));
- pollenMergeArea.innerHTML=groups.length?groups.map((g,i)=>`<div class="pollen-merge-card" data-pollen-group="${i}">
-   <label><input type="checkbox" data-pollen-selected ${active.has(g.master_artist_id)?'checked':''}> <strong>${pollenText(g.master_name)}</strong> <small class="muted">${pollenText(g.master_artist_id)}</small></label>
-   <div class="muted">Source WASP name: ${pollenText(g.primary_wasp_name)} · Approved names: ${pollenText((g.wasp_aliases||[]).join(', '))}</div>
-   <label>Additional exact WASP credits (one per line; collaborations allowed)
-     <textarea rows="2" data-pollen-extra placeholder="Sabaton &amp; Tina Guo"></textarea>
-   </label></div>`).join(''):'<p class="muted">No master artist profiles available. Configure them in PollenForager first.</p>';
- for(const [i,g] of groups.entries()){
-   const extra=(approved||[]).find(x=>x.master_artist_id===g.master_artist_id)?.wasp_aliases||[];
-   const source=new Set([g.primary_wasp_name,...(g.wasp_aliases||[])].map(x=>String(x||'').normalize('NFKC').trim().toLowerCase()));
-   pollenMergeArea.querySelector(`[data-pollen-group="${i}"] [data-pollen-extra]`).value=extra.filter(x=>!source.has(String(x||'').normalize('NFKC').trim().toLowerCase())).join('\n');
- }
-}
+// v18.9.7a — separate Artist Merge Manager with a catalogue-backed credit picker.
+// No music/playlist/track records are modified by the merge workflow.
+let pollenMergePreview=[],pollenSelectedMasterId='',pollenMergeLoaded=false,pollenMergePending=null;
+const pollenMergeChosen=new Set(),pollenMergeExtras=new Map(),pollenMergeArea=$('#pollenMergeRows'),pollenMergeMessage=$('#pollenMergeStatus');
+let pollenSearchTimer=null,pollenSearchAbort=null,pollenSearchMatches=[];
+const pollenAliasKey=value=>String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en');
+const pollenText=value=>esc(String(value??''));
+const pollenSafeArt=name=>artistArt(String(name||'').trim());
 async function getPollenMerge(path){const r=await fetch(path,{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d;}
-$('#pollenPreview').onclick=async()=>{pollenMergeMessage.textContent='Loading master profiles from PollenForager…';
- try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-preview');pollenMergeRender(d.items||[],d.applied||[]);pollenMergeMessage.textContent=`${d.items.length} profiles available. Choose which to apply.`;}
- catch(e){pollenMergeMessage.textContent=e.message;}
-};
-$('#pollenReload').onclick=async()=>{try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config');
- pollenMergeRender(d.items||[],d.items||[]);$('#pollenMergeEnable').checked=!!d.enabled;pollenMergeMessage.textContent=`${d.items.length} locally approved master profiles.`;}
- catch(e){pollenMergeMessage.textContent=e.message;}};
-$('#pollenMergeApply').onclick=async()=>{
- const entries=[];
- for(const [i,g] of pollenMergePreview.entries()){
-   const item=pollenMergeArea.querySelector(`[data-pollen-group="${i}"]`);if(!item?.querySelector('[data-pollen-selected]')?.checked)continue;
-   const extra=item.querySelector('[data-pollen-extra]').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-   entries.push({...g,wasp_aliases:[...(g.wasp_aliases||[]),...extra]});
+function pollenGroup(id){return pollenMergePreview.find(g=>g.master_artist_id===id);}
+function pollenGroupExtras(id){return pollenMergeExtras.get(id)||[];}
+function pollenGroupAllAliases(g){return [...new Set([...(g.wasp_aliases||[]),...pollenGroupExtras(g.master_artist_id)].map(x=>String(x||'').trim()).filter(Boolean))];}
+function pollenPopulate(groups,applied=[],enabled=false){
+ pollenMergePreview=Array.isArray(groups)?groups:[];
+ pollenMergeChosen.clear();pollenMergeExtras.clear();
+ for(const saved of applied){
+   if(!pollenGroup(saved.master_artist_id))continue;
+   pollenMergeChosen.add(saved.master_artist_id);
+   const fromSource=new Set((pollenGroup(saved.master_artist_id).wasp_aliases||[]).map(pollenAliasKey));
+   pollenMergeExtras.set(saved.master_artist_id,(saved.wasp_aliases||[]).filter(name=>!fromSource.has(pollenAliasKey(name))));
  }
+ $('#pollenMergeEnable').checked=!!enabled;
+ if(!pollenGroup(pollenSelectedMasterId))pollenSelectedMasterId=applied.find(x=>pollenGroup(x.master_artist_id))?.master_artist_id||groups[0]?.master_artist_id||'';
+ pollenMergeRender();
+}
+function pollenMergeRender(){
+ const query=pollenAliasKey($('#pollenMasterSearch').value);
+ const groups=pollenMergePreview.filter(g=>!query||[g.master_name,g.primary_wasp_name,...(g.wasp_aliases||[])].some(x=>pollenAliasKey(x).includes(query)));
+ pollenMergeArea.innerHTML=groups.length?groups.slice(0,72).map(g=>{
+   const selected=pollenMergeChosen.has(g.master_artist_id),active=pollenSelectedMasterId===g.master_artist_id;
+   const name=g.primary_wasp_name||g.master_name;
+   return `<div class="pollen-master-card${active?' is-current':''}" data-pollen-master-card="${pollenText(g.master_artist_id)}">
+     <button class="pollen-master-pick" type="button" data-pollen-select="${pollenText(g.master_artist_id)}" aria-pressed="${active}">
+       <span class="pollen-master-avatar"><img src="${pollenText(pollenSafeArt(name))}" loading="lazy" alt="" ></span>
+       <strong>${pollenText(g.master_name)}</strong>
+       <small class="muted">${(g.wasp_aliases||[]).length+pollenGroupExtras(g.master_artist_id).length} artist credits</small>
+     </button>
+     <label class="pollen-master-checkbox"><input type="checkbox" data-pollen-approved="${pollenText(g.master_artist_id)}" ${selected?'checked':''}> Include this master</label>
+   </div>`;}).join(''):`<p class="muted">${pollenMergePreview.length?'No matching master profile. Try another name.':'Load profiles from PollenForager to begin.'}</p>`;
+ $('#pollenMergeEditor').classList.toggle('hidden',!pollenGroup(pollenSelectedMasterId));
+ pollenRenderSelected();
+}
+function pollenRenderSelected(){
+ const g=pollenGroup(pollenSelectedMasterId);if(!g)return;
+ $('#pollenSelectedMaster').innerHTML=`<img src="${pollenText(pollenSafeArt(g.primary_wasp_name||g.master_name))}" loading="lazy" alt=""><div><small class="muted">SELECTED MASTER ARTIST</small><h2>${pollenText(g.master_name)}</h2><small class="muted">${pollenText(g.master_artist_id)} · Source: ${pollenText(g.primary_wasp_name||'PollenForager')}</small></div>`;
+ const base=new Set((g.wasp_aliases||[]).map(pollenAliasKey));
+ const aliases=pollenGroupAllAliases(g);
+ $('#pollenSelectedAliases').innerHTML=aliases.length?aliases.map(name=>{
+   const extra=!base.has(pollenAliasKey(name));return `<div class="pollen-alias-card"><img src="${pollenText(pollenSafeArt(name))}" loading="lazy" alt=""><div><strong>${pollenText(name)}</strong><small class="muted">${extra?'Added WASP credit':'PollenForager approved credit'}</small></div>${extra?`<button class="btn ghost" type="button" data-pollen-remove="${pollenText(name)}" aria-label="Remove ${pollenText(name)}">Remove</button>`:''}</div>`;
+ }).join(''):'<p class="muted">No credits have been assigned yet.</p>';
+ pollenRenderMatches();
+}
+function pollenRenderMatches(){
+ const g=pollenGroup(pollenSelectedMasterId);if(!g)return;
+ const aliases=new Set(pollenGroupAllAliases(g).map(pollenAliasKey));
+ const conflict=new Map();for(const other of pollenMergePreview){
+   if(other.master_artist_id===g.master_artist_id||!pollenMergeChosen.has(other.master_artist_id))continue;
+   for(const name of pollenGroupAllAliases(other))conflict.set(pollenAliasKey(name),other.master_name);
+ }
+ $('#pollenArtistResults').innerHTML=pollenSearchMatches.length?pollenSearchMatches.map((entry,i)=>{
+   const inGroup=aliases.has(pollenAliasKey(entry.name)),belongs=conflict.get(pollenAliasKey(entry.name));
+   return `<div class="pollen-credit-result"><img src="${pollenText(pollenSafeArt(entry.name))}" loading="lazy" alt=""><div><strong>${pollenText(entry.name)}</strong><small class="muted">${Number(entry.local_songs||0).toLocaleString()} local · ${Number(entry.peer_songs||0).toLocaleString()} cached peer songs${belongs?' · Assigned to '+pollenText(belongs):''}</small></div><button type="button" class="btn ${inGroup?'ghost':''}" data-pollen-add="${i}" ${inGroup||belongs?'disabled':''}>${inGroup?'Added':belongs?'Assigned elsewhere':'Add artist'}</button></div>`;
+ }).join(''):'<p class="muted">Type at least two characters to search saved WASP and HIVE artist credits.</p>';
+}
+async function pollenSearchArtists(){
+ const q=$('#pollenArtistSearch').value.trim();
+ if(pollenSearchAbort)pollenSearchAbort.abort();pollenSearchMatches=[];
+ if(q.length<2){pollenRenderMatches();return;}
+ const current=new AbortController();pollenSearchAbort=current;
+ $('#pollenArtistResults').innerHTML='<p class="muted">Searching indexed local and cached peer artists…</p>';
+ try{
+   const r=await fetch('/api/bioscrapper/admin/artist-search?q='+encodeURIComponent(q),{signal:current.signal,cache:'no-store'}),d=await r.json();
+   if(!r.ok)throw Error(d.error||'Search unavailable');
+   if(pollenSearchAbort!==current)return;
+   pollenSearchMatches=d.items||[];pollenRenderMatches();
+   if(!pollenSearchMatches.length)$('#pollenArtistResults').innerHTML='<p class="muted">No indexed artist credits match that search. Try an exact artist name or collaboration credit.</p>';
+ }catch(e){if(e.name!=='AbortError'&&pollenSearchAbort===current)$('#pollenArtistResults').textContent=e.message;}
+}
+$('#pollenMasterSearch').addEventListener('input',pollenMergeRender);
+$('#pollenMergeRows').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-pollen-select]');if(!btn)return;
+ pollenSelectedMasterId=btn.dataset.pollenSelect;
+ if(pollenSearchAbort)pollenSearchAbort.abort();
+ // Selecting a master for review is not the same as approving it for merging.
+ pollenSearchMatches=[];$('#pollenArtistSearch').value='';pollenMergeRender();
+});
+$('#pollenMergeRows').addEventListener('change',e=>{
+ const input=e.target.closest('[data-pollen-approved]');if(!input)return;
+ if(input.checked)pollenMergeChosen.add(input.dataset.pollenApproved);else pollenMergeChosen.delete(input.dataset.pollenApproved);
+ pollenMergeRender();
+});
+$('#pollenArtistSearch').addEventListener('input',()=>{clearTimeout(pollenSearchTimer);pollenSearchTimer=setTimeout(()=>void pollenSearchArtists(),320);});
+$('#pollenArtistResults').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-pollen-add]');if(!btn||btn.disabled)return;
+ const g=pollenGroup(pollenSelectedMasterId),entry=pollenSearchMatches[Number(btn.dataset.pollenAdd)];if(!g||!entry)return;
+ const names=new Set(pollenGroupAllAliases(g).map(pollenAliasKey));
+ if(!names.has(pollenAliasKey(entry.name))){
+   pollenMergeExtras.set(g.master_artist_id,[...pollenGroupExtras(g.master_artist_id),entry.name]);
+   pollenMergeChosen.add(g.master_artist_id);
+ }
+ pollenMergeRender();
+});
+$('#pollenSelectedAliases').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-pollen-remove]');if(!btn)return;
+ const id=pollenSelectedMasterId,remove=pollenAliasKey(btn.dataset.pollenRemove);
+ pollenMergeExtras.set(id,pollenGroupExtras(id).filter(name=>pollenAliasKey(name)!==remove));pollenMergeRender();
+});
+async function pollenLoadApplied(){
+ try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config');
+   pollenPopulate(d.items||[],d.items||[],!!d.enabled);pollenMergeMessage.textContent=`${(d.items||[]).length} locally approved master profile(s). Load PollenForager profiles to discover more.`;
+   return d;
+ }catch(e){pollenMergeMessage.textContent=e.message;throw e;}
+}
+async function pollenLoadRemote(){
+ pollenMergeMessage.textContent='Loading master artists from PollenForager…';
+ try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-preview');
+   const enabled=$('#pollenMergeEnable').checked;
+   pollenPopulate(d.items||[],d.applied||[],enabled);
+   pollenMergeMessage.textContent=`${(d.items||[]).length} published master profiles available. Select a master, search artists, then review and apply.`;
+ }catch(e){pollenMergeMessage.textContent=e.message;}
+}
+async function loadMergeManager(){
+ if(pollenMergeLoaded)return;
+ if(pollenMergePending)return pollenMergePending;
+ pollenMergePending=(async()=>{
+   try{await pollenLoadApplied();}catch{}
+   await pollenLoadRemote();pollenMergeLoaded=true;
+ })().finally(()=>{pollenMergePending=null;});
+ return pollenMergePending;
+}
+$('#pollenPreview').onclick=pollenLoadRemote;
+$('#pollenReload').onclick=pollenLoadApplied;
+$('#pollenMergeApply').onclick=async()=>{
+ const entries=pollenMergePreview.filter(g=>pollenMergeChosen.has(g.master_artist_id)).map(g=>({...g,wasp_aliases:pollenGroupAllAliases(g)}));
  const enabled=$('#pollenMergeEnable').checked;
  if(enabled&&!entries.length){pollenMergeMessage.textContent='Select at least one master profile before enabling.';return;}
- if(prompt(`Apply ${entries.length} reviewed master artist groups to this WASP instance? The display grouping is reversible; files and playlists are unchanged. Type: apply master artist merges`)!=='apply master artist merges')return;
- pollenMergeMessage.textContent='Validating with PollenForager and saving…';
- try{const r=await post('/api/bioscrapper/admin/merge-config',{enabled,items:entries,confirm:'apply master artist merges'},'PUT');const d=await r.json();if(!r.ok)throw Error(d.error||'Apply failed');
- pollenMergeMessage.textContent=`Saved ${d.groups} groups with ${d.aliases} aliases. Refresh the WASP web player to rebuild artist cards.`;}
- catch(e){pollenMergeMessage.textContent=e.message;}
+ const owners=new Map();for(const g of entries){for(const name of [g.master_name,...g.wasp_aliases]){
+   const key=pollenAliasKey(name),owner=owners.get(key);if(owner&&owner!==g.master_artist_id){pollenMergeMessage.textContent=`Conflict: ${name} is assigned to multiple masters. Remove one assignment before applying.`;return;}owners.set(key,g.master_artist_id);
+ }}
+ if(prompt(`Apply ${entries.length} reviewed artist group(s) to WASP? Original song credits and audio are unchanged. Type: apply master artist merges`)!=='apply master artist merges')return;
+ pollenMergeMessage.textContent='Validating master profiles and saving…';
+ try{const r=await post('/api/bioscrapper/admin/merge-config',{enabled,items:entries,confirm:'apply master artist merges'},'PUT'),d=await r.json();if(!r.ok)throw Error(d.error||'Apply failed');
+   pollenMergeMessage.textContent=`Saved ${d.groups} master groups and ${d.aliases} exact credits. Refresh the WASP player to update artist cards.`;
+ }catch(e){pollenMergeMessage.textContent=e.message;}
 };
 $('#pollenMergeDisable').onclick=async()=>{
- if(!confirm('Disable master artist grouping? Original artist pages will reappear after refresh.'))return;
- try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config');const r=await post('/api/bioscrapper/admin/merge-config',{enabled:false,items:d.items||[],confirm:'apply master artist merges'},'PUT');
- const result=await r.json();if(!r.ok)throw Error(result.error||'Disable failed');$('#pollenMergeEnable').checked=false;pollenMergeMessage.textContent='Grouping disabled. Refresh WASP to restore original artist grouping.';}
- catch(e){pollenMergeMessage.textContent=e.message;}
+ if(!confirm('Disable grouping? Original artist pages reappear after a WASP player refresh.'))return;
+ try{const d=await getPollenMerge('/api/bioscrapper/admin/merge-config'),r=await post('/api/bioscrapper/admin/merge-config',{enabled:false,items:d.items||[],confirm:'apply master artist merges'},'PUT'),result=await r.json();
+   if(!r.ok)throw Error(result.error||'Disable failed');$('#pollenMergeEnable').checked=false;
+   pollenMergeMessage.textContent='Grouping disabled. Refresh the WASP player to restore the original artist display.';
+ }catch(e){pollenMergeMessage.textContent=e.message;}
 };
-void $('#pollenReload').onclick();
+
+

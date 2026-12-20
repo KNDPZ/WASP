@@ -1864,3 +1864,31 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .pollen-merge-card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;background:rgba(110,110,110,.06)}
 .pollen-merge-card label{display:block}.pollen-merge-card textarea{width:100%;max-width:820px;box-sizing:border-box;min-height:62px;margin-top:6px}
 .pollen-toggle{display:block;margin:14px 0}
+
+/* v18.9.7a — distinct PollenForager master/artist merge manager. */
+.pollen-merge-toolbar{align-items:flex-end;flex-wrap:wrap;gap:12px;margin:16px 0}
+.pollen-search-label{display:grid;gap:7px;flex:1;min-width:210px;max-width:400px;font-size:.88rem;color:var(--muted)}
+.pollen-search-label input{width:100%;box-sizing:border-box}
+.pollen-master-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 22px}
+.pollen-master-card{min-width:0;display:flex;align-items:center;flex-direction:column;gap:8px;padding:13px;border:1px solid var(--line);border-radius:16px;background:rgba(128,128,128,.055)}
+.pollen-master-card.is-current{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.pollen-master-pick{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;background:none;border:0;cursor:pointer;color:inherit;font:inherit;text-align:center}
+.pollen-master-pick strong{font-size:1rem;overflow-wrap:anywhere}.pollen-master-pick small{display:block}
+.pollen-master-avatar{display:grid;place-items:center;width:clamp(94px,13vw,168px);height:clamp(94px,13vw,168px);border-radius:50%;overflow:hidden;background:var(--surface,#282c28);border:2px solid var(--line)}
+.pollen-master-avatar img{width:100%;height:100%;object-fit:cover}
+.pollen-master-checkbox{display:flex!important;align-items:center;gap:7px;font-size:.85rem}
+.pollen-master-editor{padding:20px;border-radius:15px;background:rgba(128,128,128,.05);border:1px solid var(--line);margin-bottom:18px}
+.pollen-master-editor>input{display:block;margin:10px 0 4px;width:100%;max-width:520px;box-sizing:border-box}
+.pollen-selected-master{display:flex;align-items:center;gap:15px;margin-bottom:22px}
+.pollen-selected-master>img{width:76px;height:76px;object-fit:cover;border-radius:50%;background:rgba(128,128,128,.15)}
+.pollen-selected-master h2{margin:3px 0;font-size:1.3rem}
+.pollen-search-results,.pollen-selected-aliases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0 20px}
+.pollen-credit-result,.pollen-alias-card{min-width:0;border:1px solid var(--line);border-radius:12px;background:rgba(130,130,130,.07);padding:9px;display:flex;align-items:center;gap:10px}
+.pollen-credit-result>img,.pollen-alias-card>img{width:53px;height:53px;border-radius:50%;object-fit:cover;background:rgba(128,128,128,.15);flex-shrink:0}
+.pollen-credit-result>div,.pollen-alias-card>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.pollen-credit-result strong,.pollen-alias-card strong{display:block;font-size:.89rem}
+.pollen-credit-result small,.pollen-alias-card small{display:block;font-size:.73rem;margin-top:3px}
+.pollen-credit-result .btn,.pollen-alias-card .btn{padding:7px 10px;min-height:32px;font-size:.78rem}
+@media(max-width:1090px){.pollen-search-results,.pollen-selected-aliases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.pollen-master-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pollen-search-results,.pollen-selected-aliases{grid-template-columns:1fr}.pollen-master-editor{padding:13px}}
+@media(max-width:430px){.pollen-master-grid{grid-template-columns:1fr}.pollen-master-avatar{width:120px;height:120px}}

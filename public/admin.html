@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.7">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7">
+<link rel="stylesheet" href="/style.css?v=18.9.7a">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7a">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -109,16 +109,41 @@
           <p id="bioStatus" class="muted" role="status" aria-live="polite"></p>
         </div>
       </div>
+      <div class="card"><h2>Artist master-profile grouping</h2>
+        <p class="muted">Master artist grouping has moved to its own administrator page. Search PollenForager masters, find exact WASP or HIVE artist credits, and review the group before applying.</p>
+        <a class="btn" href="#merge">Open Artist Merge Manager</a>
+      </div>
+      <div class="card"><h2>Artist identity safety</h2><p class="muted">When PollenForager identifies multiple performers with the same name, WASP will not silently mix their biographies or pictures. Unresolved songs remain playable in the existing WASP catalogue; verified track separation requires matching identifiers or administrator approval.</p></div>
+    </section>
+
+    <!-- v18.9.7a: dedicated administrator-only master artist merge workflow. -->
+    <section class="pane hidden" id="s-merge">
+      <h1>Artist Merge Manager</h1>
       <div class="card" id="pollenMasterManager">
         <h2>PollenForager master artist profiles</h2>
-        <p class="muted">Review saved PollenForager master profiles, select which ones WASP should group, and apply them explicitly. Songs and albums are grouped in WASP's display only: original credits, track IDs, playlists, reactions, scanner hashes, and audio files remain unchanged. A collaboration credit can be added as an exact alias; no partial-name matching is used.</p>
-        <div class="form"><button class="btn ghost" id="pollenPreview" type="button">Load PollenForager profiles</button><button class="btn ghost" id="pollenReload" type="button">View applied mappings</button></div>
-        <div id="pollenMergeRows" class="pollen-merge-rows" aria-live="polite"></div>
+        <p class="muted">Choose a master artist, then search your WASP catalogue (local songs and cached HIVE peers) for artist credits to include. Exact names and collaborations only. No music, track IDs, playlist records or original credits are changed.</p>
+        <div class="form pollen-merge-toolbar">
+          <button class="btn ghost" id="pollenPreview" type="button">Load PollenForager profiles</button>
+          <button class="btn ghost" id="pollenReload" type="button">View applied mappings</button>
+          <label class="pollen-search-label" for="pollenMasterSearch">Search master artist
+            <input id="pollenMasterSearch" type="search" placeholder="Find a master artist…" autocomplete="off">
+          </label>
+        </div>
+        <div id="pollenMergeRows" class="pollen-master-grid" aria-label="Master artists"></div>
+        <div id="pollenMergeEditor" class="pollen-master-editor hidden">
+          <div id="pollenSelectedMaster" class="pollen-selected-master"></div>
+          <label for="pollenArtistSearch"><strong>Search artists to add under this master</strong></label>
+          <input id="pollenArtistSearch" type="search" placeholder="Search all indexed WASP / HIVE artists…" autocomplete="off" spellcheck="false">
+          <small class="muted">Results are indexed artists and exact collaboration credits, not tracks matched by partial artist names. You can add any result after reviewing its identity.</small>
+          <div id="pollenArtistResults" class="pollen-search-results" aria-live="polite"></div>
+          <h3>Artists grouped under this master</h3>
+          <div id="pollenSelectedAliases" class="pollen-selected-aliases" aria-live="polite"></div>
+        </div>
         <label class="pollen-toggle"><input type="checkbox" id="pollenMergeEnable"> Enable reviewed master-profile grouping in WASP</label>
         <div class="form"><button class="btn" id="pollenMergeApply" type="button">Apply selected profiles</button><button class="btn ghost" id="pollenMergeDisable" type="button">Disable grouping</button></div>
         <p id="pollenMergeStatus" role="status" aria-live="polite" class="muted"></p>
       </div>
-      <div class="card"><h2>Artist identity safety</h2><p class="muted">When PollenForager identifies multiple performers with the same name, WASP will not silently mix their biographies or pictures. Unresolved songs remain playable in the existing WASP catalogue; verified track separation requires matching identifiers or administrator approval.</p></div>
+      <div class="card"><h2>Identity safety</h2><p class="muted">Changes only affect catalogue presentation. Artists that share an identical credit such as “Kyla” cannot be reliably separated by name alone; review their songs before adding that name. Applied groupings can be disabled without deleting data.</p></div>
     </section>
 
     <!-- Storage: SHA-256 duplicate review and safe cleanup -->
@@ -885,7 +910,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.9.7"></script>
+<script type="module" src="/admin.js?v=18.9.7a"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -894,8 +919,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=18.9.7"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=18.9.7a"></script>
 
-<script type="module" src="/wasp-marque-admin.mjs?v=18.9.7"></script>
+<script type="module" src="/wasp-marque-admin.mjs?v=18.9.7a"></script>
 </body>
 </html>
