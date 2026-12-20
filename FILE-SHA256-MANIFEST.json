@@ -1,6 +1,6 @@
 {
-  "release": "v18.9.7b",
-  "baseline": "WASP",
+  "release": "v18.9.7c",
+  "baseline": "WASP v18.9.7b",
   "files": [
     {
       "path": ".env.example",
@@ -29,8 +29,8 @@
     },
     {
       "path": "PATCH-INSTRUCTIONS.md",
-      "sha256": "34545cfe6bca7e61b376eb7475833160876e026e981fe53ad946b0fc54e39761",
-      "size": 519
+      "sha256": "0ffe1fe30623469d3c251d37cc1b93b9ec00b95cef199a15fae97897705d10df",
+      "size": 914
     },
     {
       "path": "README-COMPOSE-FIX.txt",
@@ -86,11 +86,6 @@
       "path": "assets/buymeacoffee/bmc_qr.png",
       "sha256": "cc7e30088f53cdf76b93c5c5a02520bbdaa92dc44e55c0ce8aefad8d06f6844d",
       "size": 99469
-    },
-    {
-      "path": "docker-compose.yml",
-      "sha256": "5e6579e070de847488a21e955df7fa3610b885cc94ccc3753a21bf7f2999b30c",
-      "size": 5315
     },
     {
       "path": "docker/Caddyfile",
@@ -201,6 +196,11 @@
       "path": "docker/write-dev-vars.mjs",
       "sha256": "fd7470d541a8993d2f20bfe2ee3343cf42af408e12c418c641d20ccbdef90fde",
       "size": 1440
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "5e6579e070de847488a21e955df7fa3610b885cc94ccc3753a21bf7f2999b30c",
+      "size": 5315
     },
     {
       "path": "docs/V13-PEER-REACTION-CHARTS.md",
@@ -903,14 +903,19 @@
       "size": 4800
     },
     {
+      "path": "docs/V18-9-7C-WASP-MASTER-SEARCH.md",
+      "sha256": "e03243560890fc3ef93ca95b1af173152a1428f2d083089853eca5ee2176014c",
+      "size": 2867
+    },
+    {
       "path": "docs/WASP-QUICK-FACTS-PERIOD-FILTER-HOTFIX.md",
       "sha256": "945300f0fd9bd60e802c472b435e9108e3e5736879b51b425657a5a302941afd",
       "size": 3787
     },
     {
       "path": "package.json",
-      "sha256": "7e5cb55ecbe07e01c62aa515ed6d5ed5c5126d9e08705f82a45ba52948895d80",
-      "size": 768
+      "sha256": "0fb20058d8e53d0cf27b660184cccaff05b75cd2f865e949f3dc3e3929ef578c",
+      "size": 767
     },
     {
       "path": "pc/local-source.mjs",
@@ -929,13 +934,13 @@
     },
     {
       "path": "public/admin.html",
-      "sha256": "89d89f2df20c74ce74d186db38dc1488a2e8504335be19c55829e39d539648d2",
-      "size": 90781
+      "sha256": "423d413f5b5e84cf365e74399875a4bed3428912d2a37adeaaa4cf038af997b7",
+      "size": 91392
     },
     {
       "path": "public/admin.js",
-      "sha256": "b907e1ac6da14a52a23395aaa9f59a63baae9dc8dbe3e8d1ff5b8e95beae0150",
-      "size": 269520
+      "sha256": "7dbbf80366342ab2133015623a60c525327016b08bcda845bf0359fac4bab08d",
+      "size": 274981
     },
     {
       "path": "public/album-reactions.mjs",
@@ -944,7 +949,7 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "541919ea5fec9a3d26fbe38dc4753b5687bea54887cfcf92d1ba3ca0d6cf49d2",
+      "sha256": "cabdb702cde14592e5c52f862d23739b3293e9d27b7a4644c2ba7902dae23390",
       "size": 319586
     },
     {
@@ -1009,8 +1014,8 @@
     },
     {
       "path": "public/index.html",
-      "sha256": "0f1aecf0d7a7ce98a0bb166eea9209c2295f991018252d34e4e0a10b427da2a6",
-      "size": 16229
+      "sha256": "2c76b031e4fe0817adfb11c3f07be10cbc794ebde09dfec86554c4a1d583de7a",
+      "size": 16225
     },
     {
       "path": "public/listening-index.mjs",
@@ -1169,8 +1174,8 @@
     },
     {
       "path": "public/style.css",
-      "sha256": "72ac7761e97887989212b2aee0eb65dae7f94c8a12dc882a11bbad884b50c71e",
-      "size": 164399
+      "sha256": "cb5e8b40d551b17beb84b074e6b6d04b18dc75573b30106c8e1a1693798065ff",
+      "size": 165861
     },
     {
       "path": "public/telemetry-view.js",
@@ -1259,8 +1264,8 @@
     },
     {
       "path": "scripts/sync-version.mjs",
-      "sha256": "89bea97521def2ff29fb524d9a5d90918bb278b63ac0f97c08f9c1ed924d8946",
-      "size": 3026
+      "sha256": "c10456982e4d6e64b5aa9f418c295416cfa97b0df0a67889f945a8e38fd7e0a1",
+      "size": 3244
     },
     {
       "path": "scripts/wasp-zimaos-pool.sh",
@@ -1354,8 +1359,8 @@
     },
     {
       "path": "src/index.js",
-      "sha256": "fc309545d6f09dd3308207be0946151a0dfd2387511dc9d5b4dd9ce233597e84",
-      "size": 419602
+      "sha256": "ac746d2ac7c3372a5b8fbbf372593bc5467c695a659fddad100d7d672c2494d3",
+      "size": 420387
     },
     {
       "path": "src/metadata-bank.js",
@@ -1364,8 +1369,8 @@
     },
     {
       "path": "src/mobile-bridge.js",
-      "sha256": "5e158f9889b2bb2fd01dfc9b2741b4f6c8d6181082a29e910d6e993eff45de6e",
-      "size": 52308
+      "sha256": "d02c72f42d24ffc249ad8c259d92f77976adc7cc7c64d479f2788812226ee471",
+      "size": 52309
     },
     {
       "path": "src/mobile-federation.js",
@@ -1419,8 +1424,8 @@
     },
     {
       "path": "src/release-docs.js",
-      "sha256": "4ffd1caff4545a2bcc0a4eebbdc83267991529d83790d71ec236226cfddadba6",
-      "size": 534941
+      "sha256": "025e054aee0266522f8e7b488f4d5193fd824ff30fc55fdbf802de226f17f45f",
+      "size": 537901
     },
     {
       "path": "src/release-updates.js",
@@ -1441,6 +1446,11 @@
       "path": "src/telemetry.js",
       "sha256": "820f59d729d99f96a97734398ed77dac643ab401b588e30cc0d9e352315d0f74",
       "size": 36097
+    },
+    {
+      "path": "src/wasp-master-create.js",
+      "sha256": "45e67c758e37aae21a1200af43d3b17f0a7f5b235203a0c74e349cdbd4cbe4c9",
+      "size": 1087
     },
     {
       "path": "tests/api_smoke.mjs",
@@ -2301,6 +2311,11 @@
       "path": "tests/v18_9_6a_artist_ui.test.mjs",
       "sha256": "35c62eddef802f661488ee61842b92c79f4d09a6943ce5abbd34bcb91fd93fdf",
       "size": 3165
+    },
+    {
+      "path": "tests/v18_9_7c_wasp_master_create.test.mjs",
+      "sha256": "5fa427979a91c4407fcfa099b234eb788b9a696f6c1180027574280f7edc07ca",
+      "size": 3574
     },
     {
       "path": "tests/v18_features.test.mjs",

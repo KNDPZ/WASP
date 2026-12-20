@@ -1,10 +1,13 @@
-# WASP v18.3.0b changes-only patch
+# WASP v18.9.7c — Direct GitHub upload (no PowerShell)
 
-Apply ONLY to the exact unmodified v18.3.0a source tree.
+**Baseline:** WASP v18.9.7b. Do not apply this changes-only ZIP to older versions.
 
-1. Back up the deployed source and persistent data.
-2. Extract this ZIP over the contents of the existing project folder (the folder with package.json), preserving paths.
-3. Do not delete Docker volumes or reset D1/R2.
-4. Rebuild/redeploy Test and verify hover styling before moving to Main or Docker.
+1. Download and extract `WASP-v18.9.7c-GITHUB-UPDATE-ROOT-READY.zip`.
+2. Upload the **contents** into the root of `KNDPZ/WASP`, preserving `public/`, `src/`, `tests/`, `docs/`, and `scripts/` paths.
+3. Commit the changed files and build/redeploy the server image in Portainer.
+4. Keep the current WASP state volume and all music folder mounts; do **not** delete the stack's volumes.
+5. Verify `/api/version` reports `18.9.7c`, then hard refresh and check `/admin#merge`.
 
-This patch contains only changed/added project files. PATCH-INSTRUCTIONS.md is informational and not part of the project.
+Using GitHub's web uploader, preserve the subfolder paths; a flattened upload into repository root will not work. A GitHub commit alone does not replace an already-running local Docker image.
+
+This hotfix changes no music files, cache or database schema. Existing artist grouping remains reversible.

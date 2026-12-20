@@ -27,6 +27,12 @@ update('src/index.js',(before)=>{
  return before.replace(pattern,`const BUILD_VERSION = "${version}";\nconst BUILD_LABEL = "${label}";`);
 });
 
+update('src/mobile-bridge.js',(before)=>{
+ const pattern=/^const WASP_VERSION = ['"][^'"\r\n]+['"];?/m;
+ if(!pattern.test(before))return null;
+ return before.replace(pattern,`const WASP_VERSION = '${version}';`);
+});
+
 update('public/index.html',(before)=>{
  const start=before.indexOf('id="sidebarRelease"');
  const stop=before.indexOf('id="sidebarCredits"',start);

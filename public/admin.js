@@ -3147,15 +3147,96 @@ async function loadMergeManager(){
  })().finally(()=>{pollenMergePending=null;});
  return pollenMergePending;
 }
-$('#waspCreateMaster').onclick=()=>{
- const name=$('#waspNewMasterName').value.trim();
- if(!name||name.length>200){pollenMergeMessage.textContent='Enter a valid master artist name.';return;}
- if(pollenMergePreview.some(g=>pollenAliasKey(g.master_name)===pollenAliasKey(name))){pollenMergeMessage.textContent='That master already exists.';return;}
- const id='wasp_'+crypto.randomUUID().replace(/-/g,'');
- const g={master_artist_id:id,master_name:name,primary_wasp_name:name,wasp_aliases:[name],manual:true};
- pollenMergePreview.push(g);pollenMergeChosen.add(id);pollenSelectedMasterId=id;
- $('#waspNewMasterName').value='';pollenMergeRender();
- pollenMergeMessage.textContent='WASP master created in this editor. Search and add artist credits, then Apply selected profiles to save.';
+// v18.9.7c — catalogue-backed WASP-only master creation, saved immediately.
+// Search reads the existing cached catalogue, never initiates a fresh scan.
+let waspMasterMatches=[],waspMasterChosen=null,waspMasterActive=-1,waspMasterTimer=null,waspMasterAbort=null;
+const waspMasterInput=$('#waspNewMasterName'),waspMasterList=$('#waspMasterSuggestions'),waspMasterHint=$('#waspMasterHint');
+function waspMasterClose(){
+ waspMasterList.classList.add('hidden');waspMasterInput.setAttribute('aria-expanded','false');
+ waspMasterInput.removeAttribute('aria-activedescendant');
+}
+function waspMasterRenderMatches(){
+ if(!waspMasterMatches.length){waspMasterClose();return;}
+ waspMasterList.innerHTML=waspMasterMatches.slice(0,12).map((entry,i)=>`<button type="button" class="wasp-master-suggestion${i===waspMasterActive?' is-active':''}" role="option" id="wasp-master-result-${i}" data-wasp-master-result="${i}" aria-selected="${i===waspMasterActive}">
+   <img src="${pollenText(pollenSafeArt(entry.name))}" alt="" loading="lazy">
+   <span class="wasp-master-match-name"><strong>${pollenText(entry.name)}</strong><small class="muted">${Number(entry.local_songs||0).toLocaleString()} local · ${Number(entry.peer_songs||0).toLocaleString()} cached peer songs</small></span>
+ </button>`).join('');
+ waspMasterList.classList.remove('hidden');waspMasterInput.setAttribute('aria-expanded','true');
+ if(waspMasterActive>=0)waspMasterInput.setAttribute('aria-activedescendant','wasp-master-result-'+waspMasterActive);
+ else waspMasterInput.removeAttribute('aria-activedescendant');
+}
+function waspMasterPick(index){
+ const entry=waspMasterMatches[index];if(!entry)return;
+ waspMasterChosen=entry.name;waspMasterInput.value=entry.name;
+ waspMasterHint.textContent=`Selected WASP artist: ${entry.name}. Click Create master to save it, or edit the name to search again.`;
+ clearTimeout(waspMasterTimer);if(waspMasterAbort)waspMasterAbort.abort();
+ waspMasterMatches=[];waspMasterActive=-1;waspMasterClose();
+}
+async function waspMasterSearch(){
+ const q=waspMasterInput.value.trim();
+ if(waspMasterAbort)waspMasterAbort.abort();
+ waspMasterMatches=[];waspMasterActive=-1;
+ if(q.length<2){waspMasterClose();waspMasterHint.textContent='Type at least 2 characters to search the WASP artist catalogue.';return;}
+ const controller=new AbortController();waspMasterAbort=controller;
+ waspMasterHint.textContent='Searching saved local and HIVE artists…';
+ try{
+   const r=await fetch('/api/bioscrapper/admin/artist-search?q='+encodeURIComponent(q),{signal:controller.signal,cache:'no-store'});
+   const d=await r.json();if(!r.ok)throw Error(d.error||'Artist search failed');
+   if(waspMasterAbort!==controller)return;
+   waspMasterMatches=Array.isArray(d.items)?d.items.slice(0,12):[];
+   waspMasterHint.textContent=waspMasterMatches.length?`${waspMasterMatches.length} matching artist${waspMasterMatches.length===1?'':'s'}. Click a result to select it.`:'No matching indexed artists. You can still create a custom master name.';
+   waspMasterRenderMatches();
+ }catch(e){if(e.name!=='AbortError'&&waspMasterAbort===controller){waspMasterClose();waspMasterHint.textContent='Catalogue lookup unavailable: '+e.message;}}
+}
+waspMasterInput.addEventListener('input',()=>{
+ waspMasterChosen=null;clearTimeout(waspMasterTimer);
+ if(waspMasterAbort)waspMasterAbort.abort();
+ waspMasterMatches=[];waspMasterClose();
+ waspMasterTimer=setTimeout(()=>void waspMasterSearch(),250);
+});
+waspMasterInput.addEventListener('focus',()=>{
+ if(waspMasterInput.value.trim().length>=2&&!waspMasterChosen){clearTimeout(waspMasterTimer);waspMasterTimer=setTimeout(()=>void waspMasterSearch(),170);}
+});
+waspMasterInput.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){waspMasterClose();return;}
+ if((e.key==='ArrowDown'||e.key==='ArrowUp')&&waspMasterMatches.length){
+   e.preventDefault();const n=waspMasterMatches.length;
+   waspMasterActive=e.key==='ArrowDown'?(waspMasterActive+1)%n:(waspMasterActive+n-1)%n;waspMasterRenderMatches();return;
+ }
+ if(e.key==='Enter'){
+   e.preventDefault();if(waspMasterMatches.length)waspMasterPick(Math.max(waspMasterActive,0));
+   else $('#waspCreateMaster').click();
+ }
+});
+waspMasterList.addEventListener('click',e=>{
+ const hit=e.target.closest('[data-wasp-master-result]');if(hit)waspMasterPick(Number(hit.dataset.waspMasterResult));
+});
+waspMasterInput.addEventListener('blur',()=>setTimeout(waspMasterClose,150));
+$('#waspCreateMaster').onclick=async()=>{
+ if(pollenMergePending)await pollenMergePending;
+ const name=waspMasterInput.value.trim();
+ if(!name||name.length>200){pollenMergeMessage.textContent='Enter or select a valid artist name.';return;}
+ const already=pollenMergePreview.find(g=>pollenAliasKey(g.master_name)===pollenAliasKey(name));
+ if(already){
+   pollenSelectedMasterId=already.master_artist_id;$('#pollenMasterSearch').value='';pollenMergeRender();
+   pollenMergeMessage.textContent='This master already exists. Selected it for editing below.';
+   $('#pollenMergeEditor').scrollIntoView({behavior:'smooth',block:'nearest'});return;
+ }
+ clearTimeout(waspMasterTimer);if(waspMasterAbort)waspMasterAbort.abort();
+ const button=$('#waspCreateMaster');button.disabled=true;
+ pollenMergeMessage.textContent='Creating and saving master artist…';
+ try{
+   const r=await post('/api/bioscrapper/admin/master-create',{name,source_artist:waspMasterChosen||name},'POST');
+   const d=await r.json();if(!r.ok)throw Error(d.error||'Could not create master');
+   const g=d.item;
+   if(!pollenGroup(g.master_artist_id))pollenMergePreview.push(g);
+   pollenMergeChosen.add(g.master_artist_id);pollenSelectedMasterId=g.master_artist_id;
+   $('#pollenMasterSearch').value='';waspMasterInput.value='';waspMasterChosen=null;
+   waspMasterMatches=[];waspMasterClose();pollenMergeRender();
+   pollenMergeMessage.textContent=`Saved WASP-only master “${g.master_name}”. Add other artists below. ${d.enabled?'Grouping is already enabled.':'To show grouped artists in the web player, check Enable grouping and click Apply selected profiles.'}`;
+   $('#pollenMergeEditor').scrollIntoView({behavior:'smooth',block:'nearest'});
+ }catch(e){pollenMergeMessage.textContent='Master creation failed: '+e.message;}
+ finally{button.disabled=false;}
 };
 $('#pollenPreview').onclick=pollenLoadRemote;
 $('#pollenReload').onclick=pollenLoadApplied;

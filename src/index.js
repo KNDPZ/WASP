@@ -1,6 +1,7 @@
 import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
 import {normalizePollenGroups,selectApprovedPollenGroups,findMasterGroup} from './pollen-merge.js';
 import {mergeArtistSearchResults} from './artist-merge-search.js';
+import {prepareWaspMaster} from './wasp-master-create.js';
 import {localInteractionExport} from './peer-interaction-export.js';
 import {deezerPlaylist,deezerPlaylistId,deezerSearchPlaylists} from './deezer-playlists.js';
 import {ensureAdminOperations, startAdminOperation, finishAdminOperation, clearAdminLog, readAdminLog, parseAdminCursor, readAdminProcesses} from './admin-operations.js';
@@ -29,8 +30,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.9.7b";
-const BUILD_LABEL = "Independent Masters & Shared Galleries";
+const BUILD_VERSION = "18.9.7c";
+const BUILD_LABEL = "WASP-Only Master Artist Search & Save";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2387,6 +2388,16 @@ async function api(req, env, url, ctx) {
     // table, so artist pages continue to work when PollenForager is temporarily down.
     if(path==='/api/bioscrapper/merges' && m==='GET')
       return json({enabled:mergesEnabled,items:mergesEnabled?approvedGroups:[]},200,{'cache-control':'private,no-store'});
+    if(path==='/api/bioscrapper/admin/master-create' && m==='POST'){
+      // Save WASP-only masters immediately: the old editor discarded drafts on refresh.
+      const body=await req.json().catch(()=>null);
+      let created;
+      try{created=prepareWaspMaster(approvedGroups,body,'wasp_'+crypto.randomUUID().replace(/-/g,''));}
+      catch(e){return json({error:String(e.message).slice(0,180)},422);}
+      await DB.prepare("INSERT INTO settings(key,value) VALUES('pollen_merge_groups',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+        .bind(JSON.stringify(created.items)).run();
+      return json({ok:true,saved:true,item:created.item,enabled:mergesEnabled},201,{'cache-control':'private,no-store'});
+    }
     if(path==='/api/bioscrapper/admin/artist-search' && m==='GET'){
       const q=String(url.searchParams.get('q')||'').normalize('NFKC').trim().slice(0,100);
       if(q.length<2)return json({items:[],query:q},200,{'cache-control':'private,no-store'});

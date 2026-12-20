@@ -1892,3 +1892,18 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 @media(max-width:1090px){.pollen-search-results,.pollen-selected-aliases{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.pollen-master-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pollen-search-results,.pollen-selected-aliases{grid-template-columns:1fr}.pollen-master-editor{padding:13px}}
 @media(max-width:430px){.pollen-master-grid{grid-template-columns:1fr}.pollen-master-avatar{width:120px;height:120px}}
+
+/* v18.9.7c — accessible, theme-compatible WASP-only master artist autocomplete. */
+.wasp-master-create{align-items:flex-end;flex-wrap:wrap;gap:12px;margin:14px 0}
+.wasp-master-find{position:relative;flex:1;max-width:580px;min-width:220px}
+.wasp-master-find>label{display:block;font-size:.87rem;margin-bottom:8px}
+.wasp-master-find>input{width:100%;box-sizing:border-box}
+.wasp-master-find>small{display:block;margin-top:6px}
+.wasp-master-suggest{position:absolute;top:calc(100% - 18px);left:0;right:0;z-index:140;max-height:335px;overflow-y:auto;padding:5px;background:var(--surface,#222);border:1px solid var(--line);border-radius:12px;box-shadow:0 15px 34px #0008}
+.wasp-master-suggest.hidden{display:none}
+.wasp-master-suggestion{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;border-radius:8px;padding:8px;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.wasp-master-suggestion:hover,.wasp-master-suggestion.is-active{background:rgba(175,216,105,.14);outline:1px solid var(--accent)}
+.wasp-master-suggestion img{width:48px;height:48px;flex-shrink:0;object-fit:cover;border-radius:50%;background:rgba(128,128,128,.2)}
+.wasp-master-match-name{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.wasp-master-match-name strong{font-size:.89rem}.wasp-master-match-name small{font-size:.73rem}
+@media(max-width:600px){.wasp-master-find{min-width:100%;max-width:100%}.wasp-master-suggest{max-height:260px}}

@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.7b">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7b">
+<link rel="stylesheet" href="/style.css?v=18.9.7c">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.7c">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -132,10 +132,16 @@
             <input id="pollenMasterSearch" type="search" placeholder="Find a master artist…" autocomplete="off">
           </label>
         </div>
-        <div class="form wasp-master-create"><label for="waspNewMasterName">Create a WASP-only master artist (PollenForager not required)
-          <input id="waspNewMasterName" type="text" maxlength="200" placeholder="New master artist name" autocomplete="off"></label>
-          <button class="btn ghost" id="waspCreateMaster" type="button">Create master</button></div>
-        <p class="muted">A WASP master starts empty. Add approved artist credits using the search below. One exact collaboration credit can belong to multiple masters.</p>
+        <div class="form wasp-master-create">
+          <div class="wasp-master-find">
+            <label for="waspNewMasterName">Create a WASP-only master artist (PollenForager not required)</label>
+            <input id="waspNewMasterName" type="search" maxlength="200" placeholder="Search indexed artists, e.g. AC/DC" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="waspMasterSuggestions">
+            <div id="waspMasterSuggestions" class="wasp-master-suggest hidden" role="listbox" aria-label="Matching WASP artists"></div>
+            <small id="waspMasterHint" class="muted">Type at least 2 characters. Select a catalogue artist or enter a custom master name.</small>
+          </div>
+          <button class="btn ghost" id="waspCreateMaster" type="button">Create master</button>
+        </div>
+        <p class="muted">Master profiles are saved on this WASP server. Select a matching artist to preserve its original exact credit and artwork. Add other credits below; approved grouping can be enabled separately. One exact collaboration credit can belong to multiple masters.</p>
         <div id="pollenMergeRows" class="pollen-master-grid" aria-label="Master artists"></div>
         <div id="pollenMergeEditor" class="pollen-master-editor hidden">
           <div id="pollenSelectedMaster" class="pollen-selected-master"></div>
@@ -918,7 +924,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.9.7b"></script>
+<script type="module" src="/admin.js?v=18.9.7c"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -927,8 +933,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=18.9.7b"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=18.9.7c"></script>
 
-<script type="module" src="/wasp-marque-admin.mjs?v=18.9.7b"></script>
+<script type="module" src="/wasp-marque-admin.mjs?v=18.9.7c"></script>
 </body>
 </html>
