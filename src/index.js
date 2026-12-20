@@ -27,8 +27,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.9.6";
-const BUILD_LABEL = "Optional BioScrapper Artist Enrichment";
+const BUILD_VERSION = "18.9.6a";
+const BUILD_LABEL = "BioScrapper Settings & Artist UI Refinements";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2369,27 +2369,35 @@ async function api(req, env, url, ctx) {
   if(path.startsWith('/api/bioscrapper/') || path==='/api/artist-enrichment'){
     const adminRoute=path.startsWith('/api/bioscrapper/admin');
     if(adminRoute && (await sessionInfo(req,env))?.role!=='admin')return json({error:'Administrator required'},403);
-    const read=await DB.prepare("SELECT key,value FROM settings WHERE key IN ('bioscrapper_enabled','bioscrapper_url','bioscrapper_priority')").all();
+    const read=await DB.prepare("SELECT key,value FROM settings WHERE key IN ('bioscrapper_enabled','bioscrapper_url','bioscrapper_priority','bioscrapper_read_key')").all();
     const settings=Object.fromEntries((read.results||[]).map(row=>[row.key,row.value]));
     const enabled=settings.bioscrapper_enabled==='1';
     const baseValue=settings.bioscrapper_url||String(env.BIOSCRAPPER_URL||'');
-    const key=String(env.BIOSCRAPPER_API_KEY||'');
+    // A saved per-instance credential takes precedence over legacy environment secrets.
+    // This key is never returned by the admin API, echoed into HTML, or logged.
+    const key=String(settings.bioscrapper_read_key||env.BIOSCRAPPER_API_KEY||'');
     let base='';try{base=validBioBase(baseValue);}catch{}
     const priority=settings.bioscrapper_priority==='wasp'?'wasp':'bioscrapper';
-    if(path==='/api/bioscrapper/admin/config' && m==='GET')return json({enabled,url:baseValue,priority,key_configured:!!key,has_url:!!base});
+    if(path==='/api/bioscrapper/admin/config' && m==='GET')return json({enabled,url:baseValue,priority,key_configured:!!key,has_url:!!base,key_source:settings.bioscrapper_read_key?'saved':key?'environment':'none'},200,{'cache-control':'no-store'});
     if(path==='/api/bioscrapper/admin/config' && m==='PUT'){
       const body=await req.json().catch(()=>null);
       if(!body||typeof body.enabled!=='boolean'||!['wasp','bioscrapper'].includes(body.priority))return json({error:'Invalid BioScrapper configuration'},400);
+      if(body.api_key!==undefined && (typeof body.api_key!=='string'||body.api_key.length>512||/[\x00-\x1f\x7f]/.test(body.api_key)))return json({error:'Invalid API key format'},422);
+      if(body.remove_api_key&&body.api_key)return json({error:'Cannot save and remove the key together'},422);
       let target='';try{target=validBioBase(String(body.url||''));}catch(e){return json({error:e.message},422);}
-      await DB.batch([
+      const updates=[
         DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.enabled?'1':'0'),
         DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_url',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(target),
         DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_priority',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.priority)
-      ]);
-      return json({ok:true,enabled:body.enabled,url:target,priority:body.priority,key_configured:!!key});
+      ];
+      if(body.remove_api_key===true) updates.push(DB.prepare("DELETE FROM settings WHERE key='bioscrapper_read_key'"));
+      else if(body.api_key)updates.push(DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_read_key',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.api_key.trim()));
+      await DB.batch(updates);
+      const effectiveKey=body.remove_api_key?String(env.BIOSCRAPPER_API_KEY||''):(body.api_key?.trim()||key);
+      return json({ok:true,enabled:body.enabled,url:target,priority:body.priority,key_configured:!!effectiveKey},200,{'cache-control':'no-store'});
     }
     if(path==='/api/bioscrapper/admin/test' && m==='GET'){
-      if(!base||!key)return json({ok:false,reason:!base?'Set BioScrapper URL first':'Configure BIOSCRAPPER_API_KEY as a server secret'});
+      if(!base||!key)return json({ok:false,reason:!base?'Set BioScrapper URL first':'Save the BioScrapper API key in Admin settings'});
       try{
         const test=await readBioSnapshot({base,key,name:'__bioscrapper_connection_test__'});
         return json({ok:true,service:'BioScrapper',status:test.status});
@@ -2404,13 +2412,15 @@ async function api(req, env, url, ctx) {
     }
     if(path==='/api/bioscrapper/tagged' && m==='GET'){
       const tag=clean(url.searchParams.get('tag'),120);
-      if(!tag||!enabled||!base||!key)return json({items:[]});
+      const limit=Math.max(1,Math.min(60,Number(url.searchParams.get('limit'))||60));
+      const offset=Math.max(0,Math.min(1000000,Number(url.searchParams.get('offset'))||0));
+      if(!tag||!enabled||!base||!key)return json({items:[],total:0,limit,offset});
       try{
-        const remote=new URL('/api/public/artists?tag='+encodeURIComponent(tag)+'&limit=60',base);
+        const remote=new URL('/api/public/artists?tag='+encodeURIComponent(tag)+'&limit='+limit+'&offset='+offset,base);
         const response=await fetch(remote,{signal:AbortSignal.timeout(5000),redirect:'manual',cache:'no-store'});
         if(!response.ok)return json({items:[]});
         const result=await response.json();
-        return json({items:(Array.isArray(result.items)?result.items:[]).map(x=>({name:clean(x.name,200)})).filter(x=>x.name)});
+        return json({items:(Array.isArray(result.items)?result.items:[]).map(x=>({name:clean(x.name,200)})).filter(x=>x.name),total:Math.max(0,Number(result.total)||0),limit,offset});
       }catch{return json({items:[]});}
     }
     if(path==='/api/bioscrapper/photo' && m==='GET'){

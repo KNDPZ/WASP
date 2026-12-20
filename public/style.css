@@ -1825,3 +1825,36 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .bioscrapper-gallery-credit{text-align:right;padding:4px 15px 10px;background:#101110;font-size:.75rem}
 .bioscrapper-gallery-credit a{color:#c6eb87}
 @media(max-width:600px){.bioscrapper-gallery-thumbnails button{flex-basis:48px;height:48px}.bioscrapper-gallery-arrow{width:36px;height:36px;font-size:1.8rem}.bioscrapper-gallery-heading{padding:8px 11px}}
+
+/* v18.9.6a — Artist navigation, gallery stability, full biography */
+.bio-key-line{display:flex;gap:8px;width:100%;align-items:stretch}
+.bio-key-line input{flex:1;min-width:0}
+.bio-remove-key{font-size:12px;display:flex;align-items:center;gap:8px}
+.artist-search-host{position:relative;flex:1;min-width:180px;max-width:420px;z-index:30}
+.artist-search-host>#q{display:block;width:100%;max-width:none}
+.artist-quick-results{position:absolute;left:0;right:0;top:calc(100% + 5px);padding:7px;background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:14px;max-height:min(65vh,520px);overflow-y:auto;box-shadow:0 18px 34px rgba(0,0,0,.45);transform-origin:top;animation:artist-quick-enter .19s ease-out both}
+.artist-quick-results[hidden]{display:none}
+@keyframes artist-quick-enter{from{opacity:0;transform:translateY(-8px) scaleY(.96)}to{opacity:1;transform:translateY(0) scaleY(1)}}
+.artist-quick-item{display:flex;align-items:center;gap:12px;text-decoration:none;padding:8px 10px;border-radius:10px;color:var(--text);min-height:60px}
+.artist-quick-item:hover,.artist-quick-item.active,.artist-quick-item:focus-visible{background:var(--bg);outline:1px solid var(--accent)}
+.artist-quick-item>.art{flex:0 0 48px;width:48px;height:48px;overflow:hidden}
+.artist-quick-item>.art img{width:100%;height:100%;object-fit:cover}
+.artist-quick-item b,.artist-quick-item small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist-quick-item small,.artist-quick-empty{font-size:12px;color:var(--muted)}
+.artist-quick-empty{padding:12px}
+.artist-hero-details .apanel>.bio{max-width:none;width:100%;box-sizing:border-box;overflow-wrap:anywhere;line-height:1.65}
+.bioscrapper-dialog{width:min(1050px,96vw);max-width:96vw;height:min(790px,92dvh);max-height:92dvh;box-sizing:border-box}
+.bioscrapper-gallery-layout{height:100%;max-height:100%;min-height:0}
+.bioscrapper-gallery-heading{flex:none;min-height:46px;box-sizing:border-box}
+.bioscrapper-gallery-stage{flex:1 1 0;min-height:0;height:0;background:rgba(16,19,18,.33)}
+.bioscrapper-gallery-main{display:block;max-width:calc(100% - 136px);max-height:100%;width:auto;height:auto;object-fit:contain;flex:none;min-width:0}
+.bioscrapper-gallery-arrow{position:absolute;top:0;bottom:0;transform:none;width:clamp(48px,8vw,84px);height:100%;border:0;border-radius:0;background:rgba(15,20,18,.12);color:var(--text,#fff);font-size:2.3rem;transition:background .15s ease,opacity .15s ease;opacity:.68}
+.bioscrapper-gallery-arrow:hover,.bioscrapper-gallery-arrow:focus-visible{background:rgba(22,30,26,.36);opacity:1;outline:1px solid var(--accent)}
+.bioscrapper-gallery-arrow[data-bioscrapper-prev]{left:0}
+.bioscrapper-gallery-arrow[data-bioscrapper-next]{right:0}
+.bioscrapper-gallery-thumbnails{flex:0 0 auto;min-height:77px;max-height:91px;padding:9px 10px 12px;background:#101310;box-sizing:border-box}
+.bioscrapper-gallery-thumbnails button{flex:0 0 57px;height:57px}
+@media(max-width:600px){.artist-search-host{min-width:140px}.bioscrapper-dialog{height:min(700px,88dvh)}.bioscrapper-gallery-main{max-width:calc(100% - 98px)}.bioscrapper-gallery-arrow{width:48px}.bioscrapper-gallery-thumbnails{min-height:70px;max-height:80px}.bioscrapper-gallery-thumbnails button{flex-basis:50px;height:50px}}
+@media(prefers-reduced-motion:reduce){.artist-quick-results{animation:none}.bioscrapper-gallery-arrow{transition:none}}
+
+.artist-tag-pager{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:14px;margin:24px 0}.artist-tag-pager a[aria-disabled=true]{opacity:.35;pointer-events:none}

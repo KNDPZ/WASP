@@ -4,7 +4,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.6';
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.6a';
 import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.2";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
@@ -1183,7 +1183,7 @@ function renderPage() {
     })();return;
   }
   if (a === "home") { renderNav(""); renderSub("", null); landing($("#list")); markRows(); return; }
-  const tab = a === "artist" || a === "similar" ? "artists" : a === "playlist" ? "playlists" : a === "album" ? "recent" : has(TABS, a) ? a : "recent";
+  const tab = a === "artist" || a === "similar" || a === "tag" ? "artists" : a === "playlist" ? "playlists" : a === "album" ? "recent" : has(TABS, a) ? a : "recent";
   const sm = SUBMAPS[tab];
   const head = arg.split("/")[0];
   const sub = !sm ? null : a === "album" ? "albums" : has(sm.items, head) ? head : sm.def;
@@ -1211,6 +1211,7 @@ function renderPage() {
   }
   if (a === "artist") { const parts=arg.split("/"); artistPage(el,dec(parts[0]),parts[1]==="discography"); }
   else if (a === "similar") similarPage(el, dec(arg));
+  else if (a === "tag") {const [tag,...parts]=arg.split('/');void tagPage(el,dec(tag),Math.max(1,Number(parts[0])||1));}
   else if (a === "playlist") playlistPage(el, dec(arg));
   else if (a === "album") albumPage(el, ...arg.split("/").map(dec));
   else if (tab === "recent") {
@@ -1852,7 +1853,8 @@ function initArtistListSort(){
     '<select id="artistListSortMode" aria-label="Sort artists by"><option value="name">Name</option><option value="songs">Songs</option></select>'+
     '<button type="button" id="artistListSortReverse" aria-label="Reverse artist sort" aria-pressed="false" title="Reverse artist sort">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></svg></button>';
-  search.insertAdjacentElement('afterend',controls);
+  const host=search.closest('.artist-search-host');
+  (host||search).insertAdjacentElement('afterend',controls);
   controls.querySelector('#artistListSortMode').addEventListener('change',event=>{
     artistListSortMode=event.target.value==='songs'?'songs':'name';
     if(parse().a==='artists')render();
@@ -2179,7 +2181,7 @@ function openBioGallery(index=0){
   let dialog=document.getElementById('bioscrapperGalleryDialog');
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='bioscrapperGalleryDialog';dialog.className='bioscrapper-dialog';
-    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image">‹</button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image">›</button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div><div class="bioscrapper-gallery-credit"></div></div>`;
+    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image">‹</button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image">›</button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div></div>`;
     document.body.append(dialog);
     dialog.addEventListener('click',event=>{
       if(event.target===dialog||event.target.closest('[data-bioscrapper-close]'))dialog.close();
@@ -2200,21 +2202,39 @@ function renderBioGallery(){
   const thumbs=dialog.querySelector('.bioscrapper-gallery-thumbnails');
   thumbs.innerHTML=galleryDialogItems.map((item,i)=>`<button type="button" data-bioscrapper-photo="${i}" class="${i===galleryDialogIndex?'selected':''}" aria-label="View image ${i+1}"><img src="${esc(item.url)}" loading="lazy" alt=""></button>`).join('');
   thumbs.querySelector('.selected')?.scrollIntoView({inline:'nearest',block:'nearest'});
-  const credit=dialog.querySelector('.bioscrapper-gallery-credit');credit.replaceChildren();
-  if(/^https:\/\//.test(chosen.source_url||'')){
-    const a=document.createElement('a');a.href=chosen.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Original image page';credit.append(a);
-  }
+  // Photos remain locally proxied; the full source link is intentionally hidden.
+}
+async function fetchArtistsByTag(tag,{limit=9,offset=0}={}){
+  const res=await fetch('/api/bioscrapper/tagged?tag='+encodeURIComponent(tag)+'&limit='+limit+'&offset='+offset,{signal:AbortSignal.timeout(6500),cache:'no-store'});
+  if(!res.ok)throw Error('BioScrapper tag lookup unavailable');
+  const data=await res.json();return {items:(Array.isArray(data.items)?data.items:[]).filter(x=>x&&typeof x.name==='string'&&x.name),total:Math.max(0,Number(data.total)||0)};
 }
 async function loadArtistsByTag(tag){
-  if(!artistView)return;
-  const panel=document.getElementById('apanel');panel.textContent='Finding scraped artists with this tag…';
+  const current=artistView;if(!current)return;
+  const panel=document.getElementById('apanel');if(!panel)return;
+  panel.textContent='Finding scraped artists with this tag…';
   try{
-    const res=await fetch('/api/bioscrapper/tagged?tag='+encodeURIComponent(tag),{signal:AbortSignal.timeout(6000)});
-    const data=await res.json();if(!res.ok)throw Error('Unavailable');
-    if(!artistView||artistView.tab!=='tags')return;
+    const {items,total}=await fetchArtistsByTag(tag,{limit:9});
+    if(artistView!==current||current.tab!=='tags'||!panel.isConnected)return;
+    const more=total>9;
     panel.innerHTML=`<button class="pill" type="button" data-artist-tags-back>← All tags</button><h3>${esc(tag)}</h3>`+
-      ((data.items||[]).length?`<div class="bioscrapper-tagged-list">${data.items.map(item=>`<a href="#artist/${enc(item.name)}">${esc(item.name)}</a>`).join('')}</div>`:'<p class="muted">No other scraped artist with this tag is available.</p>');
-  }catch{panel.innerHTML='<p class="muted">Unable to load saved tag matches.</p>';}
+      (items.length?`<div class="artist-hero-similar" aria-label="Artists tagged ${esc(tag)}">${items.map(s=>simTile(s)).join('')}${more?`<a class="simtile artist-similar-more" href="#tag/${enc(tag)}"><span class="art round dots" aria-hidden="true">•••</span><b>Show more</b><span class="muted">${total-9} more</span></a>`:''}</div>`:'<p class="muted">No scraped artist with this tag is available.</p>');
+  }catch{if(panel.isConnected)panel.innerHTML='<p class="muted">Unable to load saved tag matches.</p>';}
+}
+async function tagPage(el,tag,page=1){
+  noView();renderNav('artists');
+  const back=`<a class="back" href="#artists">← All artists</a>`;
+  el.innerHTML=`${back}<h1>Artists tagged ${esc(tag)}</h1><p class="muted">Loading…</p>`;
+  try{
+    const offset=(page-1)*60;
+    const {items,total}=await fetchArtistsByTag(tag,{limit:60,offset});
+    const parsed=parse(),parts=parsed.arg.split('/');
+    if(parsed.a!=='tag'||dec(parts[0])!==tag||Math.max(1,Number(parts[1])||1)!==page)return;
+    const maxPage=Math.max(1,Math.ceil(total/60));
+    const paging=maxPage>1?`<nav class="artist-tag-pager" aria-label="Tag results pages"><a class="pill" href="#tag/${enc(tag)}/${page-1}" ${page<=1?'aria-disabled="true" tabindex="-1"':''}>Previous</a><span>Page ${page} of ${maxPage}</span><a class="pill" href="#tag/${enc(tag)}/${page+1}" ${page>=maxPage?'aria-disabled="true" tabindex="-1"':''}>Next</a></nav>`:'';
+    el.innerHTML=`${back}<h1>Artists tagged ${esc(tag)}</h1><p class="muted">${plural(total,'scraped artist')} · Available WASP artists open their artist pages.</p>`+
+      (items.length?`<div class="grid">${items.map(item=>simTile(item,true)).join('')}</div>${paging}`:empty('No scraped artists on this page.'));
+  }catch{if(parse().a==='tag')el.innerHTML=`${back}<h1>Artists tagged ${esc(tag)}</h1>`+empty('Unable to load tag matches.');}
 }
 function artistPage(el, name) {
   const full=arguments[2]===true;
@@ -3729,15 +3749,47 @@ function scheduleSearch(){
   if(!query){commitSearch();return;}
   searchRenderTimer=setTimeout(()=>{searchRenderTimer=null;if(parse().a!=="request")render();},SEARCH_RENDER_DELAY_MS);
 }
+// Artist-page quick navigation. Does not re-render the artist page while typing.
+const quickResults=document.getElementById('artistQuickResults');
+let quickMatches=[],quickActive=0;
+function artistQuickContext(){return parse().a==='artist';}
+function hideArtistQuick(){quickResults.hidden=true;quickResults.innerHTML='';quickMatches=[];$('#q').setAttribute('aria-expanded','false');}
+function drawArtistQuick(){
+  if(!artistQuickContext()||!$('#q').value.trim()){hideArtistQuick();return;}
+  const text=artistIdentity($('#q').value.trim());
+  const visible=getSearchIndex().visibleArtistKeys;
+  quickMatches=getArtistIndex().alphabetical.filter(x=>artistIdentity(x.name).includes(text)&&visible.has(artistIdentity(x.name))).sort((a,b)=>{
+    const ax=artistIdentity(a.name),bx=artistIdentity(b.name);
+    return Number(bx===text)-Number(ax===text)||Number(bx.startsWith(text))-Number(ax.startsWith(text))||a.name.localeCompare(b.name);
+  }).slice(0,8);
+  quickActive=Math.min(quickActive,Math.max(0,quickMatches.length-1));
+  quickResults.innerHTML=quickMatches.length?quickMatches.map((item,i)=>`<a class="artist-quick-item${i===quickActive?' active':''}" href="#artist/${enc(item.name)}" data-artist-quick="${esc(item.name)}" role="option" aria-selected="${i===quickActive}"><span class="art round"><img src="${esc(artistArt(item.name))}" alt="" loading="lazy"></span><span><b>${esc(item.name)}</b><small>${plural(item.songs||item.tracks?.length||0,'song')}</small></span></a>`).join(''):'<p class="artist-quick-empty">No matching artists</p>';
+  quickResults.hidden=false;$('#q').setAttribute('aria-expanded','true');
+}
+function chooseArtistQuick(index=quickActive){
+  const match=quickMatches[index];if(!match)return false;
+  hideArtistQuick();cancelScheduledSearch();$('#q').value='';query='';location.hash='#artist/'+enc(match.name);return true;
+}
+quickResults.addEventListener('click',event=>{
+  const item=event.target.closest('[data-artist-quick]');if(!item)return;
+  event.preventDefault();const name=item.dataset.artistQuick;const idx=quickMatches.findIndex(x=>x.name===name);chooseArtistQuick(idx);
+});
+document.addEventListener('click',event=>{if(!event.target.closest('.artist-search-host'))hideArtistQuick();});
+window.addEventListener('hashchange',hideArtistQuick);
 $("#q").addEventListener("input", (e) => {
   query=e.target.value.trim().toLowerCase();
-  if(!e.isComposing)scheduleSearch();
+  if(!e.isComposing){if(artistQuickContext()){cancelScheduledSearch();quickActive=0;drawArtistQuick();}else scheduleSearch();}
 });
 $("#q").addEventListener("compositionend",(e)=>{
-  query=e.target.value.trim().toLowerCase();scheduleSearch();
+  query=e.target.value.trim().toLowerCase();if(artistQuickContext()){quickActive=0;drawArtistQuick();}else scheduleSearch();
 });
 $("#q").addEventListener("keydown",(e)=>{
-  if(e.key==="Enter"){e.preventDefault();query=e.currentTarget.value.trim().toLowerCase();commitSearch();}
+  if(artistQuickContext()&&['ArrowDown','ArrowUp','Escape','Enter'].includes(e.key)){
+    if(e.key==='Escape'){hideArtistQuick();return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(quickResults.hidden)drawArtistQuick();quickActive=(quickActive+(e.key==='ArrowDown'?1:-1)+Math.max(1,quickMatches.length))%Math.max(1,quickMatches.length);drawArtistQuick();return;}
+    if(e.key==='Enter'){e.preventDefault();if(quickResults.hidden)drawArtistQuick();chooseArtistQuick();return;}
+  }
+  if(e.key==="Enter"){e.preventDefault();query=e.currentTarget.value.trim().toLowerCase();hideArtistQuick();commitSearch();}
 });
 $("#pp").addEventListener("click", () => {
   if(resumeRestoredPlayback())return;

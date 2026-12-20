@@ -2991,13 +2991,16 @@ async function loadBioSettings(){
  const status=$('#bioStatus');
  try{const r=await fetch('/api/bioscrapper/admin/config',{cache:'no-store'});if(!r.ok)throw Error('Administrator login required');const cfg=await r.json();
    $('#bioEnable').checked=!!cfg.enabled;$('#bioServer').value=cfg.url||'';$('#bioPriority').value=cfg.priority||'bioscrapper';
-   status.textContent=cfg.key_configured?'Read API key configured on the server.':'Set BIOSCRAPPER_API_KEY as a server secret before enabling.';
+   $('#bioReadKey').value='';$('#bioRemoveKey').checked=false;
+   $('#bioKeyHint').textContent=cfg.key_configured?'Existing API key configured ('+(cfg.key_source==='saved'?'saved in WASP':'legacy environment')+'). Leave blank to retain it.':'No key saved yet. Paste the read-only key from BioScrapper → API Access.';
+   status.textContent=cfg.key_configured?'Read API key ready.':'Add a read API key to enable integration.';
  }catch(e){status.textContent=e.message;}
 }
 $('#bioSave').onclick=async()=>{
  const status=$('#bioStatus');status.textContent='Saving BioScrapper settings…';
- try{const r=await post('/api/bioscrapper/admin/config',{enabled:$('#bioEnable').checked,url:$('#bioServer').value.trim(),priority:$('#bioPriority').value},'PUT');
- const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');status.textContent='Saved. '+(data.key_configured?'API key configured.':'The API key still needs to be configured on the server.');}
+ try{const r=await post('/api/bioscrapper/admin/config',{enabled:$('#bioEnable').checked,url:$('#bioServer').value.trim(),priority:$('#bioPriority').value,api_key:$('#bioReadKey').value.trim(),remove_api_key:$('#bioRemoveKey').checked},'PUT');
+ const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');$('#bioReadKey').value='';$('#bioRemoveKey').checked=false;
+ status.textContent='Saved. '+(data.key_configured?'API key configured.':'No API key configured.');await loadBioSettings();}
  catch(e){status.textContent=e.message;}
 };
 $('#bioTest').onclick=async()=>{
@@ -3005,3 +3008,5 @@ $('#bioTest').onclick=async()=>{
  try{const r=await fetch('/api/bioscrapper/admin/test',{cache:'no-store'});const d=await r.json();status.textContent=d.ok?'Connection succeeded.':'Connection failed: '+(d.reason||'Unknown error');}
  catch(e){status.textContent='Connection failed: '+e.message;}
 };
+
+$('#bioKeyReveal').onclick=()=>{const el=$('#bioReadKey'),shown=el.type==='text';el.type=shown?'password':'text';$('#bioKeyReveal').textContent=shown?'Show':'Hide';};
