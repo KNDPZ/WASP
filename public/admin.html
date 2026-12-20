@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.5c">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.9.5c">
+<link rel="stylesheet" href="/style.css?v=18.9.6">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.6">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -87,6 +87,25 @@
           <p class="muted">Use Refresh beside any folder to rescan it immediately and restore indexed records for unchanged on-disk files. Only registered, mounted folders are scanned; if downloads are stored elsewhere, bind-mount and register that directory first. New folders are also indexed in the background and on subsequent scanner cycles. Music is never moved, copied or deleted. Removing a folder from scanning does not delete existing indexed database records; unmounted files will not play.</p>
         </div>
       </div>
+    </section>
+
+    <section class="pane hidden" id="s-artistbio">
+      <h1>Artist information &amp; BioScrapper</h1>
+      <div class="card">
+        <h2>Optional BioScrapper integration</h2>
+        <p class="muted">WASP retains its built-in metadata providers, even when BioScrapper is disabled or offline. The BioScrapper read API key stays on the WASP server, never in browser JavaScript.</p>
+        <div class="form" style="flex-direction:column;align-items:flex-start;max-width:640px">
+          <label><input id="bioEnable" type="checkbox"> Enable BioScrapper</label>
+          <label for="bioServer">BioScrapper server URL</label>
+          <input id="bioServer" type="url" placeholder="https://bioscrapper.example.com" style="width:100%" autocomplete="url">
+          <label for="bioPriority">Preferred metadata source</label>
+          <select id="bioPriority"><option value="bioscrapper">BioScrapper first (WASP fallback)</option><option value="wasp">Existing WASP metadata first</option></select>
+          <p class="muted">Set <code>BIOSCRAPPER_API_KEY</code> in the Docker Portainer environment or Cloudflare Worker secret settings. For Docker, optionally set <code>BIOSCRAPPER_URL</code> as a default. Do not paste the API key into this page or upload it to GitHub.</p>
+          <div class="form"><button id="bioSave" class="btn" type="button">Save settings</button><button id="bioTest" class="btn ghost" type="button">Test connection</button></div>
+          <p id="bioStatus" class="muted" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="card"><h2>Artist identity safety</h2><p class="muted">When BioScrapper identifies multiple performers with the same name, WASP will not silently mix their biographies or pictures. Unresolved songs remain playable in the existing WASP catalogue; verified track separation requires matching identifiers or administrator approval.</p></div>
     </section>
 
     <!-- Storage: SHA-256 duplicate review and safe cleanup -->
@@ -853,7 +872,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=18.9.5c"></script>
+<script type="module" src="/admin.js?v=18.9.6"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -862,8 +881,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=18.9.5c"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=18.9.6"></script>
 
-<script type="module" src="/wasp-marque-admin.mjs?v=18.9.5c"></script>
+<script type="module" src="/wasp-marque-admin.mjs?v=18.9.6"></script>
 </body>
 </html>

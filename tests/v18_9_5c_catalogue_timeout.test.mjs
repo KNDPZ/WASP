@@ -10,12 +10,12 @@ test('only full catalogue receives 240-second ceiling', () => {
   assert.match(js, /setTimeout\(\(\) => ctrl\.abort\(\), timeoutMs\)/);
 });
 test('release label and browser version are synchronized', () => {
-  assert.equal(pkg.waspVersion, '18.9.5c');
-  assert.equal(pkg.version, '18.9.5-c.0');
-  assert.match(html, /WASP v18\.9\.5c/);
-  assert.match(html, /app\.js\?v=18\.9\.5c/);
+  assert.match(pkg.waspVersion, /^\d+\.\d+\.\d+[a-z]?$/);
+  assert.equal(pkg.version, pkg.waspVersion);
+  assert.ok(html.includes('WASP v'+pkg.waspVersion));
+  assert.ok(html.includes('app.js?v='+pkg.waspVersion));
 });
 test('artist sorter remains installed', () => {
   assert.match(js, /WASP_ARTIST_SORT_V1895B/);
-  assert.match(js, /artists-sort\.mjs\?v=18\.9\.5c/);
+  assert.ok(js.includes('artists-sort.mjs?v='+pkg.waspVersion));
 });

@@ -1,3 +1,4 @@
+import {validBioBase,readBioSnapshot,bioProxyPhoto} from './bioscrapper-integration.js';
 import {localInteractionExport} from './peer-interaction-export.js';
 import {deezerPlaylist,deezerPlaylistId,deezerSearchPlaylists} from './deezer-playlists.js';
 import {ensureAdminOperations, startAdminOperation, finishAdminOperation, clearAdminLog, readAdminLog, parseAdminCursor, readAdminProcesses} from './admin-operations.js';
@@ -26,8 +27,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.9.4a";
-const BUILD_LABEL = "12-Month Artist Listening Trend";
+const BUILD_VERSION = "18.9.6";
+const BUILD_LABEL = "Optional BioScrapper Artist Enrichment";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2363,6 +2364,62 @@ async function api(req, env, url, ctx) {
   const m = req.method;
   const DB = env.DB;
   let x;
+  // Optional read-only BioScrapper integration. Configuration is local to this
+  // deployment, and the X-API-Key never enters the public API response.
+  if(path.startsWith('/api/bioscrapper/') || path==='/api/artist-enrichment'){
+    const adminRoute=path.startsWith('/api/bioscrapper/admin');
+    if(adminRoute && (await sessionInfo(req,env))?.role!=='admin')return json({error:'Administrator required'},403);
+    const read=await DB.prepare("SELECT key,value FROM settings WHERE key IN ('bioscrapper_enabled','bioscrapper_url','bioscrapper_priority')").all();
+    const settings=Object.fromEntries((read.results||[]).map(row=>[row.key,row.value]));
+    const enabled=settings.bioscrapper_enabled==='1';
+    const baseValue=settings.bioscrapper_url||String(env.BIOSCRAPPER_URL||'');
+    const key=String(env.BIOSCRAPPER_API_KEY||'');
+    let base='';try{base=validBioBase(baseValue);}catch{}
+    const priority=settings.bioscrapper_priority==='wasp'?'wasp':'bioscrapper';
+    if(path==='/api/bioscrapper/admin/config' && m==='GET')return json({enabled,url:baseValue,priority,key_configured:!!key,has_url:!!base});
+    if(path==='/api/bioscrapper/admin/config' && m==='PUT'){
+      const body=await req.json().catch(()=>null);
+      if(!body||typeof body.enabled!=='boolean'||!['wasp','bioscrapper'].includes(body.priority))return json({error:'Invalid BioScrapper configuration'},400);
+      let target='';try{target=validBioBase(String(body.url||''));}catch(e){return json({error:e.message},422);}
+      await DB.batch([
+        DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_enabled',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.enabled?'1':'0'),
+        DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_url',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(target),
+        DB.prepare("INSERT INTO settings(key,value) VALUES('bioscrapper_priority',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.priority)
+      ]);
+      return json({ok:true,enabled:body.enabled,url:target,priority:body.priority,key_configured:!!key});
+    }
+    if(path==='/api/bioscrapper/admin/test' && m==='GET'){
+      if(!base||!key)return json({ok:false,reason:!base?'Set BioScrapper URL first':'Configure BIOSCRAPPER_API_KEY as a server secret'});
+      try{
+        const test=await readBioSnapshot({base,key,name:'__bioscrapper_connection_test__'});
+        return json({ok:true,service:'BioScrapper',status:test.status});
+      }catch(e){return json({ok:false,reason:'BioScrapper request failed: '+String(e.message).slice(0,130)});}
+    }
+    if(path==='/api/artist-enrichment' && m==='GET'){
+      const name=clean(url.searchParams.get('name'),200),identityId=clean(url.searchParams.get('identity'),90);
+      if(!name)return json({status:'missing'},400);
+      if(!enabled||!base||!key)return json({status:'disabled',preferred:priority},200);
+      try{return json({...await readBioSnapshot({base,key,name,identityId}),preferred:priority},200,{'cache-control':'private,no-store'});}
+      catch(e){return json({status:'unavailable',message:'BioScrapper unavailable; WASP metadata remains active'},200);}
+    }
+    if(path==='/api/bioscrapper/tagged' && m==='GET'){
+      const tag=clean(url.searchParams.get('tag'),120);
+      if(!tag||!enabled||!base||!key)return json({items:[]});
+      try{
+        const remote=new URL('/api/public/artists?tag='+encodeURIComponent(tag)+'&limit=60',base);
+        const response=await fetch(remote,{signal:AbortSignal.timeout(5000),redirect:'manual',cache:'no-store'});
+        if(!response.ok)return json({items:[]});
+        const result=await response.json();
+        return json({items:(Array.isArray(result.items)?result.items:[]).map(x=>({name:clean(x.name,200)})).filter(x=>x.name)});
+      }catch{return json({items:[]});}
+    }
+    if(path==='/api/bioscrapper/photo' && m==='GET'){
+      if(!enabled||!base||!key)return new Response('BioScrapper disabled',{status:404});
+      try{return await bioProxyPhoto({base,key,artistId:clean(url.searchParams.get('artist_id'),90),index:Number(url.searchParams.get('index'))});}
+      catch{return new Response('Image unavailable',{status:502});}
+    }
+    return json({error:'Not found'},404);
+  }
   // Delists are server-local, never shared as peer decisions or telemetry changes.
   if(path==='/api/delists'&&m==='GET')return json(await readDelists(DB));
   if(path==='/api/admin/delists'||path.startsWith('/api/admin/delists/')){

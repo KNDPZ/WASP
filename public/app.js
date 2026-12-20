@@ -4,7 +4,7 @@ import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.5c';
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.6';
 import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.2";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
@@ -2127,6 +2127,95 @@ function openArtistImage(src,alt='Artist picture'){
   const image=dialog.querySelector('img');image.src=src;image.alt=alt;dialog.showModal();
 }
 if(typeof document!=='undefined')document.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.artist-hero-photo')){event.preventDefault();openArtistImage(event.target.src,event.target.alt);}});
+// BioScrapper metadata is requested once for the current artist page.
+// The existing WASP providers continue to load independently as fallback.
+async function loadBioScrapper(name,identity=''){
+  try{
+    const url='/api/artist-enrichment?name='+encodeURIComponent(name)+(identity?'&identity='+encodeURIComponent(identity):'');
+    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(9000)});
+    if(!response.ok)throw Error('BioScrapper unavailable');
+    const payload=await response.json();
+    if(!artistView||artistView.name!==name||parse().a!=='artist')return;
+    artistView.bioscrapper=payload.status==='ok'?payload:null;
+    artistView.bioscrapperStatus=payload.status;
+    artistView.bioscrapperChoices=payload.identities||[];
+    const photo=document.querySelector('.artist-hero-photo');
+    if(photo&&artistView.bioscrapper?.gallery?.length){photo.src=artistView.bioscrapper.gallery[0].url;photo.alt='Open '+name+' photo gallery';}
+    paintArtist();refreshArtistPopular();
+  }catch{
+    if(artistView?.name===name){artistView.bioscrapper=null;artistView.bioscrapperStatus='unavailable';paintArtist();}
+  }
+}
+function artistPopularFromBioscrapper(ts,ranked){
+  if(!Array.isArray(ranked)||!ranked.length)return [];
+  const norm=v=>String(v||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const used=new Set(),result=[];
+  for(const item of ranked){const title=norm(item?.name);if(!title)continue;
+    const track=ts.find(t=>!used.has(t.id)&&norm(t.title)===title);
+    if(track){used.add(track.id);result.push(track);}}
+  return result;
+}
+function artistPopularDisplay(v){
+  const local=artistPopularTracks(v.tracks||[],10);
+  const b=v.bioscrapper;
+  // No cross-identity track ranking until WASP has verified mapping for
+  // each individual song. Choosing a biography alone is not proof of ownership.
+  if(!b||b.status!=='ok'||b.preferred==='wasp'||(b.identities||[]).length>1)return {list:local.tracks,ranked:false,hasPlays:local.hasPlays};
+  const ranked=artistPopularFromBioscrapper(v.tracks||[],b.sections?.popular_tracks?.data);
+  return ranked.length?{list:ranked.slice(0,10),ranked:true,hasPlays:local.hasPlays}:{list:local.tracks,ranked:false,hasPlays:local.hasPlays};
+}
+function refreshArtistPopular(){
+  const v=artistView,root=document.querySelector('.artist-popular');if(!v||!root)return;
+  const result=artistPopularDisplay(v),shown=result.list.slice(0,5);
+  root.innerHTML=`<div class="artist-section-head"><h2>Popular</h2><small class="muted">${result.ranked?'Last.fm ranking · HIVE play counts':result.hasPlays?'Most played across connected HIVE catalogues':'Available recordings · no confirmed play ranking yet'}</small></div>`+
+    (shown.map((t,i)=>`<div class="artist-popular-row">${row(t,i+1)}<span class="artist-popular-count">${result.hasPlays?plural(Math.max(0,Number(t.plays)||0),'HIVE play'):'Available in HIVE'}</span></div>`).join('')||empty('No available songs.'))+
+    (result.list.length>5?'<button type="button" class="pill artist-popular-more" data-artist-popular-more>Show more</button>':'');
+  const ids=result.list.map(t=>t.id);view.ids=ids.concat((v.tracks||[]).map(t=>t.id).filter(id=>!ids.includes(id)));
+}
+let galleryDialogIndex=0,galleryDialogItems=[],galleryDialogName='';
+function openBioGallery(index=0){
+  const images=artistView?.bioscrapper?.gallery||[];if(!images.length)return;
+  galleryDialogItems=images;galleryDialogName=artistView.name;galleryDialogIndex=Math.max(0,Math.min(images.length-1,index));
+  let dialog=document.getElementById('bioscrapperGalleryDialog');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='bioscrapperGalleryDialog';dialog.className='bioscrapper-dialog';
+    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image">‹</button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image">›</button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div><div class="bioscrapper-gallery-credit"></div></div>`;
+    document.body.append(dialog);
+    dialog.addEventListener('click',event=>{
+      if(event.target===dialog||event.target.closest('[data-bioscrapper-close]'))dialog.close();
+      if(event.target.closest('[data-bioscrapper-prev]'))selectBioGallery(-1,true);
+      if(event.target.closest('[data-bioscrapper-next]'))selectBioGallery(1,true);
+      const thumb=event.target.closest('[data-bioscrapper-photo]');if(thumb)selectBioGallery(Number(thumb.dataset.bioscrapperPhoto));
+    });
+    dialog.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();selectBioGallery(event.key==='ArrowLeft'?-1:1,true);}});
+  }
+  if(!dialog.open)dialog.showModal();renderBioGallery();
+}
+function selectBioGallery(index,relative=false){if(!galleryDialogItems.length)return;galleryDialogIndex=((relative?galleryDialogIndex+index:index)+galleryDialogItems.length)%galleryDialogItems.length;renderBioGallery();}
+function renderBioGallery(){
+  const dialog=document.getElementById('bioscrapperGalleryDialog');if(!dialog?.open)return;
+  const chosen=galleryDialogItems[galleryDialogIndex];
+  dialog.querySelector('.bioscrapper-gallery-title').textContent=galleryDialogName+' · '+(galleryDialogIndex+1)+'/'+galleryDialogItems.length;
+  const image=dialog.querySelector('.bioscrapper-gallery-main');image.src=chosen.url;image.alt=galleryDialogName+' photo '+(galleryDialogIndex+1);
+  const thumbs=dialog.querySelector('.bioscrapper-gallery-thumbnails');
+  thumbs.innerHTML=galleryDialogItems.map((item,i)=>`<button type="button" data-bioscrapper-photo="${i}" class="${i===galleryDialogIndex?'selected':''}" aria-label="View image ${i+1}"><img src="${esc(item.url)}" loading="lazy" alt=""></button>`).join('');
+  thumbs.querySelector('.selected')?.scrollIntoView({inline:'nearest',block:'nearest'});
+  const credit=dialog.querySelector('.bioscrapper-gallery-credit');credit.replaceChildren();
+  if(/^https:\/\//.test(chosen.source_url||'')){
+    const a=document.createElement('a');a.href=chosen.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Original image page';credit.append(a);
+  }
+}
+async function loadArtistsByTag(tag){
+  if(!artistView)return;
+  const panel=document.getElementById('apanel');panel.textContent='Finding scraped artists with this tag…';
+  try{
+    const res=await fetch('/api/bioscrapper/tagged?tag='+encodeURIComponent(tag),{signal:AbortSignal.timeout(6000)});
+    const data=await res.json();if(!res.ok)throw Error('Unavailable');
+    if(!artistView||artistView.tab!=='tags')return;
+    panel.innerHTML=`<button class="pill" type="button" data-artist-tags-back>← All tags</button><h3>${esc(tag)}</h3>`+
+      ((data.items||[]).length?`<div class="bioscrapper-tagged-list">${data.items.map(item=>`<a href="#artist/${enc(item.name)}">${esc(item.name)}</a>`).join('')}</div>`:'<p class="muted">No other scraped artist with this tag is available.</p>');
+  }catch{panel.innerHTML='<p class="muted">Unable to load saved tag matches.</p>';}
+}
 function artistPage(el, name) {
   const full=arguments[2]===true;
   let ts=getArtistIndex().tracksByNormalized.get(artistIdentity(name)) || [];
@@ -2152,8 +2241,8 @@ function artistPage(el, name) {
     <section class="artist-discography" id="artistDiscography"></section>
     ${full?'':`<section class="artist-featured"><div class="artist-section-head"><h2>Featuring ${esc(name)}</h2></div>${features.length?`<div class="grid s">${features.map(x=>ownedPlaylistIndex.has(x.playlist.id)?`<a class="tile sq artist-featured-owned" href="#userplaylist/${enc(x.playlist.id)}">${ownedPlaylistCover(x.playlist)}<b>${esc(x.playlist.name)}</b><span class="muted">${plural(x.count,'song')} from ${esc(name)}</span></a>`:playlistTile(x.playlist,`${plural(x.count,'song')} from ${name}`)).join('')}</div>`:empty('No available playlists currently feature this artist.')}</section>`}`;
   paintArtistDiscography();
-  artistView=full?null:{name,tab:'bio',bio:undefined,similar:undefined};
-  if(!full){paintArtist();loadBio(name);loadSimilar(name);}
+  artistView=full?null:{name,tab:'bio',bio:undefined,similar:undefined,tracks:ts,bioscrapper:null,bioscrapperStatus:'loading'};
+  if(!full){paintArtist();loadBio(name);loadSimilar(name);void loadBioScrapper(name);}
 }
 let artistView = null;
 const genreLine = (g) => g.slice(0, 3).map((x) => x.replace(/\b\p{L}/gu, (c) => c.toUpperCase())).join(", ");
@@ -2176,19 +2265,33 @@ function artistAvailability(name) {
 function paintArtist() {
   const v = artistView;
   if (!v || !$("#atabs")) return;
-  const tabs = [["bio", "Biography"], ...(v.bio && v.bio.kind === "band" ? [["lineup", "Lineup"]] : []), ["similar", "Similar artists"]];
+  const tabs = [["bio", "Biography"], ...(v.bio && v.bio.kind === "band" ? [["lineup", "Lineup"]] : []),
+    ...(v.bioscrapper?.gallery?.length?[["gallery","Gallery"]]:[]), ["tags","Tags"], ["similar", "Similar artists"]];
   if (!tabs.some(([k]) => k === v.tab)) v.tab = "bio";
   $("#atabs").innerHTML = tabs.map(([k, label]) => `<button type="button" class="tab" data-atab="${k}" aria-pressed="${k === v.tab}">${label}</button>`).join("");
   let html = "";
   if (v.tab === "bio") {
-    html = v.bio === undefined ? `<p class="muted">Loading biography…</p>` : v.bio && v.bio.text
-      ? `<p class="bio">${esc(v.bio.text)} <a href="${esc(v.bio.url)}" target="_blank" rel="noopener">${esc(v.bio.source)}</a></p>` : `<p class="muted">No biography found for this artist.</p>`;
+    const b=v.bioscrapper,part=b?.sections?.biography;
+    const text=(b?.preferred==='wasp'&&v.bio?.text)?'':(b?.manual_biography||part?.data?.content||part?.data?.summary||part?.data?.text||'');
+    const sourceUrl=b?.manual_biography_source||part?.source_url||'';
+    const link=/^https:\/\//.test(sourceUrl)?` <a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Source</a>`:'';
+    html=text?`<p class="bio">${esc(text)}${link}</p>`:(v.bio===undefined?`<p class="muted">Loading biography…</p>`:
+      v.bio?.text?`<p class="bio">${esc(v.bio.text)} <a href="${esc(v.bio.url)}" target="_blank" rel="noopener">${esc(v.bio.source)}</a></p>`:'<p class="muted">No biography found for this artist.</p>');
+    if(v.bioscrapperStatus==='ambiguous')html+='<p class="muted">Multiple performers share this name. Choose an identity below for its biography; songs remain grouped until their identifiers are verified.</p>';
+    if(v.bioscrapperStatus==='ambiguous'&&v.bioscrapperChoices?.length)html+=`<div class="bioscrapper-identity-choices">${v.bioscrapperChoices.map(c=>`<button class="pill" data-bioscrapper-identity="${esc(c.id)}" type="button">${esc(c.label)} · ${esc(c.disambiguation||'Identity')}</button>`).join('')}</div>`;
   } else if (v.tab === "lineup") {
     const m = (v.bio && v.bio.members) || [];
     if (m.some((p) => !("image" in p)) && !v.lineupAsked) { v.lineupAsked = true; loadLineup(v.name); }
     html = m.length ? `<div class="artist-hero-lineup" aria-label="All known lineup members">${m.map(memberTile).join("")}</div><p class="muted artist-hero-credit">${plural(m.length,'lineup member')} · Biographical details from available sources.</p>` : `<p class="muted">No lineup information found.</p>`;
+  } else if(v.tab==='gallery'){
+    const pictures=v.bioscrapper?.gallery||[];
+    html=pictures.length?`<div class="bioscrapper-gallery-grid">${pictures.map((item,i)=>`<button type="button" data-bioscrapper-gallery-photo="${i}" aria-label="Open artist photo ${i+1}"><img src="${esc(item.url)}" alt="${esc(v.name)} artist photo" loading="lazy"></button>`).join('')}</div>`:'<p class="muted">No BioScrapper gallery is saved for this artist.</p>';
+  } else if(v.tab==='tags'){
+    const tags=v.bioscrapper?.sections?.tags?.data;
+    html=Array.isArray(tags)&&tags.length?`<div class="bioscrapper-tags">${tags.slice(0,50).map(t=>`<button type="button" class="pill" data-artist-tag="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</div>`:(Array.isArray(genreCache[v.name])&&genreCache[v.name].length?`<div class="bioscrapper-tags">${genreCache[v.name].map(tag=>`<span class="pill">${esc(tag)}</span>`).join('')}</div>`:'<p class="muted">No saved artist tags.</p>');
   } else {
-    const list = v.similar;
+    const saved=v.bioscrapper?.sections?.similar_artists?.data;
+    const list=(v.bioscrapper?.preferred==='wasp'&&Array.isArray(v.similar)&&v.similar.length)?v.similar:(Array.isArray(saved)&&saved.length?saved:v.similar);
     if (list === undefined) html = `<p class="muted">Loading similar artists…</p>`;
     else if (!list.length) html = `<p class="muted">No similar artists found.</p>`;
     else {
@@ -3521,7 +3624,7 @@ $("#list").addEventListener("click", (e) => {
   }
   if(e.target.matches('.artist-hero-photo')){
     const image=e.target.closest('.artist-hero-banner')?.querySelector('.artist-hero-photo');
-    if(image?.src)openArtistImage(image.src,image.alt);return;
+    if(artistView?.bioscrapper?.gallery?.length)openBioGallery(0);else if(image?.src)openArtistImage(image.src,image.alt);return;
   }
   const artistLink=e.target.closest('[data-artist-link]');
   if(artistLink){e.preventDefault();e.stopPropagation();location.hash='#artist/'+enc(artistLink.dataset.artistLink);return;}
@@ -3535,7 +3638,11 @@ $("#list").addEventListener("click", (e) => {
   const release=e.target.closest('[data-artist-release]');
   if(release&&artistDiscographyView){const r=artistDiscographyView.visible[Number(release.dataset.artistRelease)];if(r){artistDiscographyView.expanded=artistDiscographyView.expanded===r.key?null:r.key;paintArtistDiscography();}return;}
   const more=e.target.closest('[data-artist-popular-more]');
-  if(more&&artistDiscographyView){const ts=getArtistIndex().tracksByNormalized.get(artistIdentity(artistDiscographyView.name))||[];const ranked=artistPopularTracks(ts,10);const rows=ranked.tracks.slice(5).map((t,i)=>`<div class="artist-popular-row">${row(t,i+6)}<span class="artist-popular-count">${ranked.hasPlays?plural(Math.max(0,Number(t.plays)||0),'HIVE play'):'Available in HIVE'}</span></div>`).join('');more.insertAdjacentHTML('beforebegin',rows);more.remove();return;}
+  if(more&&artistDiscographyView){const ranked=artistView?artistPopularDisplay(artistView):{list:artistPopularTracks(getArtistIndex().tracksByNormalized.get(artistIdentity(artistDiscographyView.name))||[],10).tracks};const rows=ranked.list.slice(5).map((t,i)=>`<div class="artist-popular-row">${row(t,i+6)}<span class="artist-popular-count">${plural(Math.max(0,Number(t.plays)||0),'HIVE play')}</span></div>`).join('');more.insertAdjacentHTML('beforebegin',rows);more.remove();return;}
+  const identity=e.target.closest('[data-bioscrapper-identity]');if(identity&&artistView){void loadBioScrapper(artistView.name,identity.dataset.bioscrapperIdentity);return;}
+  const galleryPhoto=e.target.closest('[data-bioscrapper-gallery-photo]');if(galleryPhoto){openBioGallery(Number(galleryPhoto.dataset.bioscrapperGalleryPhoto));return;}
+  const tag=e.target.closest('[data-artist-tag]');if(tag&&artistView){void loadArtistsByTag(tag.dataset.artistTag);return;}
+  const backTags=e.target.closest('[data-artist-tags-back]');if(backTags&&artistView){paintArtist();return;}
   const at = e.target.closest("[data-atab]");
   if (at && artistView) { artistView.tab = at.dataset.atab; paintArtist(); return; }
   const rq = e.target.closest("[data-req]");

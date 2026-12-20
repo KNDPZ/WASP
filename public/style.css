@@ -1802,3 +1802,26 @@ body.sidebar-collapsed .nav-notice-dot.notice-compact{display:block;position:abs
 .artist-list-sort button:hover{border-color:var(--accent)}
 .artist-list-sort button svg{height:21px;width:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:640px){.artist-list-sort{order:3;width:100%;justify-content:flex-start;gap:10px}.artist-list-sort select{flex:0 0 auto}}
+
+/* WASP v18.9.6: optional BioScrapper artist gallery, only mounted in artist pages. */
+.bioscrapper-tags,.bioscrapper-identity-choices,.bioscrapper-tagged-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bioscrapper-tagged-list a{border:1px solid var(--line);padding:9px 14px;border-radius:25px;color:var(--text);text-decoration:none}
+.bioscrapper-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:9px;max-height:400px;overflow:auto}
+.bioscrapper-gallery-grid button{padding:0;background:none;border:1px solid var(--line);border-radius:9px;overflow:hidden;cursor:pointer;aspect-ratio:1}
+.bioscrapper-gallery-grid img{height:100%;width:100%;object-fit:cover}
+.bioscrapper-dialog{width:min(1100px,95vw);max-width:95vw;max-height:94vh;padding:0;overflow:hidden;border-radius:15px;background:#1d1d1d;color:#fff;border:1px solid #444}
+.bioscrapper-dialog::backdrop{background:rgba(0,0,0,.87)}
+.bioscrapper-gallery-layout{display:flex;flex-direction:column;max-height:94vh}
+.bioscrapper-gallery-heading{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:10px;background:#202220}
+.bioscrapper-gallery-stage{position:relative;min-height:130px;display:flex;justify-content:center;align-items:center;background:rgba(30,30,30,.5);flex:1;overflow:hidden}
+.bioscrapper-gallery-main{max-width:100%;max-height:calc(94vh - 185px);height:auto;width:auto;object-fit:contain}
+.bioscrapper-gallery-arrow{z-index:3;position:absolute;top:50%;transform:translateY(-50%);border-radius:50%;border:1px solid #686868;cursor:pointer;background:#242424b8;color:white;font-size:2.5rem;width:52px;height:52px}
+.bioscrapper-gallery-arrow[data-bioscrapper-prev]{left:10px}
+.bioscrapper-gallery-arrow[data-bioscrapper-next]{right:10px}
+.bioscrapper-gallery-thumbnails{background:#101110;display:flex;gap:8px;padding:14px 12px;overflow-x:auto;flex:0 0 auto;min-height:82px}
+.bioscrapper-gallery-thumbnails button{flex:0 0 63px;height:63px;border:2px solid transparent;background:#2d2d2d;padding:0;border-radius:7px;cursor:pointer;overflow:hidden}
+.bioscrapper-gallery-thumbnails button.selected{border-color:var(--accent,#bce768)}
+.bioscrapper-gallery-thumbnails img{height:100%;width:100%;object-fit:cover}
+.bioscrapper-gallery-credit{text-align:right;padding:4px 15px 10px;background:#101110;font-size:.75rem}
+.bioscrapper-gallery-credit a{color:#c6eb87}
+@media(max-width:600px){.bioscrapper-gallery-thumbnails button{flex-basis:48px;height:48px}.bioscrapper-gallery-arrow{width:36px;height:36px;font-size:1.8rem}.bioscrapper-gallery-heading{padding:8px 11px}}

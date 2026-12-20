@@ -1,0 +1,31 @@
+{
+  "release": "18.9.6",
+  "baseline": "WASP-main v18.9.5c",
+  "root_ready": true,
+  "excluded": [
+    ".env",
+    ".dev.vars",
+    "node_modules",
+    "runtime state"
+  ],
+  "files": {
+    ".env.example": "79668412905eef0273bea53bf16eeea2cdc828760b3764e258d597090c0be25a",
+    "README.md": "ed6c40dca7596fb173dd7781521b7ccf976f1bf1f0b235b5f772093f33606aed",
+    "V18-9-6-GITHUB-RELEASE-NOTES.md": "1392d47809c901870ff67126bf4f2b8ca957021691b09d42e4a52968e5357c48",
+    "V18-9-6-GITHUB-UPLOAD-INSTRUCTIONS.md": "1fb0985a513fe47e071ffa3dd419ba75afe15febc383dc6c711b6a51d2644949",
+    "docker-compose.yml": "5e6579e070de847488a21e955df7fa3610b885cc94ccc3753a21bf7f2999b30c",
+    "docker/write-dev-vars.mjs": "fd7470d541a8993d2f20bfe2ee3343cf42af408e12c418c641d20ccbdef90fde",
+    "docs/V18-9-6-BIOSCRAPPER-ARTIST-ENRICHMENT.md": "e88dd2609465200bb036d4d0b98750c613be6bba47d2d6ae863a9798b0102559",
+    "package.json": "93a5776b5bf95f91f3cff76d2ed4b29cf03be98ee468dd4a190307038677c45d",
+    "public/admin.html": "30bce4317b03ab9098df77ff61458ee200cf2199f42c0985e29c106f6812f74b",
+    "public/admin.js": "e1ada8de7dfca7965b7ed05cf87d69fcf0913960e1ee5faee1391bdcd018b020",
+    "public/app.js": "8fcca4c44ce06ba74a6ab4498dc0b2242732656d02fa71d8a92027f2a9ab2a50",
+    "public/index.html": "6c8af966b62ea073012aebc189f2cb7918c4924249435482df5137a90ae0cbfe",
+    "public/style.css": "75a86a262d1ac571bcd0f2c76b34189e60310c48f43a826280d59083981db5d9",
+    "src/bioscrapper-integration.js": "37346af7d03503b612aee1cd9f967e4dbda9daa336d85e40656f59a8607c832f",
+    "src/index.js": "aeacf7fb8340034a6729157e86d8b6c259769408170ba0f2b69da7f9916b106b",
+    "src/release-docs.js": "b4fcd7d46720fd34d56d083079e7c84ad9dc6be26b25771512c4a2341be69d4f",
+    "tests/bioscrapper-integration.test.mjs": "0adee87110261b402524304fe15adcdd77cac7b305f74c79973e5bae1900502e",
+    "tests/v18_9_5c_catalogue_timeout.test.mjs": "cba9ae33c22139a0bdfd8f287ecd73888f2cc5cb7178d571a28f3c04ede3c447"
+  }
+}

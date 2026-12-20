@@ -69,7 +69,7 @@ $('#dockerMusicRoots').onclick=async e=>{
  catch(err){$('#dockerMusicMessage').textContent=err.message;button.disabled=false;}
 };
 // ---------- sections (left menu) ----------
-const PANES = { collection: "Music collection", duplicates: "Duplicate management", add: "Add music", playlists: "Playlists", requests: "Requests", settings: "General settings", account: "Account settings", network: "Network, Metadata, Telemetry", processes: "Running processes", danger: "Danger", users: "Users & Announcements", docs: "Update documentations" };
+const PANES = { artistbio: "Artist information & BioScrapper", collection: "Music collection", duplicates: "Duplicate management", add: "Add music", playlists: "Playlists", requests: "Requests", settings: "General settings", account: "Account settings", network: "Network, Metadata, Telemetry", processes: "Running processes", danger: "Danger", users: "Users & Announcements", docs: "Update documentations" };
 function showPane() {
   const route = location.hash.slice(1);
   const section = route.split("/")[0];
@@ -78,6 +78,7 @@ function showPane() {
     `<a class="nav-item${id === "danger" ? " dng" : ""}" href="#${id}"${id === k ? ' aria-current="page"' : ""}>${label}</a>`).join("");
   adminPublishNotificationBadge(pendingPublishCount);
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("hidden", p.id !== "s-" + k));
+  if (k === 'artistbio') void loadBioSettings();
   if (k === 'collection') void showCollectionTab(route.split('/')[1]==='music-folders'?'music-folders':'songs');
   if (k === "settings") showSettingsSubtab(['release-updates','rss'].includes(route.split('/')[1]) ? route.split('/')[1] : 'general');
   if (k === 'add') showAddSubtab(route.split('/')[1]==='recreate'?'recreate':'upload');
@@ -2984,3 +2985,23 @@ $('#metadataBankApply').onclick=async()=>{if(metadataBankBusy)return;const ids=[
  metadataBankBusy=true;try{const d=await bankApi('apply',{source:metadataBankCurrentSource,ids,confirm:'apply metadata'});metadataBankLastBatch=d.batch_id||'';bankMessage(`Applied ${d.applied} track updates. Audio, playlists and reactions remain unchanged. Undo batch: ${metadataBankLastBatch||'none'}`);await refresh();await reviewBank();}catch(e){bankMessage(e.message,true);}finally{metadataBankBusy=false;}}
 $('#metadataBankUndo').onclick=async()=>{const batch=$('#metadataBankHistory').value||metadataBankLastBatch||prompt('Enter the metadata batch ID to restore:');if(!batch)return;if(prompt('Restore the previous metadata for this batch? To confirm, type: undo metadata')!=='undo metadata')return;
  try{const d=await bankApi('undo',{batch_id:batch,confirm:'undo metadata'});bankMessage(`Rolled back ${d.undone} tracks; ${d.conflicts} were changed afterward and were not overwritten.`);await refresh();await reviewBank();}catch(e){bankMessage(e.message,true);}}
+
+// Optional BioScrapper integration (administrator-only configuration API).
+async function loadBioSettings(){
+ const status=$('#bioStatus');
+ try{const r=await fetch('/api/bioscrapper/admin/config',{cache:'no-store'});if(!r.ok)throw Error('Administrator login required');const cfg=await r.json();
+   $('#bioEnable').checked=!!cfg.enabled;$('#bioServer').value=cfg.url||'';$('#bioPriority').value=cfg.priority||'bioscrapper';
+   status.textContent=cfg.key_configured?'Read API key configured on the server.':'Set BIOSCRAPPER_API_KEY as a server secret before enabling.';
+ }catch(e){status.textContent=e.message;}
+}
+$('#bioSave').onclick=async()=>{
+ const status=$('#bioStatus');status.textContent='Saving BioScrapper settings…';
+ try{const r=await post('/api/bioscrapper/admin/config',{enabled:$('#bioEnable').checked,url:$('#bioServer').value.trim(),priority:$('#bioPriority').value},'PUT');
+ const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');status.textContent='Saved. '+(data.key_configured?'API key configured.':'The API key still needs to be configured on the server.');}
+ catch(e){status.textContent=e.message;}
+};
+$('#bioTest').onclick=async()=>{
+ const status=$('#bioStatus');status.textContent='Testing BioScrapper connection…';
+ try{const r=await fetch('/api/bioscrapper/admin/test',{cache:'no-store'});const d=await r.json();status.textContent=d.ok?'Connection succeeded.':'Connection failed: '+(d.reason||'Unknown error');}
+ catch(e){status.textContent='Connection failed: '+e.message;}
+};
