@@ -1,5 +1,5 @@
-// WASP v18.10.0 — opt-in social profile draft. User secrets and private
-// playlists are never returned from another member's public profile.
+// WASP v18.10.0c — public user profiles, optional biography only.
+// User secrets and private playlists are never returned in public responses.
 const seenSchemas = new WeakSet();
 export const MAX_SOCIAL_BIO = 500;
 export const MAX_SOCIAL_AVATAR = 2 * 1024 * 1024;
@@ -25,7 +25,7 @@ export async function ensureSocialSchema(DB){
   if(seenSchemas.has(DB))return;
   await DB.prepare(`CREATE TABLE IF NOT EXISTS user_social_profiles (
     user_id TEXT PRIMARY KEY, bio TEXT NOT NULL DEFAULT '', avatar_v INTEGER NOT NULL DEFAULT 0,
-    discoverable INTEGER NOT NULL DEFAULT 0, show_bio INTEGER NOT NULL DEFAULT 1,
+    discoverable INTEGER NOT NULL DEFAULT 1, show_bio INTEGER NOT NULL DEFAULT 1,
     show_avatar INTEGER NOT NULL DEFAULT 1, show_playlists INTEGER NOT NULL DEFAULT 1,
     updated_at INTEGER NOT NULL DEFAULT 0)`).run();
   seenSchemas.add(DB);
@@ -52,16 +52,19 @@ export async function socialApi(req,env,url,auth){
     if(m==='GET'){
       const row=await profileRow(DB,auth.user_id);if(!row)return reply({error:'Account not found.'},404);
       return reply({id:row.id,username:row.username,bio:row.bio||'',avatar_url:avatarUrl(row),
-        discoverable:!!row.discoverable,show_bio:row.show_bio!==0,show_avatar:row.show_avatar!==0,show_playlists:row.show_playlists!==0,...await counts(DB,row.id)});
+        discoverable:true,show_bio:row.show_bio!==0,show_avatar:true,show_playlists:true,...await counts(DB,row.id)});
     }
     if(m!=='PUT')return reply({error:'Method not allowed.'},405);
     const b=await req.json().catch(()=>null);if(!b || typeof b!=='object'||Array.isArray(b))return reply({error:'Invalid profile details.'},400);
     let bio;try{bio=socialBio(b.bio);}catch(e){return reply({error:e.message},400);}
-    const discovered=flag(b.discoverable),showBio=flag(b.show_bio,1),showAvatar=flag(b.show_avatar,1),showPlaylists=flag(b.show_playlists,1);
-    await DB.prepare(`INSERT INTO user_social_profiles(user_id,bio,discoverable,show_bio,show_avatar,show_playlists,updated_at)
-      VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,discoverable=excluded.discoverable,
-      show_bio=excluded.show_bio,show_avatar=excluded.show_avatar,show_playlists=excluded.show_playlists,updated_at=excluded.updated_at`)
-      .bind(auth.user_id,bio,discovered,showBio,showAvatar,showPlaylists,Date.now()).run();
+    // The only user-controlled public-profile visibility preference is the bio.
+    // Old discoverable/show_avatar/show_playlists columns are retained for safe upgrades,
+    // but are no longer consulted or writable through this endpoint.
+    const showBio=flag(b.show_bio,1);
+    await DB.prepare(`INSERT INTO user_social_profiles(user_id,bio,show_bio,updated_at)
+      VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,
+      show_bio=excluded.show_bio,updated_at=excluded.updated_at`)
+      .bind(auth.user_id,bio,showBio,Date.now()).run();
     return reply({ok:true});
   }
   if(path==='/api/social/me/avatar'){
@@ -88,28 +91,28 @@ export async function socialApi(req,env,url,auth){
     const q=(searchParams.get('query')||'').trim().slice(0,48);
     if(q.length<2)return reply({users:[]});
     const pattern='%'+q.replace(/[\\%_]/g,'\\$&')+'%';
-    const result=await DB.prepare(`SELECT u.id,u.username,p.bio,p.avatar_v,p.show_bio,p.show_avatar
-      FROM user_accounts u JOIN user_social_profiles p ON p.user_id=u.id
-      WHERE p.discoverable=1 AND u.username LIKE ? ESCAPE '\\' COLLATE NOCASE
+    // Search all accounts, including legacy profiles disabled before this update
+    // and accounts that have never opened the Bio editor.
+    const result=await DB.prepare(`SELECT u.id,u.username,p.bio,p.avatar_v,p.show_bio
+      FROM user_accounts u LEFT JOIN user_social_profiles p ON p.user_id=u.id
+      WHERE u.username LIKE ? ESCAPE '\\' COLLATE NOCASE
       ORDER BY u.username COLLATE NOCASE LIMIT 25`).bind(pattern).all();
     return reply({users:(result.results||[]).map(r=>({id:r.id,username:r.username,
-      bio:r.show_bio?r.bio||'':'',avatar_url:r.show_avatar?avatarUrl(r):null}))});
+      bio:r.show_bio===0?'':r.bio||'',avatar_url:avatarUrl(r)}))});
   }
   const match=path.match(/^\/api\/social\/profiles\/([0-9a-f-]{36})$/i);
   if(match&&m==='GET'){
     const row=await profileRow(DB,match[1]);
-    if(!row||row.discoverable!==1)return reply({error:'Profile not available.'},404);
-    let playlists=[];
-    if(row.show_playlists!==0){
-      const result=await DB.prepare(`SELECT id,name,cover_v,cover_mode FROM user_playlists
-        WHERE user_id=? AND is_public=1 ORDER BY created_at DESC LIMIT 100`).bind(row.id).all();
-      playlists=(result.results||[]).map(p=>({id:p.id,name:p.name,
-        cover_url:p.cover_v&&p.cover_mode!=='mosaic'?`/art/user-playlist/${p.id}?v=${p.cover_v}`:null}));
-    }
-    const publicCount=row.show_playlists!==0
-      ?Number((await counts(DB,row.id)).public_playlists):null;
-    return reply({id:row.id,username:row.username,bio:row.show_bio?row.bio||'':'',
-      avatar_url:row.show_avatar?avatarUrl(row):null,public_playlists:publicCount,playlists});
+    if(!row)return reply({error:'Profile not available.'},404);
+    // Only the public subset is ever queried. Never return private playlist IDs
+    // or counts to another user, even if legacy visibility flags were disabled.
+    const result=await DB.prepare(`SELECT id,name,cover_v,cover_mode FROM user_playlists
+      WHERE user_id=? AND is_public=1 ORDER BY created_at DESC LIMIT 100`).bind(row.id).all();
+    const playlists=(result.results||[]).map(p=>({id:p.id,name:p.name,
+      cover_url:p.cover_v&&p.cover_mode!=='mosaic'?`/art/user-playlist/${p.id}?v=${p.cover_v}`:null}));
+    const publicCount=(await counts(DB,row.id)).public_playlists;
+    return reply({id:row.id,username:row.username,bio:row.show_bio===0?'':row.bio||'',
+      avatar_url:avatarUrl(row),public_playlists:publicCount,playlists});
   }
   return reply({error:'Not found.'},404);
 }
@@ -119,8 +122,9 @@ export async function socialAvatar(req,env,url,auth){
   if(req.method!=='GET'&&req.method!=='HEAD')return new Response(null,{status:405});
   await ensureSocialSchema(env.DB);
   const row=await profileRow(env.DB,match[1]);
-  if(!row || !(Number(row.avatar_v)>0) ||
-    !(own(auth)&&auth.user_id===row.id) && !(row.discoverable===1&&row.show_avatar!==0))
+  // Avatar privacy toggles no longer apply. Profile photos are public to all
+  // visitors, while the write/delete API remains restricted to the owner.
+  if(!row || !(Number(row.avatar_v)>0))
     return new Response('Not found',{status:404,headers:{'cache-control':'no-store'}});
   const object=await env.MUSIC.get('social/avatar/'+row.id);
   if(!object)return new Response('Not found',{status:404,headers:{'cache-control':'no-store'}});

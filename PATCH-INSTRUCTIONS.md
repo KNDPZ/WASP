@@ -1,7 +1,9 @@
-# WASP v18.10.0b — Browser Startup Hotfix
+# WASP v18.10.0c — GitHub changes-only update
 
-Baseline: v18.10.0a. Upload the files from the changes-only ZIP to the matching paths in your WASP GitHub repository. Commit, rebuild and redeploy with existing Docker volumes and music mounts unchanged.
+**Baseline: WASP v18.10.0b.** Extract this ZIP, upload its *contents* to their matching paths in KNDPZ/WASP, commit, rebuild and redeploy in Portainer. Do not upload the ZIP itself as a single repository item.
 
-Confirmed root cause: missing `)` in `public/app.js` Publish WASP links renderer (original source line 4386) triggers an `Uncaught SyntaxError` and prevents any player startup code from executing. No database or scanner change is needed.
+Only the Bio visibility preference remains editable. All account profiles, saved avatars, and public playlists are now viewable to everyone, including guests. Private playlists remain private.
 
-After deployment, verify `/api/version` returns 18.10.0b and Ctrl+Shift+R to bypass the cached broken script. Open F12 Console and confirm no syntax error is shown.
+Preserve Docker volumes, user database, MUSIC/R2, D1 state and music mounts. No PowerShell, volume deletion or full music rescan.
+
+Check `/api/version` for `18.10.0c` and perform a hard refresh. See V18-10-0C-GITHUB-RELEASE-NOTES.md for limitations and testing.

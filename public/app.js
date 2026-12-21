@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.0b";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.0c";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.0b';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.0b';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.0b";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.0c';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.0c';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.0c";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4250,12 +4250,12 @@ async function pollServerAnnouncements(force=false){
 window.addEventListener('focus',()=>void pollServerAnnouncements(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollServerAnnouncements(true);});
 window.addEventListener('online',()=>void pollServerAnnouncements(true));
-// WASP v18.10.0b: load the optional social UI only when account settings open.
+// WASP v18.10.0c: load the optional social UI only when account settings open.
 // An absent/stale social-profile asset must never block the music player boot.
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.0b').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.0c').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -4294,6 +4294,13 @@ async function renderAccountSettingsSection(which="account"){
     if(!res.ok)throw Error('Unable to check your account session.');
     const me=await res.json();
     if(token!==accountSettingsTabToken || !d.open)return;
+    // User discovery is public: guests and administrators may browse members.
+    // Only editing their own Bio or account security settings requires sign-in.
+    if(which==='discover'){
+      const {renderUserDirectory}=await loadSocialProfileModule();
+      if(token!==accountSettingsTabToken||!d.open)return;
+      await renderUserDirectory(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
+    }
     if(!me.authenticated){
       place.innerHTML='<p>Sign in to manage your account.</p><button type="button" class="btn" id="settingsSignIn">Sign in</button>';
       place.querySelector('#settingsSignIn').onclick=()=>{d.close();$('#dlg').showModal();$('#lid').focus();};
@@ -4303,11 +4310,6 @@ async function renderAccountSettingsSection(which="account"){
       const {renderBioProfile}=await loadSocialProfileModule();
       if(token!==accountSettingsTabToken||!d.open)return;
       await renderBioProfile(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
-    }
-    if(me.role==='user'&&which==='discover'){
-      const {renderUserDirectory}=await loadSocialProfileModule();
-      if(token!==accountSettingsTabToken||!d.open)return;
-      await renderUserDirectory(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
     }
     if(me.role!=='user'){
       place.innerHTML='<p>Administrator account settings are managed in the admin dashboard.</p><a class="btn account-admin-link" href="/admin.html#account">Open admin account settings</a>';

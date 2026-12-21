@@ -36,20 +36,50 @@ test('public profile contains no private playlist count or IDs',async()=>{
   assert.equal(data.private_playlists,undefined);assert.equal(data.playlists.length,1);
   assert.equal(JSON.stringify(data).includes('private_count'),false);
 });
-test('hidden profile is 404 even if direct ID is known',async()=>{
-  const {DB}=mockDB({id,username:'hidden',discoverable:0});const u=url('/api/social/profiles/'+id);
+test('legacy hidden profiles become public without changing their old settings',async()=>{
+  const {DB}=mockDB({id,username:'formerly hidden',discoverable:0,show_avatar:0,show_playlists:0,show_bio:1,avatar_v:7});
+  const u=url('/api/social/profiles/'+id);
   const res=await socialApi(new Request(u),env(DB),u,null);
-  assert.equal(res.status,404);
+  assert.equal(res.status,200);
+  const data=await res.json();assert.equal(data.public_playlists,3);
+  assert.equal(data.avatar_url,`/social/avatar/${id}?v=7`);
+  assert.equal(data.private_playlists,undefined);
 });
-test('member can hide biography, avatar, and public playlist list',async()=>{
-  const {DB,sqls}=mockDB({id,username:'Private-ish',bio:'secret',avatar_v:7,discoverable:1,show_bio:0,show_avatar:0,show_playlists:0});const u=url('/api/social/profiles/'+id);
+test('bio is the only information users can hide; old avatar and playlist flags are ignored',async()=>{
+  const {DB,sqls}=mockDB({id,username:'Public user',bio:'secret',avatar_v:7,discoverable:0,show_bio:0,show_avatar:0,show_playlists:0});
+  const u=url('/api/social/profiles/'+id);
   const data=await (await socialApi(new Request(u),env(DB),u,null)).json();
-  assert.equal(data.bio,'');assert.equal(data.avatar_url,null);assert.equal(data.public_playlists,null);
-  assert.deepEqual(data.playlists,[]);assert.equal(sqls.some(s=>s.includes('FROM user_playlists')),false);
+  assert.equal(data.bio,'');assert.equal(data.avatar_url,`/social/avatar/${id}?v=7`);
+  assert.equal(data.public_playlists,3);assert.equal(data.playlists.length,1);
+  assert.ok(sqls.some(s=>s.includes('WHERE user_id=? AND is_public=1')));
 });
-test('private avatar is denied to anonymous visitors',async()=>{
-  const {DB}=mockDB({id,username:'Private',avatar_v:7,discoverable:1,show_avatar:0});const u=url('/social/avatar/'+id);
-  const res=await socialAvatar(new Request(u),env(DB),u,null);assert.equal(res.status,404);
+test('anonymous visitors can load saved avatar even for legacy private profiles',async()=>{
+  const {DB}=mockDB({id,username:'Private',avatar_v:7,discoverable:0,show_avatar:0});
+  const u=url('/social/avatar/'+id);
+  const saved={body:'image',writeHttpMetadata(h){h.set('content-type','image/png');}};
+  const res=await socialAvatar(new Request(u),{DB,MUSIC:{async get(){return saved;}}},u,null);
+  assert.equal(res.status,200);assert.equal(await res.text(),'image');
+});
+test('profile PUT saves biography visibility only, ignoring legacy hidden settings',async()=>{
+  const {DB,sqls}=mockDB();const u=url('/api/social/me');
+  const res=await socialApi(new Request(u,{method:'PUT',headers:{'content-type':'application/json'},
+    body:JSON.stringify({bio:'Hello',show_bio:false,discoverable:false,show_avatar:false,show_playlists:false})}),env(DB),u,{role:'user',user_id:id});
+  assert.equal(res.status,200);
+  const update=sqls.find(s=>s.includes('INSERT INTO user_social_profiles(user_id,bio,show_bio'));
+  assert.ok(update);assert.doesNotMatch(update,/show_avatar|show_playlists|discoverable/);
+});
+test('directory includes accounts even if they never saved a profile',async()=>{
+  const {DB,sqls}=mockDB();const u=url('/api/social/users?query=lis');
+  const res=await socialApi(new Request(u),env(DB),u,null);
+  assert.equal(res.status,200);
+  assert.ok(sqls.some(s=>s.includes('FROM user_accounts u LEFT JOIN user_social_profiles p')));
+  assert.ok(!sqls.some(s=>s.includes('p.discoverable=1')));
+});
+test('new public profile settings only offer a bio visibility toggle',()=>{
+  const module=readFileSync(new URL('../public/social-profile.mjs',import.meta.url),'utf8');
+  assert.match(module,/id="socialShowBio"/);
+  for(const oldId of ['socialDiscoverable','socialShowAvatar','socialShowPlaylists'])assert.ok(!module.includes(oldId),oldId);
+  assert.match(module,/Your private playlists and their count remain visible only to you/);
 });
 test('account modal offers bio, find users, account and combined connection tabs',()=>{
   const html=readFileSync(new URL('../public/account-settings.html',import.meta.url),'utf8');
@@ -58,4 +88,11 @@ test('account modal offers bio, find users, account and combined connection tabs
   const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
   assert.match(app,/openAccountSettings\("bio"\)/);
   assert.match(app,/<details class="social-account-toggle">/);
+});
+
+test('guests can open Find Users without the account sign-in gate',()=>{
+  const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+  const start=app.indexOf('async function renderAccountSettingsSection');
+  const body=app.slice(start,app.indexOf('async function openAccountSettings',start));
+  assert.ok(body.indexOf("if(which==='discover')") < body.indexOf('if(!me.authenticated)'));
 });
