@@ -1,0 +1,3 @@
+# WASP v18.10.0a — GitHub-only Hotfix Upload
+
+Upgrade baseline: v18.10.0. Extract the changes-only ZIP **outside the repository**, then upload each extracted file to its matching existing root-relative GitHub path. Do not upload the ZIP as a single file. Commit, rebuild and redeploy using your existing Portainer workflow. Keep all current state volumes and music mount paths intact. Verify `/api/version` is 18.10.0a; hard-refresh the webapp. If still stuck, check browser DevTools Network for `/api/tracks`, and Console for a script error. Do not delete the D1 database or music indexes to troubleshoot startup.

@@ -6,7 +6,7 @@ const f=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const js=f('public/app.js'),css=f('public/style.css'),server=f('src/index.js'),html=f('public/index.html');
 const pkg=JSON.parse(f('package.json'));
 test('release is cumulatively based on 18.9.8b and has synced asset versions',()=>{
- assert.equal(pkg.waspVersion,'18.10.0');assert.match(js,/playlist-rail\.mjs\?v=18\.10\.0/);assert.match(html,/WASP v18\.10\.0/);
+ assert.equal(pkg.waspVersion,'18.10.0a');assert.match(js,/playlist-rail\.mjs\?v=18\.10\.0a/);assert.match(html,/WASP v18\.10\.0a/);
 });
 test('authenticated administrator uses isolated playlist namespace; unauthenticated session still blocked',()=>{
  assert.match(js,/function canManagePlaylists\(\) \{ return Boolean\(currentAccount\?\.authenticated && \(currentAccount\.role === "user" \|\| currentAccount\.role === "admin"\)\); \}/);
