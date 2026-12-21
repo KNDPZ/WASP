@@ -1,7 +1,7 @@
-# WASP v18.10.0a — Hotfix from v18.10.0
+# WASP v18.10.0b — Browser Startup Hotfix
 
-This is a changes-only patch for the exact WASP v18.10.0 GitHub repository. Extract the ZIP locally and upload the extracted files into the corresponding repository paths. Uploading the ZIP as one GitHub file will NOT update WASP. Commit, rebuild, and redeploy the container. Do not remove the Docker volumes or music mounts. `/api/version` should report `18.10.0a` after deployment. Hard-refresh (Ctrl+Shift+R).
+Baseline: v18.10.0a. Upload the files from the changes-only ZIP to the matching paths in your WASP GitHub repository. Commit, rebuild and redeploy with existing Docker volumes and music mounts unchanged.
 
-Main change: optional social-profile browser module is now loaded on demand rather than before the player starts. A 45-second informational message will explain how to diagnose a loading stall. Last.fm/PollenForager, audio storage, scanning, D1 records and metadata worker schedules are unchanged.
+Confirmed root cause: missing `)` in `public/app.js` Publish WASP links renderer (original source line 4386) triggers an `Uncaught SyntaxError` and prevents any player startup code from executing. No database or scanner change is needed.
 
-Read `V18-10-0A-GITHUB-UPLOAD-INSTRUCTIONS.md` for details.
+After deployment, verify `/api/version` returns 18.10.0b and Ctrl+Shift+R to bypass the cached broken script. Open F12 Console and confirm no syntax error is shown.

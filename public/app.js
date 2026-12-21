@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.0a";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.0b";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.0a';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.0a';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.0a";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.0b';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.0b';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.0b";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4250,12 +4250,12 @@ async function pollServerAnnouncements(force=false){
 window.addEventListener('focus',()=>void pollServerAnnouncements(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollServerAnnouncements(true);});
 window.addEventListener('online',()=>void pollServerAnnouncements(true));
-// WASP v18.10.0a: load the optional social UI only when account settings open.
+// WASP v18.10.0b: load the optional social UI only when account settings open.
 // An absent/stale social-profile asset must never block the music player boot.
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.0a').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.0b').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -4383,7 +4383,7 @@ async function renderAccountSettingsSection(which="account"){
       place.insertAdjacentHTML('beforeend',`<div class="settings-panel"><h3>Publish WASP links</h3><p class="muted">Contribute public HTTPS WASP servers to expand the catalogue. Links are added as peers only, never as the administrator's primary server. Publishing requires permission from an administrator.</p>
         ${data.enabled ? `<form id="publishLinkForm" class="form"><input type="url" id="publishUrl" required maxlength="250" placeholder="https://your-wasp.example.org" aria-label="WASP server URL"><button class="btn" type="submit">Add link</button></form>` : `<p class="msg">Publishing has not been enabled for this account.</p>${data.request_pending?'<p class="publish-pending">Your request to publish is pending administrator approval.</p>':'<button class="btn" type="button" id="requestPublish">Request to Publish</button>'}`}
         <p id="publishFeedback" class="msg" role="status" aria-live="polite"></p><h3>Your submitted links</h3>
-        <div id="myPublishedLinks">${Array.isArray(data.links) && data.links.length ? data.links.map(l=>`<div class="published-peer-row"><div><b>${esc(l.name||'WASP')}</b><p class="muted">${esc(l.url)} · ${l.online?'Online':'Offline'} · ${Number(l.track_count)||0} tracks</p></div><button class="btn ghost" data-unpublish="${esc(l.id)}" type="button">Remove</button></div>`).join('') : '<p class="muted">No links published yet.</p>'}</div></div>`;
+        <div id="myPublishedLinks">${Array.isArray(data.links) && data.links.length ? data.links.map(l=>`<div class="published-peer-row"><div><b>${esc(l.name||'WASP')}</b><p class="muted">${esc(l.url)} · ${l.online?'Online':'Offline'} · ${Number(l.track_count)||0} tracks</p></div><button class="btn ghost" data-unpublish="${esc(l.id)}" type="button">Remove</button></div>`).join('') : '<p class="muted">No links published yet.</p>'}</div></div>`);
       place.querySelector('#requestPublish')?.addEventListener('click',async e=>{
         const button=e.currentTarget;button.disabled=true;
         try {const r=await postJSON('/api/user/publish/request',{});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Could not send request.');await renderAccountSettingsSection('connections');}
