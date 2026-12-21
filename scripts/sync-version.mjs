@@ -51,6 +51,8 @@ update('public/admin.html',(before)=>{
  return bumpAssetVersion(before);
 });
 
+update('public/telemetry.html',(before)=>bumpAssetVersion(before));
+
 update('public/app.js',(before)=>{
  // Keep the browser version validator compatible with letter-suffixed hotfixes.
  const old="if(!/^\\d+\\.\\d+\\.\\d+$/.test(String(build.version||'')))return;";

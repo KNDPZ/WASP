@@ -14,7 +14,7 @@ test('published-links renderer closes insertAdjacentHTML call before attaching e
 });
 
 test('the repaired app and top-level asset use the current release label',()=>{
-  assert.match(code, /18\.10\.0c/);
+  assert.match(code, /18\.10\.1/);
   const index=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-  assert.match(index, /app\.js\?v=18\.10\.0c/);
+  assert.match(index, /app\.js\?v=18\.10\.1/);
 });

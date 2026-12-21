@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.0c";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.1";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.0c';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.0c';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.0c";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.1';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.1';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.1";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4052,7 +4052,7 @@ async function flushPendingPlays(){
  if(sendingPlays)return;sendingPlays=true;
  try{const now=Date.now();pendingPlays=pendingPlays.filter(p=>p&&now-p.created<86400000).slice(-100);
  for(const p of [...pendingPlays].filter(p=>!p.next||p.next<=now).slice(0,8)){
-  try{const headers={'X-WASP-Play-Id':p.id,...(p.body?{'content-type':'application/json'}:{})};const r=await fetch(p.url,{method:'POST',headers,...(p.body?{body:JSON.stringify(p.body)}:{}),signal:AbortSignal.timeout(10000)});if(r.ok||([400,401,403,404].includes(r.status))){pendingPlays=pendingPlays.filter(x=>x.id!==p.id);continue;}}catch{}
+  try{const headers={'X-WASP-Play-Id':p.id,'X-WASP-TZ-Offset':String(new Date().getTimezoneOffset()),...(p.body?{'content-type':'application/json'}:{})};const r=await fetch(p.url,{method:'POST',headers,...(p.body?{body:JSON.stringify(p.body)}:{}),signal:AbortSignal.timeout(10000)});if(r.ok||([400,401,403,404].includes(r.status))){pendingPlays=pendingPlays.filter(x=>x.id!==p.id);continue;}}catch{}
   p.tries=(p.tries||0)+1;p.next=Date.now()+Math.min(300000,5000*2**Math.min(p.tries-1,6));
  }
  }finally{sendingPlays=false;savePendingPlays();}
@@ -4250,12 +4250,12 @@ async function pollServerAnnouncements(force=false){
 window.addEventListener('focus',()=>void pollServerAnnouncements(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollServerAnnouncements(true);});
 window.addEventListener('online',()=>void pollServerAnnouncements(true));
-// WASP v18.10.0c: load the optional social UI only when account settings open.
+// WASP v18.10.1: load the optional social UI only when account settings open.
 // An absent/stale social-profile asset must never block the music player boot.
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.0c').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.1').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

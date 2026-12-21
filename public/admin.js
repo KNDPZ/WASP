@@ -203,7 +203,7 @@ function renderUsersTable(){
     const date=Number(u.created_at)?new Date(Number(u.created_at)).toLocaleDateString(undefined,{year:'2-digit',month:'short',day:'numeric'}):'—';
     const requested=!!u.publish_requested;
     return `<tr data-user-id="${esc(u.id)}">
-      <td data-label="Username"><span class="users-name">${requested?'<span class="publish-request-dot" title="Publishing permission requested"></span>':''}<b>${esc(u.username)}</b></span></td>
+      <td data-label="Username"><span class="users-name">${requested?'<span class="publish-request-dot" title="Publishing permission requested"></span>':''}<span class="users-avatar" aria-hidden="true">${u.avatar_url?`<img src="${esc(u.avatar_url)}" alt="" loading="lazy">`:esc([...String(u.username||'U')][0]?.toUpperCase()||'U')}</span><b>${esc(u.username)}</b></span></td>
       <td data-label="Reactions"><b>${Number(u.heart_songs)||0}</b><span class="users-small">L ${Number(u.like_songs)||0} · D ${Number(u.dislike_songs)||0}</span></td>
       <td data-label="Playlists"><b>${Number(u.private_playlists)||0}</b><span class="users-small">Public ${Number(u.public_playlists)||0}</span></td>
       <td data-label="Links"><b>${Number(u.provided_links)||0}</b><span class="users-small">Online ${Number(u.online_links)||0}</span></td>

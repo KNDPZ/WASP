@@ -1,3 +1,4 @@
+import {recordUserListen} from './social-listening.js';
 import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
 import {socialApi,socialAvatar,ensureSocialSchema} from './social-profiles.js';
 import {validateExactOrder,playlistRanks} from './playlist-reorder.mjs';
@@ -32,8 +33,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.10.0c";
-const BUILD_LABEL = "Public User Profiles & Bio Visibility";
+const BUILD_VERSION = "18.10.1";
+const BUILD_LABEL = "Social Listening Profiles & Telemetry Controls";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2797,6 +2798,14 @@ async function api(req, env, url, ctx) {
     if(evaluateDelist(knownTrack||{title:b.title,artist:b.artist},policy))return json({error:'Delisted on this server'},451);
     const eventId=playEventId(req);
     const inserted=await recordListen(env,{track_id:remote,origin:canonical,remote_id:remote,title:b.title,artist:b.artist,album:b.album,cover_url:b.cover_url,duration:b.duration},{eventId});
+    if(inserted && req.headers.get('x-wasp-relay-play')!=='1'){
+      const listener=await sessionInfo(req,env);
+      if(listener?.role==='user'&&listener.user_id)await recordUserListen(DB,{
+        event_id:eventId,user_id:listener.user_id,track_id:remote,origin:canonical,
+        title:b.title,artist:b.artist,album:b.album,cover_url:b.cover_url,
+        tz_offset:req.headers.get('x-wasp-tz-offset')
+      }).catch(error=>console.warn('Personal listening snapshot unavailable:',String(error.message).slice(0,130)));
+    }
     // Docker can send genuine listening events directly to its configured
     // source peer via Bridge. The source already exposes an anonymous /api/play
     // counter; this is what lets main Cloudflare charts reflect Docker listens.
@@ -3551,7 +3560,17 @@ async function api(req, env, url, ctx) {
     const track=await DB.prepare("SELECT id,title,artist,album,duration FROM tracks WHERE id=?").bind(x[1]).first();
     if(!track)return json({error:"Track not found"},404);
     if(evaluateDelist(track,await readDelists(DB)))return json({error:'Delisted on this server'},451);
-    await recordListen(env,{track_id:track.id,remote_id:track.id,title:track.title,artist:track.artist,album:track.album,duration:track.duration},{relayed:req.headers.get("x-wasp-relay-play")==="1",eventId:playEventId(req)});
+    const eventId=playEventId(req);
+    const relayed=req.headers.get('x-wasp-relay-play')==='1';
+    const inserted=await recordListen(env,{track_id:track.id,remote_id:track.id,title:track.title,artist:track.artist,album:track.album,duration:track.duration},{relayed,eventId});
+    if(inserted&&!relayed){
+      const listener=await sessionInfo(req,env);
+      if(listener?.role==='user'&&listener.user_id)await recordUserListen(DB,{
+        event_id:eventId,user_id:listener.user_id,track_id:track.id,
+        title:track.title,artist:track.artist,album:track.album,
+        tz_offset:req.headers.get('x-wasp-tz-offset')
+      }).catch(error=>console.warn('Personal listening snapshot unavailable:',String(error.message).slice(0,130)));
+    }
     return json({ ok: true });
   }
   if ((x = path.match(/^\/api\/react\/([\w-]+)$/)) && m === "POST") {
@@ -4394,6 +4413,7 @@ async function api(req, env, url, ctx) {
   }
   // Admin users may count healthy community peers, but never receive their URLs.
   if (path === "/api/admin/users" && m === "GET") {
+    await ensureSocialSchema(DB);
     await refreshCommunityHealth(DB,8);
     const { results } = await DB.prepare(`
       SELECT u.id, u.username, u.created_at,
@@ -4406,8 +4426,9 @@ async function api(req, env, url, ctx) {
         (SELECT COUNT(*) FROM user_song_reactions r WHERE r.user_id=u.id AND r.kind='dislike') AS dislike_songs,
         (SELECT COUNT(*) FROM user_playlists p WHERE p.user_id=u.id AND p.is_public=0) AS private_playlists,
         (SELECT COUNT(*) FROM user_playlists p WHERE p.user_id=u.id AND p.is_public=1) AS public_playlists
+        ,(SELECT avatar_v FROM user_social_profiles sp WHERE sp.user_id=u.id) AS avatar_v
       FROM user_accounts u ORDER BY u.created_at DESC, u.username COLLATE NOCASE`).all();
-    return json(results);
+    return json(results.map(u=>({...u,avatar_url:Number(u.avatar_v)>0?`/social/avatar/${encodeURIComponent(u.id)}?v=${Number(u.avatar_v)}`:null})));
   }
   if((x=path.match(/^\/api\/admin\/users\/([\w-]+)\/publish$/))&&m==='PUT') {
     const user=await DB.prepare('SELECT id FROM user_accounts WHERE id=?').bind(x[1]).first();
@@ -4471,6 +4492,9 @@ async function api(req, env, url, ctx) {
       DB.prepare('DELETE FROM user_social_profiles WHERE user_id=?').bind(user.id),
       DB.prepare('DELETE FROM user_accounts WHERE id=?').bind(user.id),
     ]);
+    await DB.prepare('DELETE FROM user_listen_events WHERE user_id=?').bind(user.id).run().catch(error=>{
+      if(!/no such table/i.test(String(error?.message)))console.warn('Personal listening cleanup:',error.message);
+    });
     await env.MUSIC.delete('social/avatar/'+user.id).catch(()=>{});
     await Promise.all(images.map(p=>env.MUSIC.delete('art/user-playlist/'+p.id).catch(()=>{})));
     await touchCatalogue(DB);return json({ok:true});

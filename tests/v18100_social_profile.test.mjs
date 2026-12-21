@@ -45,7 +45,7 @@ test('legacy hidden profiles become public without changing their old settings',
   assert.equal(data.avatar_url,`/social/avatar/${id}?v=7`);
   assert.equal(data.private_playlists,undefined);
 });
-test('bio is the only information users can hide; old avatar and playlist flags are ignored',async()=>{
+test('profile always shows avatar and public playlists; old privacy flags are ignored',async()=>{
   const {DB,sqls}=mockDB({id,username:'Public user',bio:'secret',avatar_v:7,discoverable:0,show_bio:0,show_avatar:0,show_playlists:0});
   const u=url('/api/social/profiles/'+id);
   const data=await (await socialApi(new Request(u),env(DB),u,null)).json();
@@ -75,7 +75,7 @@ test('directory includes accounts even if they never saved a profile',async()=>{
   assert.ok(sqls.some(s=>s.includes('FROM user_accounts u LEFT JOIN user_social_profiles p')));
   assert.ok(!sqls.some(s=>s.includes('p.discoverable=1')));
 });
-test('new public profile settings only offer a bio visibility toggle',()=>{
+test('new public profile settings offer bio and granular listening controls',()=>{
   const module=readFileSync(new URL('../public/social-profile.mjs',import.meta.url),'utf8');
   assert.match(module,/id="socialShowBio"/);
   for(const oldId of ['socialDiscoverable','socialShowAvatar','socialShowPlaylists'])assert.ok(!module.includes(oldId),oldId);
