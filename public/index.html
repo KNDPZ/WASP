@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.9.8a">
-<link rel="stylesheet" href="/artist-listening-trend.css?v=18.9.8a">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.9.8a">
+<link rel="stylesheet" href="/style.css?v=18.9.8b">
+<link rel="stylesheet" href="/artist-listening-trend.css?v=18.9.8b">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.9.8b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -47,11 +47,11 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.9.8a — Playlist Click Hotfix & Floating Song List"
-           title="WASP v18.9.8a — Playlist Click Hotfix & Floating Song List">
+           aria-label="Current WASP release: WASP v18.9.8b — Playlist Feedback, Artist Gallery & Layout Fixes"
+           title="WASP v18.9.8b — Playlist Feedback, Artist Gallery & Layout Fixes">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.9.8a — Playlist Click Hotfix & Floating Song List</span>
-          <span class="sidebar-release-item">WASP v18.9.8a — Playlist Click Hotfix & Floating Song List</span>
+          <span class="sidebar-release-item">WASP v18.9.8b — Playlist Feedback, Artist Gallery & Layout Fixes</span>
+          <span class="sidebar-release-item">WASP v18.9.8b — Playlist Feedback, Artist Gallery & Layout Fixes</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
@@ -60,9 +60,9 @@
   <aside id="myPlaylistRail" class="my-playlist-rail" aria-label="My playlists" hidden>
     <div class="playlist-rail-tools">
       <div class="playlist-rail-actions" role="group" aria-label="Playlist panel actions">
-        <button type="button" id="playlistRailHubSettings" class="playlist-rail-action is-settings" title="Playlist settings and import page" aria-label="Open My Playlists settings and Spotify/Deezer recreation">⚙</button>
-        <button type="button" id="playlistRailDelete" class="playlist-rail-action is-delete" title="Toggle playlist deletion" aria-label="Delete a playlist" aria-pressed="false">🗑</button>
-        <button type="button" id="playlistRailClose" class="playlist-rail-action is-close" title="Close My Playlists" aria-label="Close My Playlists">×</button>
+        <button type="button" id="playlistRailHubSettings" class="playlist-rail-action is-settings" title="Playlist settings and import page" aria-label="Open My Playlists settings and Spotify/Deezer recreation"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l1.2 2.3 2.4.6 2.2-1.1 1.7 1.7-1.1 2.2.6 2.4 2.3 1.1v2.4l-2.3 1.2-.6 2.4 1.1 2.2-1.7 1.7-2.2-1.1-2.4.6-1.2 2.3h-2.4l-1.1-2.3-2.4-.6-2.2 1.1-1.7-1.7 1.1-2.2-.6-2.4-2.3-1.2v-2.4l2.3-1.1.6-2.4-1.1-2.2 1.7-1.7 2.2 1.1 2.4-.6 1.1-2.3z" transform="translate(0,-.5) scale(.99)"/><circle cx="12" cy="12" r="3.1"/></svg></button>
+        <button type="button" id="playlistRailDelete" class="playlist-rail-action is-delete" title="Toggle playlist deletion" aria-label="Delete a playlist" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 4h4M7 7l.9 13h8.2L17 7M10 10v7M14 10v7"/></svg></button>
+        <button type="button" id="playlistRailClose" class="playlist-rail-action is-close" title="Close My Playlists" aria-label="Close My Playlists"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
       <button type="button" id="playlistRailCreate" class="btn">Create Playlist <span aria-hidden="true">☷+</span></button>
     </div>
@@ -70,7 +70,7 @@
     <div id="playlistRailItems" class="playlist-rail-items" aria-label="Your public, private and unfinished playlists"></div>
   </aside>
   <aside id="myPlaylistTracks" class="my-playlist-tracks" aria-label="Selected playlist songs" hidden>
-    <header class="playlist-track-header"><h2 id="playlistTrackTitle">Playlist songs</h2><div class="playlist-track-tools"><button type="button" class="playlist-rail-action is-settings" id="playlistRailSettings" title="Playlist settings" aria-label="Open selected playlist settings">⚙</button><button type="button" class="playlist-rail-action is-delete" id="playlistTrackDelete" title="Toggle song deletion" aria-label="Delete songs from this playlist" aria-pressed="false">🗑</button><button type="button" class="playlist-rail-action is-close" id="playlistTrackClose" title="Close song list" aria-label="Close song list">×</button></div></header>
+    <header class="playlist-track-header"><h2 id="playlistTrackTitle">Playlist songs</h2><div class="playlist-track-tools"><button type="button" class="playlist-rail-action is-settings" id="playlistRailSettings" title="Playlist settings" aria-label="Open selected playlist settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l1.2 2.3 2.4.6 2.2-1.1 1.7 1.7-1.1 2.2.6 2.4 2.3 1.1v2.4l-2.3 1.2-.6 2.4 1.1 2.2-1.7 1.7-2.2-1.1-2.4.6-1.2 2.3h-2.4l-1.1-2.3-2.4-.6-2.2 1.1-1.7-1.7 1.1-2.2-.6-2.4-2.3-1.2v-2.4l2.3-1.1.6-2.4-1.1-2.2 1.7-1.7 2.2 1.1 2.4-.6 1.1-2.3z" transform="translate(0,-.5) scale(.99)"/><circle cx="12" cy="12" r="3.1"/></svg></button><button type="button" class="playlist-rail-action is-delete" id="playlistTrackDelete" title="Toggle song deletion" aria-label="Delete songs from this playlist" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 4h4M7 7l.9 13h8.2L17 7M10 10v7M14 10v7"/></svg></button><button type="button" class="playlist-rail-action is-close" id="playlistTrackClose" title="Close song list" aria-label="Close song list"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div></header>
     <div id="playlistRailSongs" class="playlist-rail-songs"></div>
   </aside>
   <dialog id="playlistRailAlbumDlg" class="playlist-rail-dialog" aria-label="Add an album to playlist"><form method="dialog"><h2 id="playlistRailAlbumTitle">Add album to playlist?</h2><p id="playlistRailAlbumSummary" class="muted"></p><p class="msg err" id="playlistRailAlbumError" role="status"></p><div class="playlist-dialog-actions"><button type="button" class="btn ghost" id="playlistRailAlbumCancel">Cancel</button><button type="submit" class="btn" id="playlistRailAlbumConfirm">Add album songs</button></div></form></dialog>
@@ -185,8 +185,8 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.9.8a" type="module"></script>
-<script src="/artist-listening-trend.mjs?v=18.9.8a" type="module"></script>
-<script type="module" src="/wasp-marque-home.mjs?v=18.9.8a"></script>
+<script src="/app.js?v=18.9.8b" type="module"></script>
+<script src="/artist-listening-trend.mjs?v=18.9.8b" type="module"></script>
+<script type="module" src="/wasp-marque-home.mjs?v=18.9.8b"></script>
 </body>
 </html>

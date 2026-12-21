@@ -2052,3 +2052,68 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 /* Override legacy id-specific close-button styling within the new toolbar. */
 #playlistTrackClose{width:50px;height:50px;border:0;border-radius:50%;background:#32332f;color:#fff}
 @media(max-width:760px){#playlistTrackClose{width:44px;height:44px}}
+
+/* WASP v18.9.8b — align all playlist toolbar SVGs precisely; no emoji font offsets. */
+.playlist-rail-actions,.playlist-track-tools{display:flex;align-items:center;justify-content:center;gap:9px}
+.playlist-rail-action,#playlistTrackClose{width:50px;height:50px;min-width:50px;min-height:50px;display:flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;line-height:1;flex:0 0 50px}
+.playlist-rail-action svg,#playlistTrackClose svg{width:27px;height:27px;display:block;flex:none;stroke:currentColor}
+.playlist-rail-action.is-close svg,#playlistTrackClose svg{width:26px;height:26px}
+.playlist-track-tools .playlist-rail-action{min-height:50px;min-width:50px}
+@media(max-width:760px){.playlist-rail-action,#playlistTrackClose{width:44px;height:44px;min-height:44px;min-width:44px;flex-basis:44px}.playlist-track-tools .playlist-rail-action{min-height:44px;min-width:44px}.playlist-rail-action svg,#playlistTrackClose svg{width:25px;height:25px}}
+/* Busy state is immediately visible during playlist saves, visibility updates and deletions. */
+.playlist-save-progress{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line2);border-radius:11px;margin:8px 0 0;color:var(--text);font-weight:600;font-size:13px}
+.playlist-save-progress[hidden]{display:none!important}
+.playlist-save-progress img{width:44px;height:44px;flex:0 0 44px;object-fit:contain;border-radius:50%}
+.playlist-edit-dialog[aria-busy="true"] .playlist-edit-actions button{cursor:progress}
+/* A private owned playlist uses the same hero dimensions and typography as
+   a public user playlist, with owner-only actions below the hero. */
+.owned-playlist-header.owned-playlist-public-layout{position:relative;width:100%;max-width:100%;display:block}
+.owned-playlist-public-layout .playlist-detail-hero{margin:24px 0 8px;align-items:flex-start}
+.owned-playlist-public-layout .playlist-detail-actions{margin-top:2px}
+.owned-playlist-utility-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 26px}
+.owned-playlist-utility-actions .btn{position:static;max-width:none;margin:0}
+.owned-playlist-public-layout+.playlist-duplicate-panel{margin-top:8px}
+/* Gallery navigation spans the same full width as the thumbnails, and each
+   half is a transparent keyboard-accessible click zone. Photo remains centered. */
+.bioscrapper-gallery-stage{position:relative;background:transparent;isolation:isolate;cursor:default}
+.bioscrapper-gallery-main{position:relative;z-index:1;pointer-events:none;max-width:100%;max-height:100%;object-fit:contain}
+.bioscrapper-gallery-arrow{top:0;bottom:0;z-index:2;display:flex;align-items:center;height:100%;width:50%;padding:0 22px;box-sizing:border-box;opacity:1;background:transparent;border:0;border-radius:0;transform:none;color:#f8f8f8;box-shadow:none;transition:background .2s ease}
+.bioscrapper-gallery-arrow[data-bioscrapper-prev]{left:0;right:auto;justify-content:flex-start}
+.bioscrapper-gallery-arrow[data-bioscrapper-next]{right:0;left:auto;justify-content:flex-end}
+.bioscrapper-gallery-arrow span{display:grid;place-items:center;width:42px;height:42px;border:1px solid #ffffff40;border-radius:50%;background:rgba(15,20,18,.30);font-size:34px;line-height:1;opacity:.65;transition:opacity .18s,transform .18s}
+.bioscrapper-gallery-arrow:hover,.bioscrapper-gallery-arrow:focus-visible{background:rgba(20,25,21,.12);outline:none}
+.bioscrapper-gallery-arrow:hover span,.bioscrapper-gallery-arrow:focus-visible span{opacity:1;transform:scale(1.06);outline:1px solid var(--accent)}
+.bioscrapper-gallery-thumbnails{scroll-behavior:smooth;overscroll-behavior-x:contain}
+.bioscrapper-gallery-main.bio-photo-enter{animation:bio-photo-enter .25s ease-out both}
+@keyframes bio-photo-enter{from{opacity:.25;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+@media(max-width:600px){.bioscrapper-gallery-main{max-width:100%}.bioscrapper-gallery-arrow{width:50%;padding:0 8px}.bioscrapper-gallery-arrow span{width:33px;height:33px;font-size:25px}}
+@media(prefers-reduced-motion:reduce){.bioscrapper-gallery-main.bio-photo-enter{animation:none}.bioscrapper-gallery-arrow,.bioscrapper-gallery-arrow span{transition:none}.bioscrapper-gallery-thumbnails{scroll-behavior:auto}}
+/* A Popular row has a track grid PLUS a separate listening-count grid cell.
+   Previously the full-width nested grid overflowed the available row width. */
+.artist-popular{container-type:inline-size}
+.artist-popular-row{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:7px;align-items:center;min-width:0;width:100%;box-sizing:border-box}
+.artist-popular-row>.track-row-wrap{min-width:0;width:100%;display:block}
+.artist-popular-row .row.track-detail-row{box-sizing:border-box;width:100%;min-width:0;grid-template-columns:32px minmax(125px,2.4fr) minmax(95px,1.25fr) minmax(110px,1.35fr) 48px minmax(65px,.8fr) 55px!important;gap:7px;padding-right:44px}
+.artist-popular-row .row.track-detail-row .al,.artist-popular-row .row.track-detail-row .row-artists,.artist-popular-row .row.track-detail-row .row-year,.artist-popular-row .row.track-detail-row .row-genre{display:block;min-width:0}
+.artist-popular-row .row.track-detail-row .compact-artist{display:none}
+.artist-popular-row .artist-popular-count{width:auto;max-width:none;min-width:0;box-sizing:border-box;text-align:right;padding-right:8px;font-size:11px;white-space:nowrap}
+@container (max-width:1050px){.artist-popular-row .row.track-detail-row{grid-template-columns:30px minmax(105px,2fr) minmax(75px,1.1fr) minmax(90px,1.15fr) 54px!important}.artist-popular-row .row.track-detail-row .row-year,.artist-popular-row .row.track-detail-row .row-genre{display:none}}
+@container (max-width:650px){.artist-popular-row{grid-template-columns:minmax(0,1fr) 84px}.artist-popular-row .row.track-detail-row{grid-template-columns:25px minmax(0,1fr) 45px!important;gap:5px;padding:6px 36px 6px 4px}.artist-popular-row .row.track-detail-row .al,.artist-popular-row .row.track-detail-row .row-artists,.artist-popular-row .row.track-detail-row .row-year,.artist-popular-row .row.track-detail-row .row-genre{display:none}.artist-popular-row .row.track-detail-row .compact-artist{display:block}.artist-popular-row .artist-popular-count{font-size:10px;padding-right:3px}}
+/* Other track lists on an artist detail page must honour their container width. */
+.artist-release-songs .track-row-wrap,.artist-release-expanded .track-row-wrap{width:100%;min-width:0}
+.artist-release-songs .track-row-wrap>.row,.artist-release-expanded .track-row-wrap>.row{box-sizing:border-box;max-width:100%}
+
+/* Artist discography song tables scale within the release card, not viewport. */
+.artist-release-songs,.artist-release-expanded{container-type:inline-size}
+.artist-release-songs .track-row-wrap,.artist-release-expanded .track-row-wrap{min-width:0;max-width:100%}
+.artist-release-songs .row.track-detail-row,.artist-release-expanded .row.track-detail-row{min-width:0;width:100%;box-sizing:border-box}
+.artist-release-songs .row.track-detail-row .t,.artist-release-expanded .row.track-detail-row .t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:780px){
+ .artist-release-songs .row.track-detail-row,.artist-release-expanded .row.track-detail-row{grid-template-columns:28px minmax(0,2fr) minmax(70px,1fr) 55px!important;gap:7px}
+ .artist-release-songs .row-year,.artist-release-songs .row-genre,.artist-release-songs .row-artists,.artist-release-expanded .row-year,.artist-release-expanded .row-genre,.artist-release-expanded .row-artists{display:none}
+ .artist-release-songs .row.track-detail-row .compact-artist,.artist-release-expanded .row.track-detail-row .compact-artist{display:block}
+}
+@container (max-width:460px){
+ .artist-release-songs .row.track-detail-row,.artist-release-expanded .row.track-detail-row{grid-template-columns:24px minmax(0,1fr) 48px!important;gap:5px}
+ .artist-release-songs .al,.artist-release-expanded .al{display:none}
+}

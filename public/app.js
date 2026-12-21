@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin } from "/playlist-rail.mjs?v=18.9.8a";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin } from "/playlist-rail.mjs?v=18.9.8b";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8a';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8a';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8a";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8b';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8b';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8b";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -1215,7 +1215,7 @@ function renderPage() {
         if(direct&&!direct.peer_offline)byId[id]={...direct,id};else byId[id]=cached;
       }
       view={ids:ids.filter(id=>byId[id]),label:p.name,pl:p};
-      el.innerHTML=`<a class="back" href="#user/${p.is_public?'public':'private'}">← My playlists</a><div class="owned-playlist-header"><div class="playlist-detail-hero"><div class="playlist-detail-cover">${ownedPlaylistCover(p)}</div><h1>${esc(p.name)}</h1><p class="muted">${p.is_public?'Public playlist':'Private playlist'}</p><div class="playlist-detail-actions">${playlistReactControls(p)}</div></div><button type="button" class="playlist-cog" id="playlistCog" aria-label="Edit playlist settings" title="Edit playlist">⚙</button><button type="button" class="btn ghost playlist-duplicate-trigger" id="playlistDuplicateScan">Find duplicates</button></div><div id="playlistDuplicatePanel" class="playlist-duplicate-panel" hidden></div><p role="alert" class="msg err" id="playlistDraftError"></p><div id="spotifyImportStatus"></div><div class="playlist-draft-toolbar" id="playlistDraftToolbar" hidden><button class="btn ghost" type="button" id="playlistUndo" title="Undo the last five removals">↶ Undo</button><button class="btn" type="button" id="playlistCommit">Save changes</button><span class="muted" id="playlistDraftCount"></span></div><div class="playlist-track-list" id="ownedTrackList"></div>`;
+      el.innerHTML=`<a class="back" href="#user/${p.is_public?'public':'private'}">← My playlists</a><div class="owned-playlist-header owned-playlist-public-layout">${playlistHero(p,ids,p.is_public?'Public user playlist':'Private playlist',{owned:true})}<div class="owned-playlist-utility-actions"><button type="button" class="btn ghost" id="playlistCog" aria-label="Edit playlist settings" title="Edit playlist">⚙ Settings</button><button type="button" class="btn ghost" id="playlistDuplicateScan">Find duplicates</button></div></div><div id="playlistDuplicatePanel" class="playlist-duplicate-panel" hidden></div><p role="alert" class="msg err" id="playlistDraftError"></p><div id="spotifyImportStatus"></div><div class="playlist-draft-toolbar" id="playlistDraftToolbar" hidden><button class="btn ghost" type="button" id="playlistUndo" title="Undo the last five removals">↶ Undo</button><button class="btn" type="button" id="playlistCommit">Save changes</button><span class="muted" id="playlistDraftCount"></span></div><div class="playlist-track-list" id="ownedTrackList"></div>`;
       el.querySelector('#playlistCog').onclick=()=>openEditPlaylist(p);
       void paintSpotifyImportStatus(p.id);
       initOwnedTrackEditor(el,p,ids);
@@ -2220,7 +2220,7 @@ function openBioGallery(index=0){
   let dialog=document.getElementById('bioscrapperGalleryDialog');
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='bioscrapperGalleryDialog';dialog.className='bioscrapper-dialog';
-    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image">‹</button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image">›</button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div></div>`;
+    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image"><span aria-hidden="true">‹</span></button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image"><span aria-hidden="true">›</span></button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div></div>`;
     document.body.append(dialog);
     dialog.addEventListener('click',event=>{
       if(event.target===dialog||event.target.closest('[data-bioscrapper-close]'))dialog.close();
@@ -2229,6 +2229,14 @@ function openBioGallery(index=0){
       const thumb=event.target.closest('[data-bioscrapper-photo]');if(thumb)selectBioGallery(Number(thumb.dataset.bioscrapperPhoto));
     });
     dialog.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();selectBioGallery(event.key==='ArrowLeft'?-1:1,true);}});
+    // Mouse wheel over thumbnail strip scrolls horizontally, never changes
+    // the current photo. The rest of the page retains normal wheel behavior.
+    dialog.querySelector('.bioscrapper-gallery-thumbnails').addEventListener('wheel',event=>{
+      const strip=event.currentTarget;
+      if(strip.scrollWidth<=strip.clientWidth+1)return;
+      const delta=Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY;
+      if(!delta)return;event.preventDefault();strip.scrollLeft+=delta;
+    },{passive:false});
   }
   if(!dialog.open)dialog.showModal();renderBioGallery();
 }
@@ -2237,7 +2245,16 @@ function renderBioGallery(){
   const dialog=document.getElementById('bioscrapperGalleryDialog');if(!dialog?.open)return;
   const chosen=galleryDialogItems[galleryDialogIndex];
   dialog.querySelector('.bioscrapper-gallery-title').textContent=galleryDialogName+' · '+(galleryDialogIndex+1)+'/'+galleryDialogItems.length;
-  const image=dialog.querySelector('.bioscrapper-gallery-main');image.src=chosen.url;image.alt=galleryDialogName+' photo '+(galleryDialogIndex+1);
+  const image=dialog.querySelector('.bioscrapper-gallery-main');
+  image.alt=galleryDialogName+' photo '+(galleryDialogIndex+1);
+  // A fixed-size stage prevents portrait/landscape jumps. Animate each
+  // completed photo change, including cached images, but honour reduced motion.
+  const source=chosen.url;image.onload=()=>{
+    if(image.getAttribute('src')!==source)return;
+    image.classList.remove('bio-photo-enter');void image.offsetWidth;image.classList.add('bio-photo-enter');
+  };image.onerror=()=>image.classList.remove('bio-photo-enter');
+  if(image.getAttribute('src')!==source)image.src=source;
+  else if(image.complete&&image.naturalWidth)image.onload();
   const thumbs=dialog.querySelector('.bioscrapper-gallery-thumbnails');
   thumbs.innerHTML=galleryDialogItems.map((item,i)=>`<button type="button" data-bioscrapper-photo="${i}" class="${i===galleryDialogIndex?'selected':''}" aria-label="View image ${i+1}"><img src="${esc(item.url)}" loading="lazy" alt=""></button>`).join('');
   thumbs.querySelector('.selected')?.scrollIntoView({inline:'nearest',block:'nearest'});
@@ -2728,11 +2745,12 @@ function initOwnedTrackEditor(el,p,original){
   undo.onclick=undoRemoval;
   save.onclick=async()=>{
     if(!changed())return;save.disabled=true;error.textContent='';
+    const pending=document.createElement('div');pending.className='playlist-save-progress';pending.setAttribute('role','status');pending.setAttribute('aria-live','polite');pending.innerHTML='<img src="/assets/playlist-loading.gif" alt="" aria-hidden="true"><span>Saving playlist songs…</span>';toolbar.append(pending);await new Promise(requestAnimationFrame);
     try{
       const r=await fetch(`/api/user/playlists/${enc(p.id)}/tracks`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({tracks:draft})});
       const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to save playlist tracks.');
       original=[...draft];history=[];paint();popup('Playlist saved','Your track removals were saved. The songs remain in their original storage.');
-    }catch(e){error.textContent=e.message||'Save failed.';}finally{save.disabled=false;}
+    }catch(e){error.textContent=e.message||'Save failed.';}finally{pending.remove();save.disabled=false;}
   };
   paint();
 }
@@ -2757,6 +2775,12 @@ function ownedPlaylistCover(p){
   return `<span class="owned-cover-image"><img class="playlist-cover" loading="lazy" src="${esc(source)}" alt="${esc(p.name)} cover" onerror="this.parentElement.hidden=true;this.parentElement.nextElementSibling.hidden=false"></span><span class="owned-cover-fallback" hidden>${fallback}</span>`;
 }
 
+function playlistPending(modal,busy,message='Saving playlist changes…'){
+  const status=modal?.querySelector('[data-playlist-saving]');if(!status)return;
+  status.hidden=!busy;
+  status.querySelector('[data-saving-caption]').textContent=message;
+  modal.setAttribute('aria-busy',String(Boolean(busy)));
+}
 function openEditPlaylist(p){
   document.getElementById('editOwnedPlaylistDlg')?.remove();
   const modal=document.createElement('dialog');
@@ -2771,7 +2795,7 @@ function openEditPlaylist(p){
       <div id="playlistCoverTrackPicker" class="playlist-cover-track-picker hidden"><label for="playlistCoverTrackSearch">Find artwork in this playlist</label><input id="playlistCoverTrackSearch" type="search" autocomplete="off" placeholder="Search song, artist or album"><div id="playlistCoverTrackChoices" class="playlist-cover-track-choices" role="group" aria-label="Playlist track artwork"></div><p id="playlistCoverTrackSelected" class="muted" aria-live="polite"></p></div></div>
     <label class="playlist-upload-label">Upload a custom image<input type="file" id="editPlaylistCover" accept="image/jpeg,image/png,image/webp"></label>
     <label class="playlist-choice playlist-public-choice"><input type="checkbox" id="editPlaylistPublic" ${p.is_public?'checked':''}>Public playlist</label>
-    <p id="editPlaylistMsg" class="msg err" role="alert"></p>
+    <div class="playlist-save-progress" data-playlist-saving hidden role="status" aria-live="polite"><img src="/assets/playlist-loading.gif" alt="" aria-hidden="true"><span data-saving-caption>Saving playlist changes…</span></div><p id="editPlaylistMsg" class="msg err" role="alert"></p>
     <div class="playlist-edit-actions"><button class="btn ghost" type="button" id="cancelPlaylistEdit">Cancel</button><button class="btn" type="button" id="savePlaylist">Save changes</button></div>
     <div class="playlist-delete-zone"><p class="muted">Deleting removes only this playlist and its cover; songs and source files are never deleted.</p><button type="button" class="btn danger" id="deleteOwnedPlaylist">Delete playlist</button></div>
   </div>`;
@@ -2826,7 +2850,7 @@ function openEditPlaylist(p){
     if(!name){msg.textContent='Playlist name cannot be empty.';return;}
     const file=fileInput.files[0];
     if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)){msg.textContent='Choose a JPEG, PNG or WebP under 5 MB.';return;}
-    save.disabled=true;msg.textContent='';
+    save.disabled=true;msg.textContent='';playlistPending(modal,true);await new Promise(requestAnimationFrame);
     try{
       let coverFile=file;
       if(selectedTrack&&!file){
@@ -2846,15 +2870,15 @@ function openEditPlaylist(p){
       const r=await fetch(`/api/user/playlists/${enc(p.id)}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name,is_public:modal.querySelector('#editPlaylistPublic').checked,cover_mode:coverFile?'copied':forceGrid?'mosaic':'copied'})});
       if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Unable to save.');
       modal.close();await load();location.hash='#userplaylist/'+enc(p.id);render();popup('Playlist updated','Your changes were saved.');
-    }catch(e){msg.textContent=e.message||'Unable to save.';}finally{save.disabled=false;}
+    }catch(e){msg.textContent=e.message||'Unable to save.';}finally{save.disabled=false;playlistPending(modal,false);}
   };
   modal.querySelector('#deleteOwnedPlaylist').onclick=async()=>{
     const button=modal.querySelector('#deleteOwnedPlaylist');
     if(button.dataset.confirm!=='yes'){button.dataset.confirm='yes';button.textContent='Confirm: delete this playlist only';msg.textContent='Click again to permanently delete this playlist. Your music files will stay intact.';return;}
-    button.disabled=true;
+    button.disabled=true;playlistPending(modal,true,'Deleting playlist…');await new Promise(requestAnimationFrame);
     try{const r=await fetch(`/api/user/playlists/${enc(p.id)}`,{method:'DELETE'});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Delete failed.');
       modal.close();location.hash='#user/private';await load();popup('Playlist deleted','Only the playlist was deleted. Your songs have not been affected.');
-    }catch(e){msg.textContent=e.message;button.disabled=false;}
+    }catch(e){msg.textContent=e.message;button.disabled=false;}finally{playlistPending(modal,false);}
   };
 }
 
@@ -2943,10 +2967,10 @@ function playlistReactControls(p) {
   return `<span class="rcircles playlist-ratings" role="group" aria-label="Heart and rate playlist" data-type="playlist" data-key="${esc(key)}">${heart}${starsMarkup(type,key)}</span>`;
 }
 
-function playlistHero(p,ids,subtitle){
+function playlistHero(p,ids,subtitle,{owned=false}={}){
  // Use the same source-aware cover and failure fallback as playlist cards.
  const cover=mosaic(p);
- return `<div class="playlist-detail-hero"><div class="playlist-detail-cover">${cover}</div><h1>${esc(p.name)}</h1><p class="muted">${esc(subtitle)}</p><div class="playlist-detail-actions">${playlistReactControls(p)}<button class="btn playlist-copy" data-copy-playlist="${esc(p.id)}" title="Copy playlist to your account" aria-label="Copy playlist">＋ Copy to my playlists</button></div></div>`;
+ return `<div class="playlist-detail-hero"><div class="playlist-detail-cover">${cover}</div><h1>${esc(p.name)}</h1><p class="muted">${esc(subtitle)}</p><div class="playlist-detail-actions">${playlistReactControls(p)}${owned?'':`<button class="btn playlist-copy" data-copy-playlist="${esc(p.id)}" title="Copy playlist to your account" aria-label="Copy playlist">＋ Copy to my playlists</button>`}</div></div>`;
 }
 function playlistPage(el, id) {
   const remote=peerPlaylists.find(p=>p.id===id) || playlists.find(p=>p.id===id && p.origin) || ratedPlaylistCache.find(p=>p.id===id && p.origin);
