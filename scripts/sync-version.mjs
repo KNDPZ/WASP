@@ -64,5 +64,5 @@ update('public/app.js',(before)=>{
 
 function bumpAssetVersion(input){
  // Only top-level HTML asset URLs. Never rewrite music or external URLs.
- return input.replace(/((?:href|src)="\/(?:style\.css|app\.js|admin\.js|wasp-marque(?:-home|-admin|-config)?\.(?:mjs|css)|artist-listening-trend\.(?:css|mjs)|admin-mount-locations\.mjs)\?v=)[^"&]+/g,(_,prefix)=>prefix+version);
+ return input.replace(/((?:href|src)="\/(?:style\.css|app\.js|admin\.js|wasp-marque(?:-home|-admin|-config)?\.(?:mjs|css)|artist-listening-trend\.(?:css|mjs)|telemetry\.css|telemetry-view\.js|admin-mount-locations\.mjs)\?v=)[^"&]+/g,(_,prefix)=>prefix+version);
 }

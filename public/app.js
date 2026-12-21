@@ -1,13 +1,14 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.9.8c";
+import { renderBioProfile, renderUserDirectory } from '/social-profile.mjs?v=18.10.0';
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.0";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8c';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8c';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8c";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.0';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.0';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.0";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -1137,7 +1138,7 @@ function render() {
   // Old #settings and #settings/publish links still work, but no longer replace
   // the browser view or destroy the current queue/player/scroll position.
   if(parse().a === "settings"){
-    const section=parse().arg || "account";
+    const section=parse().arg || "bio";
     try { history.replaceState(history.state, "", location.pathname + location.search + lastBrowseHash); }
     catch { /* Opaque-origin preview sandboxes may prohibit History updates. */ }
     // Direct settings bookmarks have no prior music page. Show the normal home
@@ -4110,7 +4111,7 @@ $("#lcancel").addEventListener("click", () => $("#dlg").close());
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lid").value, password: $("#lpw").value }) });
-  if (r.ok) { const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {location.hash="#user/private";render();} } else $("#lerr").textContent = (await r.json()).error;
+  if (r.ok) { const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {location.hash="#home";render();void openAccountSettings("bio");} } else $("#lerr").textContent = (await r.json()).error;
 });
 
 
@@ -4257,7 +4258,7 @@ let accountSettingsOpenToken = 0;
 let accountSettingsTabToken = 0;
 const accountSettingsDialog = $("#accountSettingsDialog");
 const accountSettingsMount = $("#accountSettingsMount");
-function settingsTab(value){return ["publish","mobile"].includes(value) ? value : "account";}
+function settingsTab(value){return ["account","bio","discover","connections"].includes(value)?value:(["publish","mobile"].includes(value)?"connections":"bio");}
 function settingsFeedback(node,message,error=false){
   if(!node)return;
   node.textContent=message;
@@ -4287,14 +4288,20 @@ async function renderAccountSettingsSection(which="account"){
       place.querySelector('#settingsSignIn').onclick=()=>{d.close();$('#dlg').showModal();$('#lid').focus();};
       return;
     }
+    if(me.role==='user'&&which==='bio'){
+      await renderBioProfile(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
+    }
+    if(me.role==='user'&&which==='discover'){
+      await renderUserDirectory(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
+    }
     if(me.role!=='user'){
       place.innerHTML='<p>Administrator account settings are managed in the admin dashboard.</p><a class="btn account-admin-link" href="/admin.html#account">Open admin account settings</a>';
       return;
     }
-    if(which==='mobile'){
+    if(which==='connections'){
+      // Mobile bridge may be disabled or unavailable; publishing still works.
       const response=await fetch('/api/user/mobile-keys',{cache:'no-store'});
-      if(!response.ok)throw Error('Could not load Mobile Bridge access.');
-      const mobile=await response.json();
+      const mobile=response.ok?await response.json():{enabled:false,secret_ready:false,keys:[]};
       if(token!==accountSettingsTabToken||!d.open)return;
       place.innerHTML=`<div class="settings-panel"><h3>WASP Mobile Bridge <span class="muted">· v16.0.5 staging</span></h3>
         <p class="muted">Connect Subsonic / OpenSubsonic applications to this WASP server. Use a separate key per device. Do not enter your WASP website password into a mobile player.</p>
@@ -4350,39 +4357,39 @@ async function renderAccountSettingsSection(which="account"){
         try{const r=await fetch('/api/user/mobile-keys/'+encodeURIComponent(button.dataset.revokeMobile),{method:'DELETE'});if(!r.ok)throw Error('Could not revoke key.');button.closest('.published-peer-row')?.remove();settingsFeedback(place.querySelector('#mobileFeedback'),'Mobile device revoked.');}
         catch(err){settingsFeedback(place.querySelector('#mobileFeedback'),err.message,true);button.disabled=false;}
       });
-      return;
+      // Continue below to append publishing options in the same connection tab.
     }
-    if(which==='publish'){
+    if(which==='connections'){
       const res=await fetch('/api/user/publish',{cache:'no-store'});
       if(!res.ok)throw Error('Unable to load publishing settings.');
       const data=await res.json();
       if(token!==accountSettingsTabToken || !d.open)return;
       if(currentAccount){currentAccount.publish_notice=false;updatePublishNoticeBadges();}
-      place.innerHTML=`<div class="settings-panel"><h3>Publish WASP links</h3><p class="muted">Contribute public HTTPS WASP servers to expand the catalogue. Links are added as peers only, never as the administrator's primary server. Publishing requires permission from an administrator.</p>
+      place.insertAdjacentHTML('beforeend',`<div class="settings-panel"><h3>Publish WASP links</h3><p class="muted">Contribute public HTTPS WASP servers to expand the catalogue. Links are added as peers only, never as the administrator's primary server. Publishing requires permission from an administrator.</p>
         ${data.enabled ? `<form id="publishLinkForm" class="form"><input type="url" id="publishUrl" required maxlength="250" placeholder="https://your-wasp.example.org" aria-label="WASP server URL"><button class="btn" type="submit">Add link</button></form>` : `<p class="msg">Publishing has not been enabled for this account.</p>${data.request_pending?'<p class="publish-pending">Your request to publish is pending administrator approval.</p>':'<button class="btn" type="button" id="requestPublish">Request to Publish</button>'}`}
         <p id="publishFeedback" class="msg" role="status" aria-live="polite"></p><h3>Your submitted links</h3>
         <div id="myPublishedLinks">${Array.isArray(data.links) && data.links.length ? data.links.map(l=>`<div class="published-peer-row"><div><b>${esc(l.name||'WASP')}</b><p class="muted">${esc(l.url)} · ${l.online?'Online':'Offline'} · ${Number(l.track_count)||0} tracks</p></div><button class="btn ghost" data-unpublish="${esc(l.id)}" type="button">Remove</button></div>`).join('') : '<p class="muted">No links published yet.</p>'}</div></div>`;
       place.querySelector('#requestPublish')?.addEventListener('click',async e=>{
         const button=e.currentTarget;button.disabled=true;
-        try {const r=await postJSON('/api/user/publish/request',{});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Could not send request.');await renderAccountSettingsSection('publish');}
+        try {const r=await postJSON('/api/user/publish/request',{});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Could not send request.');await renderAccountSettingsSection('connections');}
         catch(err){settingsFeedback(place.querySelector('#publishFeedback'),err.message,true);button.disabled=false;}
       });
       place.querySelector('#publishLinkForm')?.addEventListener('submit',async e=>{
         e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
-        try {const r=await postJSON('/api/user/publish',{url:form.querySelector('#publishUrl').value});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to publish link.');await renderAccountSettingsSection('publish');}
+        try {const r=await postJSON('/api/user/publish',{url:form.querySelector('#publishUrl').value});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to publish link.');await renderAccountSettingsSection('connections');}
         catch(err){settingsFeedback(place.querySelector('#publishFeedback'),err.message,true);button.disabled=false;}
       });
       place.querySelectorAll('[data-unpublish]').forEach(button=>button.addEventListener('click',async()=>{
         if(!confirm('Remove this WASP link from your published peers?'))return;
         button.disabled=true;
-        try {const r=await fetch('/api/user/publish/'+encodeURIComponent(button.dataset.unpublish),{method:'DELETE'});if(!r.ok)throw Error('Could not remove link.');await renderAccountSettingsSection('publish');}
+        try {const r=await fetch('/api/user/publish/'+encodeURIComponent(button.dataset.unpublish),{method:'DELETE'});if(!r.ok)throw Error('Could not remove link.');await renderAccountSettingsSection('connections');}
         catch(err){settingsFeedback(place.querySelector('#publishFeedback'),err.message,true);button.disabled=false;}
       }));
       return;
     }
     place.innerHTML=`<div class="settings-panel"><p class="settings-signed-in">Signed in as <strong>${esc(me.username)}</strong></p>
-      <h3>Change username</h3><form id="changeUsernameForm" class="password-form"><label>New username<input type="text" name="username" value="${esc(me.username)}" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" autocomplete="username"></label><label>Current password<input type="password" name="password" required autocomplete="current-password"></label><button class="btn" type="submit">Update username</button><p id="usernameFeedback" class="msg" role="status" aria-live="polite"></p></form>
-      <h3>Change password</h3><form id="changePasswordForm" class="password-form"><label>Current password<input type="password" name="current" required autocomplete="current-password"></label><label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><label>Confirm new password<input type="password" name="confirm" required minlength="8" autocomplete="new-password"></label><button class="btn" type="submit">Update password</button><p id="passwordFeedback" class="msg" role="status" aria-live="polite"></p></form></div>`;
+      <details class="social-account-toggle"><summary>Change username</summary><form id="changeUsernameForm" class="password-form"><label>New username<input type="text" name="username" value="${esc(me.username)}" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" autocomplete="username"></label><label>Current password<input type="password" name="password" required autocomplete="current-password"></label><button class="btn" type="submit">Update username</button><p id="usernameFeedback" class="msg" role="status" aria-live="polite"></p></form></details>
+      <details class="social-account-toggle"><summary>Change password</summary><form id="changePasswordForm" class="password-form"><label>Current password<input type="password" name="current" required autocomplete="current-password"></label><label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><label>Confirm new password<input type="password" name="confirm" required minlength="8" autocomplete="new-password"></label><button class="btn" type="submit">Update password</button><p id="passwordFeedback" class="msg" role="status" aria-live="polite"></p></form></details></div>`;
     place.querySelector('#changeUsernameForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
       try {const data=Object.fromEntries(new FormData(form));const r=await postJSON('/api/user/username',data,'PUT');const j=await r.json().catch(()=>({}));
@@ -4410,7 +4417,7 @@ async function renderAccountSettingsSection(which="account"){
     }
   }
 }
-async function openAccountSettings(section='account'){
+async function openAccountSettings(section='bio'){
   if(!accountSettingsDialog)return;
   section=settingsTab(section);
   $('#accountDrop')?.classList.add('hidden');hideSidebarTooltip();
@@ -4436,7 +4443,7 @@ async function openAccountSettings(section='account'){
       button.onclick=()=>renderAccountSettingsSection(button.dataset.settingsTab);
       button.addEventListener('keydown',e=>{
         if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-        e.preventDefault();const next=button.dataset.settingsTab==='account'?'publish':button.dataset.settingsTab==='publish'?'mobile':'account';
+        e.preventDefault();const tabs=[...accountSettingsMount.querySelectorAll('[data-settings-tab]')];const index=tabs.indexOf(button);const next=tabs[(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]?.dataset.settingsTab;
         const target=accountSettingsMount.querySelector(`[data-settings-tab="${next}"]`);
         target.focus();void renderAccountSettingsSection(next);
       });
@@ -4459,7 +4466,7 @@ accountSettingsDialog?.addEventListener('click',e=>{if(e.target===accountSetting
 document.addEventListener('click',e=>{
   const anchor=e.target.closest('a[href="#settings"],a[href^="#settings/"]');
   if(!anchor || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)return;
-  e.preventDefault();void openAccountSettings(anchor.getAttribute('href').split('/')[1]||'account');
+  e.preventDefault();void openAccountSettings(anchor.getAttribute('href').split('/')[1]||'bio');
 },true);
 
 function canManagePlaylists() { return Boolean(currentAccount?.authenticated && (currentAccount.role === "user" || currentAccount.role === "admin")); }

@@ -1,66 +1,49 @@
 {
-  "version": "18.9.8c",
-  "upgrade_from": "18.9.8b",
-  "files": [
-    {
-      "path": "PATCH-INSTRUCTIONS.md",
-      "sha256": "4ef5c099b1eb3580ab31ab59d1e1d2da48873997f80d667ee0f65a2b52d50260"
-    },
-    {
-      "path": "V18-9-8C-GITHUB-RELEASE-NOTES.md",
-      "sha256": "03ea2379543b8bef60f0b00b0f266b1b181e645deddfa52e1eb129fa34f8fe6e"
-    },
-    {
-      "path": "V18-9-8C-GITHUB-UPLOAD-INSTRUCTIONS.md",
-      "sha256": "4ef5c099b1eb3580ab31ab59d1e1d2da48873997f80d667ee0f65a2b52d50260"
-    },
-    {
-      "path": "package.json",
-      "sha256": "fa5110afa8b5110158763295dd8213f29d486abc06d2bad66509697f27c657cf"
-    },
-    {
-      "path": "public/admin.html",
-      "sha256": "97807ef84f7e23c20bc2bc060effeafab44ee2c9d9b2c5f7b535b21305401982"
-    },
-    {
-      "path": "public/app.js",
-      "sha256": "7e09d61796a27e183f3455153c015a207327e0861b672ff06ca0d06e73981553"
-    },
-    {
-      "path": "public/index.html",
-      "sha256": "cc20830dd08419ba5faf76b6e507b226f0d91b1da6854b8d570e3b63be08affb"
-    },
-    {
-      "path": "public/playlist-rail.mjs",
-      "sha256": "a8f527d0281193eaa732ac4cbe012cc0f6e9c3777ff502270dc82f24e65e1fe2"
-    },
-    {
-      "path": "public/style.css",
-      "sha256": "b5beb9a8519a73cdd4a26359c6836fdb5cc4ae85eff7696fd91742966ed8f398"
-    },
-    {
-      "path": "src/index.js",
-      "sha256": "83b02d44b88c2fc4b4de720ca9903bff5d091f7ca413e6f47988a469bf11e04a"
-    },
-    {
-      "path": "src/mobile-bridge.js",
-      "sha256": "ac502c59aa40d4acad8a2ce2bfc61206476ae6c6dc5febaee3a28879c1ecc11d"
-    },
-    {
-      "path": "tests/v18_9_8_playlist_controls.test.mjs",
-      "sha256": "cb15142858031bdcf82a8c020aec4295a075a826af6100db651896bd17b3f5d7"
-    },
-    {
-      "path": "tests/v18_9_8a_playlist_click_hotfix.test.mjs",
-      "sha256": "cbbe99681085c0dfda3adc0f1f25e5d342abd7103bbe5adf912b9966df0f8119"
-    },
-    {
-      "path": "tests/v18_9_8b_gallery_playlist_feedback.test.mjs",
-      "sha256": "75737d02b845fc29cedfe921d59df1775e4765774d9ce9da6f0b89062d339d33"
-    },
-    {
-      "path": "tests/v18_9_8c_playlist_admin_dragout.test.mjs",
-      "sha256": "a6bfe6614cf09af41b0dad37d8d518fd6f432f4a971a53b0fbc5e8e5ad9ce7d9"
-    }
-  ]
+  "release": "18.10.0",
+  "baseline": "18.9.8c",
+  "modified_or_added_files": [
+    "PATCH-INSTRUCTIONS.md",
+    "V18-10-0-GITHUB-RELEASE-NOTES.md",
+    "V18-10-0-GITHUB-UPLOAD-INSTRUCTIONS.md",
+    "package.json",
+    "public/account-settings.html",
+    "public/admin.html",
+    "public/app.js",
+    "public/index.html",
+    "public/social-profile.mjs",
+    "public/style.css",
+    "public/telemetry.html",
+    "scripts/sync-version.mjs",
+    "src/index.js",
+    "src/mobile-bridge.js",
+    "src/social-profiles.js",
+    "tests/v18100_social_profile.test.mjs",
+    "tests/v18_9_8_playlist_controls.test.mjs",
+    "tests/v18_9_8a_playlist_click_hotfix.test.mjs",
+    "tests/v18_9_8b_gallery_playlist_feedback.test.mjs",
+    "tests/v18_9_8c_playlist_admin_dragout.test.mjs"
+  ],
+  "sha256": {
+    "PATCH-INSTRUCTIONS.md": "c7a0939bb17266e38f9d1af6cf86ca1fa540c193f4d37ee662c0aa0c8f057d44",
+    "V18-10-0-GITHUB-RELEASE-NOTES.md": "249d0a36a49193d7ee06403a1ab3c3aef4fee3d387eb17b09d933c6f84457187",
+    "V18-10-0-GITHUB-UPLOAD-INSTRUCTIONS.md": "fcb8eac64309ddf2144c9bffe85d569f3487c38578eb35bc83710c40da66f878",
+    "package.json": "211c6629cc4f162848ac0677893b1ccd3bc788104db86576d97eab7da041efde",
+    "public/account-settings.html": "5e184f5a5b8bb23b48bc48c3ef0c5cd31eb3a6f1d39bf7dc70234b068f9fb802",
+    "public/admin.html": "f401b03fb4d0c8ac542a6ca3c1dad1f68f90c3b8eafb3ecd56fe0ad5ae48e816",
+    "public/app.js": "52a6b47ae62419bd425d0641ab744a4769cc3fcc83e9871ef3161b3ec8aa4eb8",
+    "public/index.html": "84f4521e1a2e82c19f1c4d59793b5fd856b6440b363e00b7d8e7cfd49ea05d83",
+    "public/social-profile.mjs": "d55d730db63b5b301ad429aa5f16b21aa090fb93242642bbaa9c11f359d5b45b",
+    "public/style.css": "67411ee5a7c980519b31310bf3a765da06d4866df79755a91c394297cba53308",
+    "public/telemetry.html": "9bc49ba82adbed4fabe637064812a2a0a38910c248bbed6a230b558ddf709dff",
+    "scripts/sync-version.mjs": "0ed466b49b11853b5b160081ea529424fd31f98285478768f1c5212667b3f563",
+    "src/index.js": "3a3674387b0fbb9c35dcdfd1b8d66b20d2a7c4675f6e945018e4006be9a04429",
+    "src/mobile-bridge.js": "0021d876279771c899d65e7d29bdb3301f037462a1c11e3d5827b5280ff6f55d",
+    "src/social-profiles.js": "a6353bccb087597291073ef9fe553d23d45208347a27e2d953e6f7b81c8cfe98",
+    "tests/v18100_social_profile.test.mjs": "726d8de1066b43944a7cd8e259fa5af05b66d4badb0faa7a45720e734987c6b0",
+    "tests/v18_9_8_playlist_controls.test.mjs": "2ae2e5a606815a43137bfe14423490317a3ce76046c0e64119620a095723b449",
+    "tests/v18_9_8a_playlist_click_hotfix.test.mjs": "4a6f282ad608fd757275a4d63b01a0c7af45946a48efe24083304d00d767542b",
+    "tests/v18_9_8b_gallery_playlist_feedback.test.mjs": "d144668c8ffd5a679fa594373cfb052d525320eb384352fd0463787ff778f34b",
+    "tests/v18_9_8c_playlist_admin_dragout.test.mjs": "5afe6563ef9744455f56089aa51c5d361dde1ddf343226053c17c31a293e8ca9"
+  },
+  "deleted_files": []
 }

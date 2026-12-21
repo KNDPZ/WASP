@@ -1,4 +1,5 @@
 import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
+import {socialApi,socialAvatar,ensureSocialSchema} from './social-profiles.js';
 import {validateExactOrder,playlistRanks} from './playlist-reorder.mjs';
 import {normalizePollenGroups,selectApprovedPollenGroups,findMasterGroup} from './pollen-merge.js';
 import {mergeArtistSearchResults} from './artist-merge-search.js';
@@ -31,8 +32,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.9.8c";
-const BUILD_LABEL = "Admin Playlist Access, Drag-Out Editing & Gallery Polish";
+const BUILD_VERSION = "18.10.0";
+const BUILD_LABEL = "Social Profile Draft & Account Navigation";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -3642,6 +3643,8 @@ async function api(req, env, url, ctx) {
     return json({ authenticated: !!u, admin: false, role: "user", username: u?.username || "", publish_notice:!!notice });
   }
 
+  if(path.startsWith('/api/social/'))return socialApi(req,env,url,await sessionInfo(req,env));
+
   // An administrator can use only playlist-related user workflows as a
   // separate private draft namespace. No regular user is impersonated and
   // account/profile/user-publishing actions still require a real user login.
@@ -4435,6 +4438,7 @@ async function api(req, env, url, ctx) {
       .bind(spotifyImportVoter).all()).results;
     // Notify the HIVE before removing requests owned by this deleted account.
     for(const own of importRequests)await publishHiveRequest(env,own,'cancelled').catch(()=>{});
+    await ensureSocialSchema(DB);
     // Atomic D1 removal of user-owned data. Music files and other users' playlists are retained.
     await DB.batch([
       DB.prepare(`DELETE FROM user_playlist_tracks WHERE playlist_id IN (SELECT id FROM user_playlists WHERE user_id=?)`).bind(user.id),
@@ -4464,8 +4468,10 @@ async function api(req, env, url, ctx) {
       DB.prepare('DELETE FROM user_publish_approval_notices WHERE user_id=?').bind(user.id),
       DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id),
       DB.prepare('DELETE FROM mobile_bridge_keys WHERE user_id=?').bind(user.id),
+      DB.prepare('DELETE FROM user_social_profiles WHERE user_id=?').bind(user.id),
       DB.prepare('DELETE FROM user_accounts WHERE id=?').bind(user.id),
     ]);
+    await env.MUSIC.delete('social/avatar/'+user.id).catch(()=>{});
     await Promise.all(images.map(p=>env.MUSIC.delete('art/user-playlist/'+p.id).catch(()=>{})));
     await touchCatalogue(DB);return json({ok:true});
   }
@@ -5728,6 +5734,7 @@ export default {
         h.set("cache-control","public, max-age=86400");h.set("x-content-type-options","nosniff");
         return withCors(new Response(obj.body,{headers:h}),share);
       }
+      if(url.pathname.startsWith('/social/avatar/'))return socialAvatar(req,env,url,await sessionInfo(req,env));
       if(url.pathname.startsWith("/art/user-playlist/")){
         const id=url.pathname.slice("/art/user-playlist/".length);
         if(!/^[\w-]+$/.test(id))return new Response("Not found",{status:404});

@@ -7,15 +7,18 @@
   <section id="accountSettingsLayout" class="settings-modal-shell">
     <header class="settings-modal-head">
       <div><p class="settings-modal-kicker">WASP ACCOUNT</p><h2 id="accountSettingsTitle">Account settings</h2>
-        <p class="settings-modal-description">Manage your account without leaving the music.</p></div>
+        <p class="settings-modal-description">Your profile, privacy, account and connected services — all in one place.</p></div>
       <button id="accountSettingsClose" class="settings-modal-close" type="button" aria-label="Close account settings" title="Close account settings">×</button>
     </header>
-    <nav class="settings-modal-tabs" role="tablist" aria-label="Account settings sections">
-      <button type="button" role="tab" data-settings-tab="account" aria-selected="true">Account</button>
-      <button type="button" role="tab" data-settings-tab="publish" aria-selected="false">Publish</button>
-      <button type="button" role="tab" data-settings-tab="mobile" aria-selected="false">Mobile</button>
-    </nav>
-    <div id="accountSettingsContent" class="settings-modal-body" aria-live="polite"></div>
+    <div class="settings-modal-workspace">
+      <nav class="settings-modal-tabs" role="tablist" aria-label="Account and profile sections">
+        <button type="button" role="tab" data-settings-tab="bio" aria-selected="true">Bio</button>
+        <button type="button" role="tab" data-settings-tab="discover" aria-selected="false">Find users</button>
+        <button type="button" role="tab" data-settings-tab="account" aria-selected="false">Account settings</button>
+        <button type="button" role="tab" data-settings-tab="connections" aria-selected="false">Publish &amp; connection</button>
+      </nav>
+      <div id="accountSettingsContent" class="settings-modal-body" aria-live="polite"></div>
+    </div>
   </section>
 </body>
 </html>

@@ -34,7 +34,7 @@ test('outside-click handler uses original composed path rather than detached eve
  assert.match(app,/if\(entry\)void playlistRailShowTracks\(entry\.dataset\.railPlaylist\)/);
 });
 test('correct hotfix version and cache-busted playlist module',()=>{
- assert.equal(pkg.waspVersion,'18.9.8c');
- assert.match(app,/playlist-rail\.mjs\?v=18\.9\.8c/);
- assert.match(page,/app\.js\?v=18\.9\.8c/);
+ assert.equal(pkg.waspVersion,'18.10.0');
+ assert.match(app,/playlist-rail\.mjs\?v=18\.10\.0/);
+ assert.match(page,/app\.js\?v=18\.10\.0/);
 });
