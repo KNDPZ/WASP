@@ -1,71 +1,58 @@
 {
-  "version": "18.9.8",
-  "upgrade_from": "18.9.7d",
-  "includes_unreleased_18.9.7e": true,
+  "version": "18.9.8a",
+  "upgrade_from": "18.9.8",
   "files": [
     {
       "path": "PATCH-INSTRUCTIONS.md",
-      "sha256": "153d714d3267f97d6ee4db4a39fc810649db50d4d536616031395a354e4674df"
+      "sha256": "31168e1d55d8f1464daaf0d42e8247e812568be7af1bddf90474fdd8033da56b"
     },
     {
-      "path": "V18-9-8-GITHUB-RELEASE-NOTES.md",
-      "sha256": "dd7437ac09900a8b2e41f5c2146a3f7053ac89036e6783bbab7c6247403ded76"
+      "path": "V18-9-8A-GITHUB-RELEASE-NOTES.md",
+      "sha256": "8fe722bd932febe0b5f7941bbcb6927f911ea003648908326868593a11d0fa0b"
     },
     {
-      "path": "V18-9-8-GITHUB-UPLOAD-INSTRUCTIONS.md",
-      "sha256": "d2f63a08fa3d38c416d70ba9d1cc3c7d11077ef9f50c125ec48972f19728828f"
-    },
-    {
-      "path": "docs/V18-9-8-PLAYLIST-RAIL.md",
-      "sha256": "0d85393a7512b5a40f4f5517ce1c4e62c64f8db8a761fde755b24af7c930d628"
+      "path": "V18-9-8A-GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "sha256": "a532a65b1178348f32c425adb4fbfc35869ae1002f2e019033e4efca52822a42"
     },
     {
       "path": "package.json",
-      "sha256": "8221feefd611a368e6ed989221e9ea460c83bf746e714217677334c6a45a934a"
+      "sha256": "08314b8fd32d959603e07701bc93d8f57dcd5d32025b933d836186fe10a439bf"
     },
     {
       "path": "public/admin.html",
-      "sha256": "3f50591d6b792f28a77881a04adbf5929102a652c2ee5bd21a7be517a0dffdb8"
+      "sha256": "79cf85fc15e15d8bfbe0526efba58a1353aaf9b7ec0014f60ddb6e181f57f907"
     },
     {
       "path": "public/app.js",
-      "sha256": "a30c3a135789787b9013a84283acf8937681c6da6ca292fd44ded4599906a9c6"
+      "sha256": "d3d5c187bafa5147b623ee4cbf4a583a52ec602d600bf58a53af173381ce5985"
     },
     {
       "path": "public/index.html",
-      "sha256": "82f216f4c5992bb93562d4e0d812acc98020de52f630451d5aae85cf3f52cbb9"
+      "sha256": "25940e2a9a3178fc6268fe82d7b361aeea5dec8d740c5005772077ad3a335b00"
     },
     {
       "path": "public/playlist-rail.mjs",
-      "sha256": "b370535defc054cd7689d748b449c4c36683ebc87f9978149973439c26a4c744"
-    },
-    {
-      "path": "public/style.css",
-      "sha256": "1b3e8c9a18a67f6b751af9e24c954268b6c7f4651f09036451747372c1c0b29d"
+      "sha256": "71c9daf839caf15355ba54dfb3f4d94083a579ef8c61e27ea87350016623722d"
     },
     {
       "path": "src/index.js",
-      "sha256": "df984781e59b4fea7c68e7c29a0884e361b4af3a03015c194959bacd3b2081a2"
+      "sha256": "c81f4e40075f3a3e184a42f46853bd175f256b82840642ad0841c4120b7ac274"
     },
     {
       "path": "src/mobile-bridge.js",
-      "sha256": "62316a5ad11b42adb46c28e00b3b44e8fd0ecd1c75f3dfe21e477bc15ce9c5c3"
-    },
-    {
-      "path": "src/playlist-reorder.mjs",
-      "sha256": "b3efe82acc4846aa80588a56d1bfde096c2c82b0a404da22ea177068cfe5658e"
-    },
-    {
-      "path": "tests/v18_9_7d_playlist_rail.test.mjs",
-      "sha256": "a63fe239d7fedf003f54ee3a7d2a437494a738d213561ceb0527d90fd3b7bc0d"
+      "sha256": "bde546cc3ec2adcdaf39cf1507c4e532ed2a5848f525d77690c3ec0b79497493"
     },
     {
       "path": "tests/v18_9_7e_playlist_polish.test.mjs",
-      "sha256": "a0adef33117cfc51d5e1a756d8afba1e0c4f95d3e553f534f551dea7cff5d57f"
+      "sha256": "a547b9e3a53f602decc8c27e69778f6ed529f47d6ade735a636ca507930173a5"
     },
     {
       "path": "tests/v18_9_8_playlist_controls.test.mjs",
-      "sha256": "afe2be3aa2019ca6dbc8b0da1a49c9e33037a67143f6b169fd57322ee7207378"
+      "sha256": "d6c82fd3d0223533647a43e78ba7aebfc97e15a38ad25a59e24de1caf60e53ee"
+    },
+    {
+      "path": "tests/v18_9_8a_playlist_click_hotfix.test.mjs",
+      "sha256": "ea72b2675e12828f6b40a729f6f4362b412140f738badff9b3405124eb5c53ce"
     }
   ]
 }

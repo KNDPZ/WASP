@@ -26,3 +26,11 @@ export function moveRailItem(ids, sourceId, targetId, after = false) {
   list.splice(anchor + (after ? 1 : 0), 0, sourceId);
   return list;
 }
+
+// A playlist-card selection can replace its own DOM element during the click.
+// e.target.closest() then loses the panel ancestry; the immutable dispatch
+// path is the reliable source for outside-click decisions.
+export function playlistClickWasWithin(event, ...containers) {
+  const path=typeof event?.composedPath==='function'?event.composedPath():[];
+  return containers.some(container=>container && (path.includes(container) || container.contains?.(event?.target)));
+}

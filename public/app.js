@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem } from "/playlist-rail.mjs?v=18.9.8";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin } from "/playlist-rail.mjs?v=18.9.8a";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8a';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8a';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8a";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4638,7 +4638,14 @@ document.addEventListener('click',e=>{
 // Outside-click dismissal is staged: close the song list first, then the
 // playlist rail on the next outside click. Dialogs and the nav toggle are safe.
 document.addEventListener('click',e=>{
-  if(!playlistRailState.open||e.target.closest('dialog,#myPlaylistRail,#myPlaylistTracks,#nav a[href="#user"]'))return;
+  // The rail click handler repaints the selected card before this document
+  // listener runs. e.target is then detached, so closest('#myPlaylistRail')
+  // reports false even though the click started *inside* the rail.
+  // composedPath() preserves the original event ancestry until dispatch ends.
+  const path=typeof e.composedPath==='function'?e.composedPath():[];
+  const controlClick=path.some(node=>node instanceof Element&&node.matches('dialog,#nav a[href="#user"]'))
+    || (e.target instanceof Element&&Boolean(e.target.closest('dialog,#nav a[href="#user"]')));
+  if(!playlistRailState.open||controlClick||playlistClickWasWithin(e,playlistRailEl,playlistTracksEl))return;
   if(playlistRailState.tracksOpen)closePlaylistRailTracks();else closePlaylistRail();
 });
 // Reordering uses only exact owned IDs and saves to the server, never localStorage.

@@ -56,7 +56,8 @@ test('play overlay stacks above artwork and panels animate in both directions',(
 });
 test('outside click closes song list first, and only then playlist rail',()=>{
   assert.match(app,/if\(playlistRailState\.tracksOpen\)closePlaylistRailTracks\(\);else closePlaylistRail\(\);/);
-  assert.match(app,/e\.target\.closest\('dialog,#myPlaylistRail,#myPlaylistTracks/);
+  assert.match(app,/playlistClickWasWithin\(e,playlistRailEl,playlistTracksEl\)/);
+  assert.match(app,/e\.composedPath\(\)/);
 });
 test('drag-to-reorder supports keyboard movement and preserves track add-to-playlist drops',()=>{
   assert.match(app,/application\/x-wasp-rail-order/);
