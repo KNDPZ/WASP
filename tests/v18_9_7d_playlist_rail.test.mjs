@@ -22,7 +22,7 @@ test('drop refs are distinct and preserve track order, regardless of local/peer 
   assert.deepEqual(playlistDropTrackIds(['abc',{ref:'peer:xxx'},{track_id:'b'},'abc',{id:'c'},null]),['abc','peer:xxx','b','c']);
 });
 test('playlist drawer and secondary track panel exist without reparenting the persistent audio element',()=>{
-  for(const id of ['myPlaylistRail','myPlaylistTracks','playlistRailImportDlg','playlistRailAlbumDlg','playlistRailSettings'])assert.ok(page.includes(`id="${id}"`),id);
+  for(const id of ['myPlaylistRail','myPlaylistTracks','playlistRailHubSettings','playlistRailAlbumDlg','playlistRailSettings'])assert.ok(page.includes(`id="${id}"`),id);
   assert.ok(page.includes('id="audio"'));
   assert.match(app,/const playlistRailEl=\$\('#myPlaylistRail'\)/);
   assert.match(app,/location\.hash='#userplaylist\/'/);

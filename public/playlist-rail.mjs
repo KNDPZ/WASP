@@ -5,10 +5,24 @@ export const playlistIsUnfinished = (playlist, imports = new Map()) => {
 };
 export const playlistRailOrder = (playlists, imports = new Map()) =>
   [...playlists].sort((a,b)=>Number(playlistIsUnfinished(a,imports))-Number(playlistIsUnfinished(b,imports)) ||
-    (Number(b.created_at)||0)-(Number(a.created_at)||0) || String(a.name||'').localeCompare(String(b.name||'')));
+    ((a.rail_order != null || b.rail_order != null) ?
+      (a.rail_order == null ? Infinity : Number(a.rail_order)) - (b.rail_order == null ? Infinity : Number(b.rail_order)) : 0) ||
+    (a.rail_order != null && b.rail_order != null ? 0 : (Number(b.created_at)||0)-(Number(a.created_at)||0)) ||
+    String(a.name||'').localeCompare(String(b.name||'')));
 export const playlistRailStatus = (playlist, imports = new Map()) => {
   const job=imports.get(String(playlist?.id||''));
   if(job?.state==='draft')return {kind:'unfinished',label:'Unfinished',details:`${Number(job.matched)||0}/${Math.max(0,Number(job.total)||0)} found · ${Number(job.missing)||0} missing`};
   return {kind:playlist?.is_public?'public':'private',label:playlist?.is_public?'Public':'Private',details:''};
 };
 export const playlistDropTrackIds=(raw=[])=>[...new Set(raw.map(x=>x&&typeof x==='object'?(x.ref||x.track_id||x.id):x).filter(Boolean).map(String))];
+
+// Reorder an ID immediately before/after another ID, preserving all references.
+export function moveRailItem(ids, sourceId, targetId, after = false) {
+  const list = [...ids];
+  const from = list.indexOf(sourceId), to = list.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return list;
+  list.splice(from, 1);
+  const anchor = list.indexOf(targetId);
+  list.splice(anchor + (after ? 1 : 0), 0, sourceId);
+  return list;
+}

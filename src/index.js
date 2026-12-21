@@ -1,4 +1,5 @@
 import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
+import {validateExactOrder,playlistRanks} from './playlist-reorder.mjs';
 import {normalizePollenGroups,selectApprovedPollenGroups,findMasterGroup} from './pollen-merge.js';
 import {mergeArtistSearchResults} from './artist-merge-search.js';
 import {prepareWaspMaster} from './wasp-master-create.js';
@@ -30,8 +31,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.9.7d";
-const BUILD_LABEL = "Playlist Rail & Drag-and-Drop";
+const BUILD_VERSION = "18.9.8";
+const BUILD_LABEL = "Playlist Rail, Floating Song List & Delete Modes";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -3913,11 +3914,39 @@ async function api(req, env, url, ctx) {
       await env.MUSIC.put(`art/user-playlist/${x[1]}`,bytes,{httpMetadata:{contentType:type}});
       const v=Date.now();await DB.prepare("UPDATE user_playlists SET cover_v = ? WHERE id = ?").bind(v,x[1]).run();return json({ok:true,cover_url:`/art/user-playlist/${x[1]}?v=${v}`});
     }
+    // Users may reorder their own playlist rail without mutating created_at,
+    // visibility or other users' lists. The setting is namespaced per account.
+    if (path === "/api/user/playlists/order" && m === "PUT") {
+      const b=await req.json().catch(()=>({}));
+      const existing=(await DB.prepare('SELECT id FROM user_playlists WHERE user_id=?').bind(auth.user_id).all()).results.map(p=>p.id);
+      if(!validateExactOrder(existing,b.order,1500))return json({error:'Playlist list has changed. Refresh and try again.'},409);
+      await DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
+        .bind('user_playlist_order_'+auth.user_id,JSON.stringify(b.order)).run();
+      return json({ok:true,order:b.order});
+    }
+    // Reordering tracks only updates their ordering timestamps; no rows, track
+    // references, associated audio, votes or playlist metadata are deleted.
+    if ((x=path.match(/^\/api\/user\/playlists\/([\w-]+)\/tracks\/order$/)) && m === "PUT") {
+      const owner=await DB.prepare('SELECT id FROM user_playlists WHERE id=? AND user_id=?').bind(x[1],auth.user_id).first();
+      if(!owner)return json({error:'Playlist not found or not owned by you.'},404);
+      const b=await req.json().catch(()=>({}));
+      const current=(await DB.prepare('SELECT track_id FROM user_playlist_tracks WHERE playlist_id=? ORDER BY added_at,rowid').bind(x[1]).all()).results.map(r=>r.track_id);
+      if(!validateExactOrder(current,b.order,1500))return json({error:'Playlist songs have changed. Refresh and try again.'},409);
+      // D1 batch is transactional, including when there are missing / offline
+      // peer references. Do not re-register or remove such references.
+      const start=Date.now();
+      if(b.order.length)await DB.batch(b.order.map((ref,i)=>DB.prepare('UPDATE user_playlist_tracks SET added_at=? WHERE playlist_id=? AND track_id=?')
+        .bind(start+i,x[1],ref)));
+      return json({ok:true,count:b.order.length});
+    }
     if (path === "/api/user/playlists" && m === "GET") {
       const pls = (await DB.prepare("SELECT id, name, is_public, created_at, cover_v, cover_mode FROM user_playlists WHERE user_id = ? ORDER BY created_at DESC").bind(auth.user_id).all()).results;
       const links = (await DB.prepare("SELECT l.playlist_id, l.track_id FROM user_playlist_tracks l JOIN user_playlists p ON p.id=l.playlist_id WHERE p.user_id=? ORDER BY l.added_at,l.rowid").bind(auth.user_id).all()).results;
       const by = {}; for (const l of links) (by[l.playlist_id] ??= []).push(l.track_id);
-      return json(pls.map(p => ({ ...p, tracks: by[p.id] || [], cover_url:p.cover_v && p.cover_mode!=="mosaic" ? `/art/user-playlist/${p.id}?v=${p.cover_v}` : null })));
+      const key='user_playlist_order_'+auth.user_id;
+      const stored=(await DB.prepare('SELECT value FROM settings WHERE key=?').bind(key).first())?.value;
+      let preferred=[];try{preferred=JSON.parse(stored||'[]');}catch{}
+      return json(playlistRanks(pls.map(p => ({ ...p, tracks: by[p.id] || [], cover_url:p.cover_v && p.cover_mode!=="mosaic" ? `/art/user-playlist/${p.id}?v=${p.cover_v}` : null })),preferred));
     }
     if ((x=path.match(/^\/api\/user\/playlists\/([\w-]+)$/)) && m === 'GET') {
       const p=await DB.prepare('SELECT id,name,is_public,created_at,cover_v,cover_mode FROM user_playlists WHERE id=? AND user_id=?').bind(x[1],auth.user_id).first();
@@ -3962,6 +3991,19 @@ async function api(req, env, url, ctx) {
       additions.forEach((ref,i)=>statements.push(DB.prepare("INSERT OR IGNORE INTO user_playlist_tracks (playlist_id,track_id,added_at) VALUES (?,?,?)").bind(x[1],ref,baseline+i)));
       if(statements.length)await DB.batch(statements);
       return json({ok:true,added:additions.length,count:m==="PUT"?refs.length:existing.length+additions.length});
+    }
+    // Remove a single playlist membership, never the music file, catalogue track,
+    // peer reference or membership in another playlist. JSON permits peer:hash IDs
+    // which do not fit the legacy path-only DELETE route.
+    if ((x = path.match(/^\/api\/user\/playlists\/([\w-]+)\/tracks$/)) && m === "DELETE") {
+      const owned = await DB.prepare('SELECT id FROM user_playlists WHERE id=? AND user_id=?').bind(x[1],auth.user_id).first();
+      if (!owned) return json({error:'Playlist not found or not owned by you.'},404);
+      const body = await req.json().catch(()=>({}));
+      const trackId = typeof body?.track_id === 'string' ? body.track_id : '';
+      if (!trackId || trackId.length > 220) return json({error:'Invalid track reference.'},400);
+      const result=await DB.prepare('DELETE FROM user_playlist_tracks WHERE playlist_id=? AND track_id=?').bind(x[1],trackId).run();
+      if (!(result.meta?.changes > 0))return json({error:'Track is no longer in this playlist.'},404);
+      return json({ok:true,removed:1,preserved_audio:true});
     }
     if ((x = path.match(/^\/api\/user\/playlists\/([\w-]+)\/tracks$/)) && m === "POST") {
       const b = await req.json().catch(() => ({}));

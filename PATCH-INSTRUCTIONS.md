@@ -1,13 +1,9 @@
-# WASP v18.9.7c — Direct GitHub upload (no PowerShell)
+# WASP v18.9.8 — cumulative GitHub patch from v18.9.7d
 
-**Baseline:** WASP v18.9.7b. Do not apply this changes-only ZIP to older versions.
+**You do not need to install v18.9.7e.** All ordering and panel animations from that unpublished follow-up are included in this release.
 
-1. Download and extract `WASP-v18.9.7c-GITHUB-UPDATE-ROOT-READY.zip`.
-2. Upload the **contents** into the root of `KNDPZ/WASP`, preserving `public/`, `src/`, `tests/`, `docs/`, and `scripts/` paths.
-3. Commit the changed files and build/redeploy the server image in Portainer.
-4. Keep the current WASP state volume and all music folder mounts; do **not** delete the stack's volumes.
-5. Verify `/api/version` reports `18.9.7c`, then hard refresh and check `/admin#merge`.
+Extract the update ZIP. Copy/upload its **contents** to matching paths in `KNDPZ/WASP` based on v18.9.7d and commit. Preserve `src/`, `public/`, `tests/`, `docs/` directory structure and existing unmodified files. Do **not** upload the ZIP as one repository file. Rebuild and redeploy the image used by your ZimaOS installation. Do not reset volumes, delete local state, music files or database.
 
-Using GitHub's web uploader, preserve the subfolder paths; a flattened upload into repository root will not work. A GitHub commit alone does not replace an already-running local Docker image.
+If the repo has independently changed since v18.9.7d, review differences before applying. The patch manifest lists each changed/new file. Confirm `/api/version` returns `18.9.8`, then hard-refresh the browser.
 
-This hotfix changes no music files, cache or database schema. Existing artist grouping remains reversible.
+See `V18-9-8-GITHUB-UPLOAD-INSTRUCTIONS.md` and `V18-9-8-GITHUB-RELEASE-NOTES.md`.

@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds } from "/playlist-rail.mjs?v=18.9.7d";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem } from "/playlist-rail.mjs?v=18.9.8";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.7d';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.7d';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.7d";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4478,25 +4478,47 @@ $("#playlistAdd").addEventListener("click",()=>{const t=cur();if(t)openPlaylistA
 // v18.9.7d: persistent My Playlists rail. The audio element, route and main
 // player remain mounted while browsing or dragging into this panel.
 const playlistRailEl=$('#myPlaylistRail'),playlistTracksEl=$('#myPlaylistTracks');
-const playlistImportDlg=$('#playlistRailImportDlg'),playlistAlbumDlg=$('#playlistRailAlbumDlg');
-let playlistRailState={open:false,selected:'',playlists:[],imports:new Map(),busy:false};
-let playlistRailDrag=null,playlistRailAlbumPending=null;
+const playlistAlbumDlg=$('#playlistRailAlbumDlg');
+let playlistRailState={open:false,tracksOpen:false,selected:'',playlists:[],imports:new Map(),busy:false,deletePlaylists:false,deleteTracks:false};
+let playlistRailDrag=null,playlistRailAlbumPending=null,playlistReorderDrag=null,playlistReorderSuppressUntil=0;
+const playlistRailHideTimers=new WeakMap();
 function playlistRailMessage(message){$('#playlistRailNotice').textContent=message||'';}
 function playlistRailIcon(p){return ownedPlaylistCover(p);}
 function playlistRailSelected(){return playlistRailState.playlists.find(p=>p.id===playlistRailState.selected)||null;}
+// Animate while keeping the exiting panel mounted until its transition ends.
+// A rapid close/open cancels the stale hiding timer and retains the player's state.
+function playlistPanelVisibility(panel,open){
+  const old=playlistRailHideTimers.get(panel);if(old)clearTimeout(old);
+  if(open){
+    if(panel.hidden){panel.hidden=false;panel.classList.remove('rail-visible');
+      requestAnimationFrame(()=>{if(!panel.hidden&&(panel===playlistRailEl?playlistRailState.open:playlistRailState.tracksOpen))panel.classList.add('rail-visible');});
+    }else panel.classList.add('rail-visible');
+  }else if(!panel.hidden){
+    panel.classList.remove('rail-visible');
+    playlistRailHideTimers.set(panel,setTimeout(()=>{
+      if(!panel.classList.contains('rail-visible'))panel.hidden=true;
+      playlistRailHideTimers.delete(panel);
+    },210));
+  }
+}
 function playlistRailSyncLayout(){
   document.body.classList.toggle('playlist-rail-open',playlistRailState.open);
-  document.body.classList.toggle('playlist-track-open',playlistRailState.open&&!playlistTracksEl.hidden);
-  playlistRailEl.hidden=!playlistRailState.open;
-  if(!playlistRailState.open)playlistTracksEl.hidden=true;
+  document.body.classList.toggle('playlist-track-open',playlistRailState.open&&playlistRailState.tracksOpen);
+  playlistPanelVisibility(playlistRailEl,playlistRailState.open);
+  playlistPanelVisibility(playlistTracksEl,playlistRailState.open&&playlistRailState.tracksOpen);
+  playlistRailEl.classList.toggle('playlist-delete-mode',playlistRailState.deletePlaylists);
+  playlistTracksEl.classList.toggle('playlist-delete-mode',playlistRailState.deleteTracks);
+  $('#playlistRailDelete').setAttribute('aria-pressed',String(playlistRailState.deletePlaylists));
+  $('#playlistTrackDelete').setAttribute('aria-pressed',String(playlistRailState.deleteTracks));
 }
-function closePlaylistRail(){playlistRailState.open=false;playlistRailSyncLayout();}
+function closePlaylistRailTracks(){playlistRailState.tracksOpen=false;playlistRailState.deleteTracks=false;playlistRailSyncLayout();}
+function closePlaylistRail(){playlistRailState.open=false;playlistRailState.tracksOpen=false;playlistRailState.deleteTracks=false;playlistRailState.deletePlaylists=false;playlistRailSyncLayout();}
 function playlistRailPaint(){
   const items=$('#playlistRailItems');
   const ordered=playlistRailOrder(playlistRailState.playlists,playlistRailState.imports);
   items.innerHTML=ordered.map(p=>{const s=playlistRailStatus(p,playlistRailState.imports),selected=p.id===playlistRailState.selected;
-    return `<article class="playlist-rail-entry${selected?' active':''}${s.kind==='unfinished'?' is-unfinished':''}" data-rail-playlist="${esc(p.id)}" tabindex="0" aria-label="${esc(p.name)} · ${s.label}">
-      <div class="playlist-rail-cover" title="Play ${esc(p.name)}">${playlistRailIcon(p)}<button type="button" class="playlist-rail-play" data-rail-play="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><span class="playlist-rail-play-icon">▶</span></button></div>
+    return `<article class="playlist-rail-entry${selected?' active':''}${s.kind==='unfinished'?' is-unfinished':''}" data-rail-playlist="${esc(p.id)}" draggable="${!playlistRailState.deletePlaylists}" tabindex="0" title="Drag to reorder · Alt+Up/Down to move" aria-label="${esc(p.name)} · ${s.label}">
+      <div class="playlist-rail-cover" title="Play ${esc(p.name)}">${playlistRailIcon(p)}<button type="button" class="playlist-rail-play" data-rail-play="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><span class="playlist-rail-play-icon">▶</span></button><button type="button" class="playlist-rail-trash" data-rail-delete-playlist="${esc(p.id)}" aria-label="Delete playlist ${esc(p.name)}" title="Delete playlist only">🗑</button></div>
       <div class="playlist-rail-info"><b>${esc(p.name)}</b><small>${plural(arr(p.tracks).length,'song')}</small><span class="playlist-rail-status ${s.kind}">${esc(s.label)}</span>${s.details?`<small class="playlist-rail-progress">${esc(s.details)}</small>`:''}</div>
     </article>`;
   }).join('')||'<p class="muted playlist-rail-empty">No playlists yet. Create one or import from Spotify or Deezer.</p>';
@@ -4510,10 +4532,10 @@ async function playlistRailRefresh(){
     const playlists=arr(await pr.json());let imports=[];if(ir.ok)imports=arr(await ir.json());
     playlistRailState.playlists=playlists;
     playlistRailState.imports=new Map(imports.filter(x=>x.playlist_id).map(x=>[String(x.playlist_id),x]));
-    if(playlistRailState.selected&&!playlists.some(p=>p.id===playlistRailState.selected)){playlistRailState.selected='';playlistTracksEl.hidden=true;}
+    if(playlistRailState.selected&&!playlists.some(p=>p.id===playlistRailState.selected)){playlistRailState.selected='';closePlaylistRailTracks();}
     for(const p of playlists)ownedPlaylistIndex.set(p.id,p);
     playlistRailMessage('');playlistRailPaint();
-    if(playlistRailState.selected&&!playlistTracksEl.hidden)await playlistRailShowTracks(playlistRailState.selected);
+    if(playlistRailState.selected&&playlistRailState.tracksOpen)await playlistRailShowTracks(playlistRailState.selected);
   }catch(e){playlistRailMessage(e.message||'Unable to load playlists.');}finally{playlistRailState.busy=false;}
 }
 async function openPlaylistRail(){
@@ -4531,17 +4553,18 @@ async function playlistRailPeerFallback(p){
   }catch{}
 }
 async function playlistRailShowTracks(id){
+  if(playlistRailState.selected!==id)playlistRailState.deleteTracks=false;
   playlistRailState.selected=id;playlistRailPaint();
-  const p=playlistRailSelected();if(!p){playlistTracksEl.hidden=true;playlistRailSyncLayout();return;}
-  playlistTracksEl.hidden=false;playlistRailSyncLayout();
+  const p=playlistRailSelected();if(!p){closePlaylistRailTracks();return;}
+  playlistRailState.tracksOpen=true;playlistRailSyncLayout();
   $('#playlistTrackTitle').textContent=p.name;
   const container=$('#playlistRailSongs');container.innerHTML='<p class="muted">Loading playlist songs…</p>';
   await playlistRailPeerFallback(p);
-  if(playlistRailState.selected!==id||!playlistRailState.open)return;
+  if(playlistRailState.selected!==id||!playlistRailState.open||!playlistRailState.tracksOpen)return;
   container.innerHTML=arr(p.tracks).map((raw,i)=>{
     const id=typeof raw==='object'?(raw.ref||raw.track_id||raw.id):raw,t=byId[id];
-    return `<button type="button" class="playlist-rail-track" data-rail-track="${esc(id||'')}" ${!t||t.delisted?'disabled':''}>
-      <span class="playlist-rail-track-number">${i+1}</span>${t?art(albumArt(t),t.title):'<span class="playlist-rail-unavailable-art">♪</span>'}
+    return `<button type="button" class="playlist-rail-track" data-rail-track="${esc(id||'')}" draggable="${!playlistRailState.deleteTracks}" title="Drag to reorder · Alt+Up/Down to move" aria-disabled="${!t||t.delisted?'true':'false'}">
+      <span class="playlist-rail-track-number">${i+1}</span><span class="playlist-rail-song-art">${t?art(albumArt(t),t.title):'<span class="playlist-rail-unavailable-art">♪</span>'}<span class="playlist-rail-song-action" aria-hidden="true">${playlistRailState.deleteTracks?'🗑':'▶'}</span></span>
       <span class="playlist-rail-track-meta"><b>${esc(t?.title||'Unavailable recording')}</b><small>${esc(t?artistLine(t):'Missing · review from playlist page')}</small></span>
     </button>`;
   }).join('')||'<p class="muted">No songs yet. Drag a song or album here, or use + on a track.</p>';
@@ -4558,32 +4581,49 @@ async function playlistRailCreate(){
     while(used.has(name.toLowerCase()))name='New playlist '+num++;
     const r=await postJSON('/api/user/playlists',{name,is_public:false});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw Error(j.error||'Unable to create playlist');
-    await playlistRailRefresh();await playlistRailShowTracks(j.id);
+    await playlistRailRefresh();
     popup('Playlist created','New empty private playlist. Change its title, cover and visibility in Settings.');
   }catch(e){popup('Playlist not created',e.message||'Try again.');}
 }
 function playlistRailShowImport(){if(requireUserForPlaylist())return;
-  $('#playlistRailImportError').textContent='';$('#playlistRailImportUrl').value='';playlistImportDlg.showModal();}
-$('#playlistRailImportCancel').onclick=()=>playlistImportDlg.close();
-playlistImportDlg.querySelector('form').onsubmit=async e=>{
-  e.preventDefault();const button=$('#playlistRailImportSubmit'),err=$('#playlistRailImportError');button.disabled=true;err.textContent='';
-  try{const r=await postJSON('/api/user/spotify-import',{url:$('#playlistRailImportUrl').value.trim()});const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw Error(j.error||'Unable to import playlist');playlistImportDlg.close();
-    await playlistRailRefresh();await playlistRailShowTracks(j.playlist_id);
-    popup('Import started',`${j.local||0} local · ${j.peer||0} peer songs found. ${j.missing||0} still missing. Use playlist Settings to review recovery.`);
-  }catch(e){err.textContent=e.message||'Import failed.';}finally{button.disabled=false;}
-};
-$('#playlistRailImport').onclick=playlistRailShowImport;
+  closePlaylistRail();if(location.hash!=='#user/private')location.hash='#user/private';else render();
+  requestAnimationFrame(()=>document.querySelector('#spotifyImportUrl')?.focus());
+}
+$('#playlistRailHubSettings').onclick=playlistRailShowImport;
 $('#playlistRailCreate').onclick=playlistRailCreate;
 $('#playlistRailClose').onclick=closePlaylistRail;
-$('#playlistTrackClose').onclick=()=>{playlistTracksEl.hidden=true;playlistRailSyncLayout();};
+$('#playlistTrackClose').onclick=closePlaylistRailTracks;
+$('#playlistRailDelete').onclick=()=>{playlistRailState.deletePlaylists=!playlistRailState.deletePlaylists;playlistRailSyncLayout();playlistRailPaint();};
+$('#playlistTrackDelete').onclick=()=>{playlistRailState.deleteTracks=!playlistRailState.deleteTracks;playlistRailSyncLayout();const p=playlistRailSelected();if(p)void playlistRailShowTracks(p.id);};
 $('#playlistRailSettings').onclick=()=>{const p=playlistRailSelected();if(!p)return;closePlaylistRail();location.hash='#userplaylist/'+enc(p.id);};
+async function playlistRailRemovePlaylist(id){
+  const p=playlistRailState.playlists.find(row=>row.id===id);if(!p)return;
+  if(!confirm(`Delete playlist “${p.name}”? Only this playlist, its cover and saved playlist membership will be deleted. Audio files and songs in other playlists stay intact.`))return;
+  try{
+    const r=await fetch('/api/user/playlists/'+enc(id),{method:'DELETE'});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to delete playlist.');
+    if(playlistRailState.selected===id){playlistRailState.selected='';closePlaylistRailTracks();}
+    await playlistRailRefresh();playlistRailMessage(`Deleted “${p.name}”. Music files were not deleted.`);
+  }catch(e){popup('Unable to delete playlist',e.message||'Try again.');}
+}
+async function playlistRailRemoveSong(id){
+  const p=playlistRailSelected();if(!p||!id)return;
+  try{
+    const r=await fetch(`/api/user/playlists/${enc(p.id)}/tracks`,{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({track_id:id})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to remove this song.');
+    await playlistRailRefresh();playlistRailMessage('Removed from playlist only. Music is unchanged.');
+  }catch(e){popup('Unable to remove song',e.message||'Try again.');}
+}
 playlistRailEl.addEventListener('click',e=>{
+  if(Date.now()<playlistReorderSuppressUntil)return;
+  const remove=e.target.closest('[data-rail-delete-playlist]');
+  if(remove){e.stopPropagation();if(playlistRailState.deletePlaylists)void playlistRailRemovePlaylist(remove.dataset.railDeletePlaylist);return;}
+  if(playlistRailState.deletePlaylists)return;
   const play=e.target.closest('[data-rail-play]');if(play){e.stopPropagation();const p=playlistRailState.playlists.find(p=>p.id===play.dataset.railPlay);if(p)void playlistRailPlay(p);return;}
   const entry=e.target.closest('[data-rail-playlist]');if(entry)void playlistRailShowTracks(entry.dataset.railPlaylist);
 });
 playlistRailEl.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-rail-playlist]')){e.preventDefault();void playlistRailShowTracks(e.target.dataset.railPlaylist);}});
-playlistTracksEl.addEventListener('click',e=>{const row=e.target.closest('[data-rail-track]');if(!row)return;const p=playlistRailSelected();if(p)void playlistRailPlay(p,row.dataset.railTrack);});
+playlistTracksEl.addEventListener('click',e=>{if(Date.now()<playlistReorderSuppressUntil)return;const row=e.target.closest('[data-rail-track]');if(!row)return;if(playlistRailState.deleteTracks){void playlistRailRemoveSong(row.dataset.railTrack);return;}const p=playlistRailSelected();if(!p)return;if(row.getAttribute('aria-disabled')==='true'){popup('Track unavailable','This track is missing or delisted. You can still reorder it.');return;}void playlistRailPlay(p,row.dataset.railTrack);});
 // Preserve the existing + add-to-playlist flow and authentication checks.
 document.addEventListener('click',e=>{
   const button=e.target.closest('#list [data-add-track]');if(!button)return;
@@ -4595,6 +4635,102 @@ document.addEventListener('click',e=>{
   const anchor=e.target.closest('#nav a[href="#user"]');if(!anchor||e.defaultPrevented||e.button!==0||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
   e.preventDefault();if(playlistRailState.open)closePlaylistRail();else void openPlaylistRail();
 },true);
+// Outside-click dismissal is staged: close the song list first, then the
+// playlist rail on the next outside click. Dialogs and the nav toggle are safe.
+document.addEventListener('click',e=>{
+  if(!playlistRailState.open||e.target.closest('dialog,#myPlaylistRail,#myPlaylistTracks,#nav a[href="#user"]'))return;
+  if(playlistRailState.tracksOpen)closePlaylistRailTracks();else closePlaylistRail();
+});
+// Reordering uses only exact owned IDs and saves to the server, never localStorage.
+async function playlistRailSaveOrder(order){
+  const r=await fetch('/api/user/playlists/order',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({order})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to save playlist order.');
+}
+async function playlistRailMovePlaylist(source,target,after=false){
+  const ordered=playlistRailOrder(playlistRailState.playlists,playlistRailState.imports);
+  const first=ordered.find(p=>p.id===source),second=ordered.find(p=>p.id===target);
+  if(!first||!second||source===target)return;
+  if(playlistRailStatus(first,playlistRailState.imports).kind==='unfinished' !==
+     (playlistRailStatus(second,playlistRailState.imports).kind==='unfinished')){
+    playlistRailMessage('Unfinished playlists must remain at the bottom.');return;
+  }
+  const ids=moveRailItem(ordered.map(p=>p.id),source,target,after);
+  playlistRailState.playlists.forEach(p=>p.rail_order=ids.indexOf(p.id));playlistRailPaint();
+  try{await playlistRailSaveOrder(ids);playlistRailMessage('Playlist order saved.');}
+  catch(e){playlistRailMessage(e.message);await playlistRailRefresh();}
+}
+async function playlistRailMoveTrack(source,target,after=false){
+  const p=playlistRailSelected();if(!p||source===target)return;
+  const ids=arr(p.tracks).map(raw=>String(typeof raw==='object'?(raw.ref||raw.track_id||raw.id):raw));
+  const ordered=moveRailItem(ids,source,target,after);
+  if(ordered.every((id,i)=>id===ids[i]))return;
+  // Fast optimistic presentation; API validates exact playlist membership.
+  p.tracks=ordered;void playlistRailShowTracks(p.id);
+  try{
+    const r=await fetch(`/api/user/playlists/${enc(p.id)}/tracks/order`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({order:ordered})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Unable to save song order.');
+  }catch(e){popup('Unable to reorder songs',e.message);await playlistRailRefresh();}
+}
+function playlistRailClearReorder(){
+  playlistReorderDrag=null;
+  document.querySelectorAll('.rail-reorder-over,.rail-reordering').forEach(el=>el.classList.remove('rail-reorder-over','rail-reordering'));
+}
+playlistRailEl.addEventListener('dragstart',e=>{
+  const entry=e.target.closest('[data-rail-playlist]');if(playlistRailState.deletePlaylists||!entry||e.target.closest('[data-rail-play],[data-rail-delete-playlist]'))return;
+  playlistReorderDrag={kind:'playlist',id:entry.dataset.railPlaylist};
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-wasp-rail-order',entry.dataset.railPlaylist);
+  entry.classList.add('rail-reordering');
+});
+playlistRailEl.addEventListener('dragover',e=>{
+  if(playlistRailState.deletePlaylists||playlistReorderDrag?.kind!=='playlist')return;
+  const target=e.target.closest('[data-rail-playlist]');if(!target)return;
+  e.preventDefault();e.stopImmediatePropagation();e.dataTransfer.dropEffect='move';
+  playlistRailEl.querySelectorAll('.rail-reorder-over').forEach(x=>x.classList.remove('rail-reorder-over'));
+  target.classList.add('rail-reorder-over');
+},true);
+playlistRailEl.addEventListener('drop',e=>{
+  if(playlistRailState.deletePlaylists||playlistReorderDrag?.kind!=='playlist')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const target=e.target.closest('[data-rail-playlist]'),source=playlistReorderDrag.id;
+  const after=!!target&&e.clientY>target.getBoundingClientRect().top+target.getBoundingClientRect().height/2;
+  playlistReorderSuppressUntil=Date.now()+300;playlistRailClearReorder();
+  if(target)void playlistRailMovePlaylist(source,target.dataset.railPlaylist,after);
+},true);
+playlistRailEl.addEventListener('dragend',playlistRailClearReorder);
+playlistTracksEl.addEventListener('dragstart',e=>{
+  const row=e.target.closest('[data-rail-track]');if(playlistRailState.deleteTracks||!row)return;
+  playlistReorderDrag={kind:'track',id:row.dataset.railTrack};
+  playlistRailDrag={type:'track',ids:[row.dataset.railTrack],name:'Playlist song'};
+  e.dataTransfer.effectAllowed='copyMove';e.dataTransfer.setData('application/x-wasp-rail-track',row.dataset.railTrack);
+  row.classList.add('rail-reordering');
+});
+playlistTracksEl.addEventListener('dragover',e=>{
+  if(playlistRailState.deleteTracks||playlistReorderDrag?.kind!=='track')return;
+  const target=e.target.closest('[data-rail-track]');if(!target)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  playlistTracksEl.querySelectorAll('.rail-reorder-over').forEach(x=>x.classList.remove('rail-reorder-over'));
+  target.classList.add('rail-reorder-over');
+});
+playlistTracksEl.addEventListener('drop',e=>{
+  if(playlistRailState.deleteTracks||playlistReorderDrag?.kind!=='track')return;
+  e.preventDefault();const target=e.target.closest('[data-rail-track]'),source=playlistReorderDrag.id;
+  const after=!!target&&e.clientY>target.getBoundingClientRect().top+target.getBoundingClientRect().height/2;
+  playlistReorderSuppressUntil=Date.now()+300;playlistRailDrag=null;playlistRailClearReorder();
+  if(target)void playlistRailMoveTrack(source,target.dataset.railTrack,after);
+});
+playlistTracksEl.addEventListener('dragend',()=>{playlistRailDrag=null;playlistRailClearReorder();});
+playlistRailEl.addEventListener('keydown',e=>{
+  if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  const entry=e.target.closest('[data-rail-playlist]');if(!entry)return;
+  const order=playlistRailOrder(playlistRailState.playlists,playlistRailState.imports),idx=order.findIndex(p=>p.id===entry.dataset.railPlaylist),other=order[idx+(e.key==='ArrowUp'?-1:1)];
+  if(!other)return;e.preventDefault();void playlistRailMovePlaylist(entry.dataset.railPlaylist,other.id,e.key==='ArrowDown');
+});
+playlistTracksEl.addEventListener('keydown',e=>{
+  if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  const row=e.target.closest('[data-rail-track]'),p=playlistRailSelected();if(!row||!p)return;
+  const ids=arr(p.tracks).map(raw=>String(typeof raw==='object'?(raw.ref||raw.track_id||raw.id):raw)),idx=ids.indexOf(row.dataset.railTrack),other=ids[idx+(e.key==='ArrowUp'?-1:1)];
+  if(!other)return;e.preventDefault();void playlistRailMoveTrack(row.dataset.railTrack,other,e.key==='ArrowDown');
+});
 // Dragging is opt-in and never changes playback or album catalogue ownership.
 // Only local browser events may submit a drop; text/plain URLs are ignored.
 function playlistRailDragPayload(target){
@@ -4626,7 +4762,7 @@ playlistRailEl.addEventListener('drop',async e=>{
     $('#playlistRailAlbumSummary').textContent=`Add ${ids.length} songs from this album. Existing songs remain in the playlist. No music files are copied.`;
     $('#playlistRailAlbumError').textContent='';playlistAlbumDlg.showModal();return;
   }
-  try{await addToPlaylist(p.id,ids);await playlistRailRefresh();await playlistRailShowTracks(p.id);popup('Added to playlist',`Added ${ids.length} song${ids.length===1?'':'s'} to ${p.name}.`);}
+  try{await addToPlaylist(p.id,ids);await playlistRailRefresh();popup('Added to playlist',`Added ${ids.length} song${ids.length===1?'':'s'} to ${p.name}.`);}
   catch(error){popup('Unable to add music',error.message||'Try again.');}
 });
 $('#playlistRailAlbumCancel').onclick=()=>{playlistRailAlbumPending=null;playlistAlbumDlg.close();};
@@ -4635,7 +4771,7 @@ playlistAlbumDlg.querySelector('form').onsubmit=async e=>{
   const button=$('#playlistRailAlbumConfirm');button.disabled=true;$('#playlistRailAlbumError').textContent='';
   try{const refs=await registerPlaylistTracks({tracks:pending.ids});const r=await postJSON(`/api/user/playlists/${enc(pending.p.id)}/tracks/batch`,{tracks:refs});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw Error(j.error||'Unable to add album');playlistRailAlbumPending=null;playlistAlbumDlg.close();
-    await playlistRailRefresh();await playlistRailShowTracks(pending.p.id);popup('Album added',`${j.added??refs.length} song(s) added to ${pending.p.name}.`);
+    await playlistRailRefresh();popup('Album added',`${j.added??refs.length} song(s) added to ${pending.p.name}.`);
   }catch(err){$('#playlistRailAlbumError').textContent=err.message||'Unable to add album.';}finally{button.disabled=false;}
 };
 // Keep the rail in sync after account changes or playlist settings saves, without
@@ -4643,7 +4779,7 @@ playlistAlbumDlg.querySelector('form').onsubmit=async e=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playlistRailState.open)void playlistRailRefresh();});
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!playlistRailState.open||document.querySelector('dialog[open]'))return;
-  if(!playlistTracksEl.hidden){playlistTracksEl.hidden=true;playlistRailSyncLayout();}
+  if(playlistRailState.tracksOpen){closePlaylistRailTracks();}
   else closePlaylistRail();
 });
 
