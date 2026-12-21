@@ -7,9 +7,9 @@ const source=f=>readFileSync(new URL(f,root),'utf8');
 const js=source('public/app.js'),css=source('public/style.css'),html=source('public/index.html');
 const pkg=JSON.parse(source('package.json'));
 
-test('hotfix upgrade declares 18.9.8b and includes user supplied spinner unchanged',()=>{
-  assert.equal(pkg.waspVersion,'18.9.8b');
-  assert.match(html,/app\.js\?v=18\.9\.8b/);
+test('hotfix upgrade declares 18.9.8c and includes user supplied spinner unchanged',()=>{
+  assert.equal(pkg.waspVersion,'18.9.8c');
+  assert.match(html,/app\.js\?v=18\.9\.8c/);
   assert.equal(statSync(fileURLToPath(new URL('public/assets/playlist-loading.gif',root))).size,133541);
 });
 test('playlist tools contain aligned accessible SVG buttons and avoid emoji glyph layout',()=>{

@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "18.9.8b",
+  "version": "18.9.8c",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -18,6 +18,6 @@
   "dependencies": {
     "music-metadata": "^11.0.0"
   },
-  "waspReleaseLabel": "Playlist Feedback, Artist Gallery & Layout Fixes",
-  "waspVersion": "18.9.8b"
+  "waspReleaseLabel": "Admin Playlist Access, Drag-Out Editing & Gallery Polish",
+  "waspVersion": "18.9.8c"
 }

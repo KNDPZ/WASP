@@ -2117,3 +2117,56 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
  .artist-release-songs .row.track-detail-row,.artist-release-expanded .row.track-detail-row{grid-template-columns:24px minmax(0,1fr) 48px!important;gap:5px}
  .artist-release-songs .al,.artist-release-expanded .al{display:none}
 }
+
+/* WASP v18.9.8c — admin playlist access, deliberate drag-out removal and
+   consistently aligned private/public playlist track tables. */
+.playlist-rail-section{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin:18px 8px 7px;padding-top:10px;border-top:1px solid var(--line2)}
+.playlist-server-entry .playlist-rail-status{border-color:var(--accent);color:var(--accent)}
+.playlist-server-entry{cursor:pointer}
+.playlist-rail-entry.rail-remove-ready,.playlist-rail-track.rail-remove-ready{border-color:#e33148!important;outline:2px solid #e33148;background:rgba(197,28,47,.3)!important;opacity:1;filter:brightness(1.12)}
+.playlist-rail-entry.rail-remove-ready .playlist-rail-play,.playlist-rail-track.rail-remove-ready .playlist-rail-song-action{opacity:0!important;pointer-events:none}
+.playlist-drag-removal-hint{position:fixed;z-index:9999;padding:9px 12px;border-radius:9px;color:white;background:#ba1531;border:1px solid #ff6676;box-shadow:0 10px 24px #0009;font-size:12px;font-weight:800;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .12s,transform .12s;max-width:220px}
+.playlist-drag-removal-hint.is-visible{opacity:1;transform:none}
+#playlistRailCreate.rail-create-drop-ready{background:#f5ffb0;outline:3px dashed var(--accent);outline-offset:2px;transform:scale(1.025)}
+@keyframes playlist-delete-heartbeat{0%,100%{transform:scale(1)}14%{transform:scale(1.09)}26%{transform:scale(1)}36%{transform:scale(1.07)}50%{transform:scale(1)} }
+.playlist-rail-action.is-delete[aria-pressed="true"]{animation:playlist-delete-heartbeat 1.55s ease-in-out infinite;filter:brightness(1.12)}
+/* Native song-row controls keep their grid even when wrapped by owner removal
+   and add buttons; previously the nested .track-row-wrap broke flex sizing. */
+.playlist-consistent-table{width:100%;min-width:0;display:flex;flex-direction:column;gap:3px;box-sizing:border-box;margin:18px 0 30px}
+.playlist-consistent-table .track-row-wrap{min-width:0;flex:1 1 auto;width:100%;max-width:100%}
+.playlist-consistent-table .row.track-detail-row{min-width:0;width:100%;box-sizing:border-box;grid-template-columns:42px minmax(0,2.4fr) minmax(0,1.45fr) minmax(0,1.45fr) 55px minmax(0,1.2fr) 56px;gap:clamp(5px,.75vw,12px);padding:7px clamp(5px,.7vw,12px);min-height:54px}
+.playlist-consistent-table .row.track-detail-row .t,.playlist-consistent-table .row.track-detail-row .al,.playlist-consistent-table .row-artists,.playlist-consistent-table .row-genre,.playlist-consistent-table .row-year{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.playlist-consistent-table .row.track-detail-row .row-duration{min-width:0;justify-self:end;text-align:right}
+.playlist-consistent-table .owned-track-line{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px;width:100%;min-width:0}
+.playlist-consistent-table .owned-remove{margin:0;justify-self:center;align-self:center}
+.playlist-consistent-table .owned-track-line>.track-row-wrap{min-width:0}
+.playlist-consistent-table .track-row-add{right:3px}
+.playlist-consistent-table .owned-missing-track{min-width:0;overflow-wrap:anywhere}
+.playlist-consistent-table .track-row-wrap:hover,.playlist-consistent-table .owned-track-line:hover{background:rgba(145,145,145,.045)}
+@media(max-width:1400px){.playlist-consistent-table .row.track-detail-row{grid-template-columns:36px minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.4fr) 56px;gap:8px}.playlist-consistent-table .row-year,.playlist-consistent-table .row-genre{display:none}}
+@media(max-width:1000px){.playlist-consistent-table .row.track-detail-row{grid-template-columns:34px minmax(0,2fr) minmax(0,1fr) 54px;gap:7px}.playlist-consistent-table .row.track-detail-row .al{display:none}.playlist-consistent-table .row.track-detail-row .compact-artist{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.playlist-consistent-table .row-artists{display:none}}
+@media(max-width:650px){.playlist-consistent-table .owned-track-line{grid-template-columns:30px minmax(0,1fr)}.playlist-consistent-table .row.track-detail-row{grid-template-columns:28px minmax(0,1fr) 48px}.playlist-consistent-table .row.track-detail-row .row-duration{display:block}.playlist-consistent-table .row.track-detail-row .al,.playlist-consistent-table .row-artists{display:none}.playlist-consistent-table .owned-remove{width:28px;height:28px;font-size:21px}}
+/* Vector chevrons are symmetric and share an exact circle center. */
+.bioscrapper-gallery-arrow span{display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important;box-sizing:border-box;font-size:0!important;line-height:1!important}
+.bioscrapper-gallery-arrow span svg{display:block;width:21px;height:21px;flex:none;transform:none;stroke:currentColor}
+@media(max-width:600px){.bioscrapper-gallery-arrow span svg{width:18px;height:18px}}
+@media(prefers-reduced-motion:reduce){.playlist-rail-action.is-delete[aria-pressed="true"]{animation:none}.playlist-drag-removal-hint,#playlistRailCreate{transition:none}}
+/* Resize song columns based on the actual playlist panel width, not viewport.
+   A rail can narrow the main content on a wide monitor. */
+.playlist-consistent-table{container-type:inline-size}
+@container (max-width:1150px){
+  .playlist-consistent-table .row.track-detail-row{grid-template-columns:36px minmax(0,2.1fr) minmax(0,1.1fr) minmax(0,1.3fr) 56px;gap:7px}
+  .playlist-consistent-table .row-year,.playlist-consistent-table .row-genre{display:none}
+}
+@container (max-width:800px){
+  .playlist-consistent-table .row.track-detail-row{grid-template-columns:32px minmax(0,1.8fr) minmax(0,1fr) 54px}
+  .playlist-consistent-table .row.track-detail-row .al{display:none}
+  .playlist-consistent-table .row.track-detail-row .compact-artist{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .playlist-consistent-table .row-artists{display:none}
+}
+@container (max-width:520px){
+  .playlist-consistent-table .owned-track-line{grid-template-columns:30px minmax(0,1fr)}
+  .playlist-consistent-table .row.track-detail-row{grid-template-columns:28px minmax(0,1fr) 48px;gap:6px}
+  .playlist-consistent-table .row.track-detail-row .row-duration{display:block}
+  .playlist-consistent-table .row.track-detail-row .row-artists,.playlist-consistent-table .row.track-detail-row .al{display:none}
+}

@@ -34,3 +34,10 @@ export function playlistClickWasWithin(event, ...containers) {
   const path=typeof event?.composedPath==='function'?event.composedPath():[];
   return containers.some(container=>container && (path.includes(container) || container.contains?.(event?.target)));
 }
+
+// Deliberate drag-out removal threshold. A drag is removable only when the
+// pointer is well outside the *scrollable list*, not merely between cards.
+export function playlistDragOutside(rect,x,y,threshold=72){
+  if(!rect||!Number.isFinite(x)||!Number.isFinite(y)||x<=0||y<=0)return false;
+  return x<rect.left-threshold||x>rect.right+threshold||y<rect.top-threshold||y>rect.bottom+threshold;
+}

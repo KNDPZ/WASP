@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin } from "/playlist-rail.mjs?v=18.9.8b";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.9.8c";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8b';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8b';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8b";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.9.8c';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.9.8c';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.9.8c";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -1215,7 +1215,7 @@ function renderPage() {
         if(direct&&!direct.peer_offline)byId[id]={...direct,id};else byId[id]=cached;
       }
       view={ids:ids.filter(id=>byId[id]),label:p.name,pl:p};
-      el.innerHTML=`<a class="back" href="#user/${p.is_public?'public':'private'}">← My playlists</a><div class="owned-playlist-header owned-playlist-public-layout">${playlistHero(p,ids,p.is_public?'Public user playlist':'Private playlist',{owned:true})}<div class="owned-playlist-utility-actions"><button type="button" class="btn ghost" id="playlistCog" aria-label="Edit playlist settings" title="Edit playlist">⚙ Settings</button><button type="button" class="btn ghost" id="playlistDuplicateScan">Find duplicates</button></div></div><div id="playlistDuplicatePanel" class="playlist-duplicate-panel" hidden></div><p role="alert" class="msg err" id="playlistDraftError"></p><div id="spotifyImportStatus"></div><div class="playlist-draft-toolbar" id="playlistDraftToolbar" hidden><button class="btn ghost" type="button" id="playlistUndo" title="Undo the last five removals">↶ Undo</button><button class="btn" type="button" id="playlistCommit">Save changes</button><span class="muted" id="playlistDraftCount"></span></div><div class="playlist-track-list" id="ownedTrackList"></div>`;
+      el.innerHTML=`<a class="back" href="#user/${p.is_public?'public':'private'}">← My playlists</a><div class="owned-playlist-header owned-playlist-public-layout">${playlistHero(p,ids,p.is_public?'Public user playlist':'Private playlist',{owned:true})}<div class="owned-playlist-utility-actions"><button type="button" class="btn ghost" id="playlistCog" aria-label="Edit playlist settings" title="Edit playlist">⚙ Settings</button><button type="button" class="btn ghost" id="playlistDuplicateScan">Find duplicates</button></div></div><div id="playlistDuplicatePanel" class="playlist-duplicate-panel" hidden></div><p role="alert" class="msg err" id="playlistDraftError"></p><div id="spotifyImportStatus"></div><div class="playlist-draft-toolbar" id="playlistDraftToolbar" hidden><button class="btn ghost" type="button" id="playlistUndo" title="Undo the last five removals">↶ Undo</button><button class="btn" type="button" id="playlistCommit">Save changes</button><span class="muted" id="playlistDraftCount"></span></div><div class="playlist-track-list playlist-consistent-table" id="ownedTrackList" aria-label="Playlist tracks"></div>`;
       el.querySelector('#playlistCog').onclick=()=>openEditPlaylist(p);
       void paintSpotifyImportStatus(p.id);
       initOwnedTrackEditor(el,p,ids);
@@ -2220,7 +2220,7 @@ function openBioGallery(index=0){
   let dialog=document.getElementById('bioscrapperGalleryDialog');
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='bioscrapperGalleryDialog';dialog.className='bioscrapper-dialog';
-    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image"><span aria-hidden="true">‹</span></button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image"><span aria-hidden="true">›</span></button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div></div>`;
+    dialog.innerHTML=`<div class="bioscrapper-gallery-layout"><div class="bioscrapper-gallery-heading"><strong class="bioscrapper-gallery-title"></strong><button type="button" class="pill" data-bioscrapper-close>✕ Close</button></div><div class="bioscrapper-gallery-stage"><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-prev aria-label="Previous image"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18 9 12l6-6"/></svg></span></button><img class="bioscrapper-gallery-main" alt=""><button class="bioscrapper-gallery-arrow" type="button" data-bioscrapper-next aria-label="Next image"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button></div><div class="bioscrapper-gallery-thumbnails" aria-label="Photo thumbnails"></div></div>`;
     document.body.append(dialog);
     dialog.addEventListener('click',event=>{
       if(event.target===dialog||event.target.closest('[data-bioscrapper-close]'))dialog.close();
@@ -2980,7 +2980,7 @@ function playlistPage(el, id) {
     const ids=arr(p.tracks).map(i=>{if(!p.origin)return i;const raw=String(i);if(raw.startsWith("peer:"))return raw;const remoteId=raw.startsWith(p.origin+"|")?raw.slice(p.origin.length+1):raw;return byId[p.origin+"|"+remoteId]?p.origin+"|"+remoteId:remoteId;}).filter(i=>byId[i]);
     noView();
     const target=remote?(p.origin===primaryPeerOrigin?"server":"peer"):"users";
-    el.innerHTML=`<a class="back" href="#playlists/${target}">← Playlists</a>${playlistHero(p,ids,remote?(p.origin===primaryPeerOrigin?"Server playlist":"Peer playlist"):"Public user playlist")}${ids.map((i,n)=>row(byId[i],n+1)).join("")||empty("Songs are not available from this server.")}`;
+    el.innerHTML=`<a class="back" href="#playlists/${target}">← Playlists</a>${playlistHero(p,ids,remote?(p.origin===primaryPeerOrigin?"Server playlist":"Peer playlist"):"Public user playlist")}<div class="playlist-consistent-table playlist-public-tracks" aria-label="Playlist tracks">${ids.map((i,n)=>row(byId[i],n+1)).join("")||empty("Songs are not available from this server.")}</div>`;
     view={ids,label:p.name,pl:p};return;
   }
   const p = playlists.find((x) => x.id === id);
@@ -2989,7 +2989,7 @@ function playlistPage(el, id) {
   view = { ids: l.map((t) => t.id), label: `Playlist “${p.name}”`, pl: p.id };
   el.innerHTML = `<a class="back" href="#playlists">← All playlists</a>
     ${playlistHero(p,l.map(t=>t.id),plural(l.length,"song"))}
-    ${l.map((t, i) => row(t, i + 1, "", true)).join("")}`;
+    <div class="playlist-consistent-table playlist-public-tracks" aria-label="Playlist tracks">${l.map((t, i) => row(t, i + 1, "", true)).join("")}</div>`;
 }
 
 // ---------- requests ----------
@@ -4462,8 +4462,9 @@ document.addEventListener('click',e=>{
   e.preventDefault();void openAccountSettings(anchor.getAttribute('href').split('/')[1]||'account');
 },true);
 
+function canManagePlaylists() { return Boolean(currentAccount?.authenticated && (currentAccount.role === "user" || currentAccount.role === "admin")); }
 function requireUserForPlaylist() {
-  if (currentAccount?.role === "user") return false;
+  if (canManagePlaylists()) return false;
   $("#signinRequiredDlg").showModal();
   return true;
 }
@@ -4503,8 +4504,9 @@ $("#playlistAdd").addEventListener("click",()=>{const t=cur();if(t)openPlaylistA
 // player remain mounted while browsing or dragging into this panel.
 const playlistRailEl=$('#myPlaylistRail'),playlistTracksEl=$('#myPlaylistTracks');
 const playlistAlbumDlg=$('#playlistRailAlbumDlg');
-let playlistRailState={open:false,tracksOpen:false,selected:'',playlists:[],imports:new Map(),busy:false,deletePlaylists:false,deleteTracks:false};
+let playlistRailState={open:false,tracksOpen:false,selected:'',playlists:[],serverPlaylists:[],imports:new Map(),busy:false,deletePlaylists:false,deleteTracks:false};
 let playlistRailDrag=null,playlistRailAlbumPending=null,playlistReorderDrag=null,playlistReorderSuppressUntil=0;
+const railRemovalHint=document.createElement('div');railRemovalHint.className='playlist-drag-removal-hint';railRemovalHint.setAttribute('role','status');railRemovalHint.setAttribute('aria-live','off');document.body.append(railRemovalHint);
 const playlistRailHideTimers=new WeakMap();
 function playlistRailMessage(message){$('#playlistRailNotice').textContent=message||'';}
 function playlistRailIcon(p){return ownedPlaylistCover(p);}
@@ -4545,7 +4547,16 @@ function playlistRailPaint(){
       <div class="playlist-rail-cover" title="Play ${esc(p.name)}">${playlistRailIcon(p)}<button type="button" class="playlist-rail-play" data-rail-play="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><span class="playlist-rail-play-icon">▶</span></button><button type="button" class="playlist-rail-trash" data-rail-delete-playlist="${esc(p.id)}" aria-label="Delete playlist ${esc(p.name)}" title="Delete playlist only">🗑</button></div>
       <div class="playlist-rail-info"><b>${esc(p.name)}</b><small>${plural(arr(p.tracks).length,'song')}</small><span class="playlist-rail-status ${s.kind}">${esc(s.label)}</span>${s.details?`<small class="playlist-rail-progress">${esc(s.details)}</small>`:''}</div>
     </article>`;
-  }).join('')||'<p class="muted playlist-rail-empty">No playlists yet. Create one or import from Spotify or Deezer.</p>';
+  }).join('')||'<p class="muted playlist-rail-empty">No private playlists yet. Create one to start.</p>';
+  // Administrators see server-created playlists too, distinctly labelled. They
+  // are not editable through the private user-playlist API.
+  if(currentAccount?.role==='admin' && playlistRailState.serverPlaylists.length){
+    items.insertAdjacentHTML('beforeend',`<h3 class="playlist-rail-section">Server playlists · Admin</h3>`+
+      playlistRailState.serverPlaylists.map(p=>`<article class="playlist-rail-entry playlist-server-entry" data-rail-server="${esc(p.id)}" tabindex="0" aria-label="Open server playlist ${esc(p.name)}">
+        <div class="playlist-rail-cover">${mosaic(p)}<button type="button" class="playlist-rail-play" data-rail-server-play="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><span class="playlist-rail-play-icon">▶</span></button></div>
+        <div class="playlist-rail-info"><b>${esc(p.name)}</b><small>${plural(arr(p.tracks).length,'song')}</small><span class="playlist-rail-status">Server</span></div>
+      </article>`).join(''));
+  }
 }
 async function playlistRailRefresh(){
   if(playlistRailState.busy)return;
@@ -4555,6 +4566,9 @@ async function playlistRailRefresh(){
     if(!pr.ok)throw Error(pr.status===401?'Sign in to access your playlists.':'Unable to load playlists.');
     const playlists=arr(await pr.json());let imports=[];if(ir.ok)imports=arr(await ir.json());
     playlistRailState.playlists=playlists;
+    if(currentAccount?.role==='admin'){
+      try{const serverResponse=await fetch('/api/playlists',{cache:'no-store'});playlistRailState.serverPlaylists=serverResponse.ok?arr(await serverResponse.json()):[];}catch{playlistRailState.serverPlaylists=[];}
+    }else playlistRailState.serverPlaylists=[];
     playlistRailState.imports=new Map(imports.filter(x=>x.playlist_id).map(x=>[String(x.playlist_id),x]));
     if(playlistRailState.selected&&!playlists.some(p=>p.id===playlistRailState.selected)){playlistRailState.selected='';closePlaylistRailTracks();}
     for(const p of playlists)ownedPlaylistIndex.set(p.id,p);
@@ -4598,15 +4612,19 @@ async function playlistRailPlay(p,id=null){
   const ids=playlistRailTrackIds(p);if(!ids.length){popup('Nothing playable','This playlist has no available songs.');return;}
   startQueue(ids,id&&ids.includes(id)?id:ids[0],`Playlist “${p.name}”`,p.id);
 }
-async function playlistRailCreate(){
+async function playlistRailCreate(payload=null){
   if(requireUserForPlaylist())return;
   try{
     const used=new Set(playlistRailState.playlists.map(p=>p.name.toLowerCase()));let name='New playlist',num=2;
     while(used.has(name.toLowerCase()))name='New playlist '+num++;
-    const r=await postJSON('/api/user/playlists',{name,is_public:false});const j=await r.json().catch(()=>({}));
+    const ids=payload?.ids?playlistDropTrackIds(payload.ids).filter(id=>byId[id]&&!byId[id].delisted):[];
+    if(payload && !ids.length)throw Error('No playable songs were dragged.');
+    const refs=ids.length?await registerPlaylistTracks({tracks:ids}):null;
+    const r=refs?await postJSON('/api/user/playlists/copy',{name,tracks:refs}):await postJSON('/api/user/playlists',{name,is_public:false});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw Error(j.error||'Unable to create playlist');
     await playlistRailRefresh();
-    popup('Playlist created','New empty private playlist. Change its title, cover and visibility in Settings.');
+    playlistRailMessage(refs?`Created “${name}” with ${refs.length} song(s).`:`Created “${name}”.`);
+    popup('Playlist created',refs?`Created “${name}” with ${refs.length} song(s). Change the cover and visibility in Settings.`:'New empty private playlist. Change its title, cover and visibility in Settings.');
   }catch(e){popup('Playlist not created',e.message||'Try again.');}
 }
 function playlistRailShowImport(){if(requireUserForPlaylist())return;
@@ -4614,7 +4632,12 @@ function playlistRailShowImport(){if(requireUserForPlaylist())return;
   requestAnimationFrame(()=>document.querySelector('#spotifyImportUrl')?.focus());
 }
 $('#playlistRailHubSettings').onclick=playlistRailShowImport;
-$('#playlistRailCreate').onclick=playlistRailCreate;
+$('#playlistRailCreate').onclick=()=>playlistRailCreate();
+// Drop a track, player cover or entire album directly onto Create Playlist.
+const playlistRailCreateBtn=$('#playlistRailCreate');
+playlistRailCreateBtn.addEventListener('dragover',e=>{if(!playlistRailDrag?.ids?.length)return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';playlistRailCreateBtn.classList.add('rail-create-drop-ready');});
+playlistRailCreateBtn.addEventListener('dragleave',()=>playlistRailCreateBtn.classList.remove('rail-create-drop-ready'));
+playlistRailCreateBtn.addEventListener('drop',e=>{const payload=playlistRailDrag;if(!payload?.ids?.length)return;e.preventDefault();e.stopPropagation();playlistRailDrag=null;playlistRailCreateBtn.classList.remove('rail-create-drop-ready');playlistRailClearReorder();void playlistRailCreate(payload);});
 $('#playlistRailClose').onclick=closePlaylistRail;
 $('#playlistTrackClose').onclick=closePlaylistRailTracks;
 $('#playlistRailDelete').onclick=()=>{playlistRailState.deletePlaylists=!playlistRailState.deletePlaylists;playlistRailSyncLayout();playlistRailPaint();};
@@ -4642,6 +4665,8 @@ playlistRailEl.addEventListener('click',e=>{
   if(Date.now()<playlistReorderSuppressUntil)return;
   const remove=e.target.closest('[data-rail-delete-playlist]');
   if(remove){e.stopPropagation();if(playlistRailState.deletePlaylists)void playlistRailRemovePlaylist(remove.dataset.railDeletePlaylist);return;}
+  const serverPlay=e.target.closest('[data-rail-server-play]');if(serverPlay){e.stopPropagation();const p=playlistRailState.serverPlaylists.find(p=>p.id===serverPlay.dataset.railServerPlay);if(p){const ids=playlistRailTrackIds(p);if(ids.length)startQueue(ids,ids[0],`Server playlist “${p.name}”`,p.id);else popup('Nothing playable','No available tracks in this playlist.');}return;}
+  const server=e.target.closest('[data-rail-server]');if(server){closePlaylistRail();location.hash='#playlist/'+enc(server.dataset.railServer);return;}
   if(playlistRailState.deletePlaylists)return;
   const play=e.target.closest('[data-rail-play]');if(play){e.stopPropagation();const p=playlistRailState.playlists.find(p=>p.id===play.dataset.railPlay);if(p)void playlistRailPlay(p);return;}
   const entry=e.target.closest('[data-rail-playlist]');if(entry)void playlistRailShowTracks(entry.dataset.railPlaylist);
@@ -4704,8 +4729,48 @@ async function playlistRailMoveTrack(source,target,after=false){
 }
 function playlistRailClearReorder(){
   playlistReorderDrag=null;
-  document.querySelectorAll('.rail-reorder-over,.rail-reordering').forEach(el=>el.classList.remove('rail-reorder-over','rail-reordering'));
+  railRemovalHint.classList.remove('is-visible');
+  document.querySelectorAll('.rail-reorder-over,.rail-reordering,.rail-remove-ready').forEach(el=>el.classList.remove('rail-reorder-over','rail-reordering','rail-remove-ready'));
 }
+// Track drag-out and reorder separately. Never remove on a normal in-list
+// reorder, a drop onto another playlist, or a drop onto Create Playlist.
+function playlistDragRemovalAt(x,y,target=null){
+  const drag=playlistReorderDrag;
+  if(!drag||!['playlist','track'].includes(drag.kind))return false;
+  const list=document.getElementById(drag.kind==='playlist'?'playlistRailItems':'playlistRailSongs');
+  const overUsefulTarget=target instanceof Element&&Boolean(target.closest('#playlistRailCreate,[data-rail-playlist],#playlistRailAlbumDlg'));
+  const ready=!overUsefulTarget && playlistDragOutside(list?.getBoundingClientRect(),x,y,72);
+  drag.removeReady=ready;
+  document.querySelectorAll('.rail-remove-ready').forEach(el=>el.classList.remove('rail-remove-ready'));
+  if(ready){
+    const selector=drag.kind==='playlist'?`[data-rail-playlist="${CSS.escape(drag.id)}"]`:`[data-rail-track="${CSS.escape(drag.id)}"]`;
+    (drag.kind==='playlist'?playlistRailEl:playlistTracksEl).querySelector(selector)?.classList.add('rail-remove-ready');
+    railRemovalHint.textContent=drag.kind==='playlist'?'Release to review playlist deletion':'Release to remove from this playlist';
+    railRemovalHint.style.left=`${Math.min(innerWidth-240,Math.max(8,x+14))}px`;
+    railRemovalHint.style.top=`${Math.max(8,Math.min(innerHeight-50,y+14))}px`;
+    railRemovalHint.classList.add('is-visible');
+  }else railRemovalHint.classList.remove('is-visible');
+  return ready;
+}
+function playlistFinishDragOut(drag){
+  if(!drag?.removeReady)return false;
+  playlistReorderSuppressUntil=Date.now()+350;
+  playlistRailDrag=null;playlistRailClearReorder();
+  if(drag.kind==='playlist')void playlistRailRemovePlaylist(drag.id); // confirm deletion
+  else void playlistRailRemoveSong(drag.id); // playlist membership only
+  return true;
+}
+document.addEventListener('dragover',e=>{
+  if(!playlistReorderDrag)return;
+  if(e.clientX>0&&e.clientY>0){playlistReorderDrag.lastX=e.clientX;playlistReorderDrag.lastY=e.clientY;}
+  const active=playlistDragRemovalAt(e.clientX,e.clientY,e.target);
+  if(active){e.preventDefault();e.dataTransfer.dropEffect='move';}
+},true);
+document.addEventListener('drop',e=>{
+  if(!playlistReorderDrag||!playlistReorderDrag.removeReady)return;
+  e.preventDefault();playlistFinishDragOut(playlistReorderDrag);
+});
+
 playlistRailEl.addEventListener('dragstart',e=>{
   const entry=e.target.closest('[data-rail-playlist]');if(playlistRailState.deletePlaylists||!entry||e.target.closest('[data-rail-play],[data-rail-delete-playlist]'))return;
   playlistReorderDrag={kind:'playlist',id:entry.dataset.railPlaylist};
@@ -4727,7 +4792,12 @@ playlistRailEl.addEventListener('drop',e=>{
   playlistReorderSuppressUntil=Date.now()+300;playlistRailClearReorder();
   if(target)void playlistRailMovePlaylist(source,target.dataset.railPlaylist,after);
 },true);
-playlistRailEl.addEventListener('dragend',playlistRailClearReorder);
+playlistRailEl.addEventListener('dragend',e=>{
+  if(playlistReorderDrag?.kind==='playlist'){
+    if(e.clientX>0&&e.clientY>0)playlistDragRemovalAt(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));
+    if(playlistFinishDragOut(playlistReorderDrag))return;
+  }playlistRailClearReorder();
+});
 playlistTracksEl.addEventListener('dragstart',e=>{
   const row=e.target.closest('[data-rail-track]');if(playlistRailState.deleteTracks||!row)return;
   playlistReorderDrag={kind:'track',id:row.dataset.railTrack};
@@ -4749,7 +4819,12 @@ playlistTracksEl.addEventListener('drop',e=>{
   playlistReorderSuppressUntil=Date.now()+300;playlistRailDrag=null;playlistRailClearReorder();
   if(target)void playlistRailMoveTrack(source,target.dataset.railTrack,after);
 });
-playlistTracksEl.addEventListener('dragend',()=>{playlistRailDrag=null;playlistRailClearReorder();});
+playlistTracksEl.addEventListener('dragend',e=>{
+  if(playlistReorderDrag?.kind==='track'){
+    if(e.clientX>0&&e.clientY>0)playlistDragRemovalAt(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));
+    if(playlistFinishDragOut(playlistReorderDrag))return;
+  }playlistRailDrag=null;playlistRailClearReorder();
+});
 playlistRailEl.addEventListener('keydown',e=>{
   if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
   const entry=e.target.closest('[data-rail-playlist]');if(!entry)return;
@@ -4778,7 +4853,7 @@ document.addEventListener('dragstart',e=>{
   playlistRailDrag=payload;e.dataTransfer.effectAllowed='copy';
   e.dataTransfer.setData('application/x-wasp-playlist',JSON.stringify(payload));
   e.dataTransfer.setData('text/plain','WASP playlist music');
-  if(currentAccount?.role==='user'&&!playlistRailState.open)void openPlaylistRail();
+  if(canManagePlaylists()&&!playlistRailState.open)void openPlaylistRail();
 },true);
 document.addEventListener('dragend',()=>{playlistRailDrag=null;playlistRailEl.querySelectorAll('.rail-drop-over').forEach(x=>x.classList.remove('rail-drop-over'));},true);
 playlistRailEl.addEventListener('dragover',e=>{const entry=e.target.closest('[data-rail-playlist]');if(!entry||!playlistRailDrag)return;e.preventDefault();e.dataTransfer.dropEffect='copy';entry.classList.add('rail-drop-over');});
@@ -4868,7 +4943,7 @@ async function openPlaylistCopy(p){
 
 document.addEventListener("click",async e=>{
   const copy=e.target.closest('[data-copy-playlist]');if(copy){
-    if(currentAccount?.role!=='user'){popup('Sign in required','Sign in with a user account to save playlists.');return;}
+    if(!canManagePlaylists()){popup('Sign in required','Sign in to save playlists.');return;}
     const p=[...playlists,...peerPlaylists,...userPublicPlaylists].find(x=>x.id===copy.dataset.copyPlaylist);
     if(p)openPlaylistCopy(p);return;
   }

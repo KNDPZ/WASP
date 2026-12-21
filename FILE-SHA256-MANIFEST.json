@@ -1,6 +1,6 @@
 {
-  "version": "18.9.8b",
-  "upgrade_from": "18.9.8a",
+  "version": "18.9.8c",
+  "upgrade_from": "18.9.8b",
   "files": [
     {
       "path": ".env.example",
@@ -24,11 +24,11 @@
     },
     {
       "path": "PATCH-INSTRUCTIONS.md",
-      "sha256": "567ef202bc0066aac1c381091aba46e8296922d2f769bf2f5a203322036eb366"
+      "sha256": "4ef5c099b1eb3580ab31ab59d1e1d2da48873997f80d667ee0f65a2b52d50260"
     },
     {
       "path": "PATCH-MANIFEST.json",
-      "sha256": "e3292837bad31b59b3523608e8c8996fc748ed5d3892ebdd72830c4f7eda7249"
+      "sha256": "c7eae043074a92febc517fa3846357fbb474274b441ad4411746048815ffb37e"
     },
     {
       "path": "README-COMPOSE-FIX.txt",
@@ -93,6 +93,14 @@
     {
       "path": "V18-9-8B-GITHUB-UPLOAD-INSTRUCTIONS.md",
       "sha256": "567ef202bc0066aac1c381091aba46e8296922d2f769bf2f5a203322036eb366"
+    },
+    {
+      "path": "V18-9-8C-GITHUB-RELEASE-NOTES.md",
+      "sha256": "03ea2379543b8bef60f0b00b0f266b1b181e645deddfa52e1eb129fa34f8fe6e"
+    },
+    {
+      "path": "V18-9-8C-GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "sha256": "4ef5c099b1eb3580ab31ab59d1e1d2da48873997f80d667ee0f65a2b52d50260"
     },
     {
       "path": "WASP-QUICK-FACTS-GIT-APPLY.patch",
@@ -784,7 +792,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "d87589bc072267cb5e91826596a711447302bc511ecb5b005672049e22ddb030"
+      "sha256": "fa5110afa8b5110158763295dd8213f29d486abc06d2bad66509697f27c657cf"
     },
     {
       "path": "pc/local-source.mjs",
@@ -800,7 +808,7 @@
     },
     {
       "path": "public/admin.html",
-      "sha256": "10dc381b6559e77e2c0b6d52e0c22047bd231a52f63de29fed756de9e321aca8"
+      "sha256": "97807ef84f7e23c20bc2bc060effeafab44ee2c9d9b2c5f7b535b21305401982"
     },
     {
       "path": "public/admin.js",
@@ -812,7 +820,7 @@
     },
     {
       "path": "public/app.js",
-      "sha256": "b9b2e353b7c464c355b7affc2d619dd7ba92b5ed2bf7124e58931c16a6f64e6b"
+      "sha256": "7e09d61796a27e183f3455153c015a207327e0861b672ff06ca0d06e73981553"
     },
     {
       "path": "public/art.js",
@@ -868,7 +876,7 @@
     },
     {
       "path": "public/index.html",
-      "sha256": "d0e9f7d1d817ce2d9b19fa4af0761b5c241f97cb9bfcf1c70ef7e8eaef673c27"
+      "sha256": "cc20830dd08419ba5faf76b6e507b226f0d91b1da6854b8d570e3b63be08affb"
     },
     {
       "path": "public/listening-index.mjs",
@@ -964,7 +972,7 @@
     },
     {
       "path": "public/playlist-rail.mjs",
-      "sha256": "71c9daf839caf15355ba54dfb3f4d94083a579ef8c61e27ea87350016623722d"
+      "sha256": "a8f527d0281193eaa732ac4cbe012cc0f6e9c3777ff502270dc82f24e65e1fe2"
     },
     {
       "path": "public/queue-session.mjs",
@@ -1000,7 +1008,7 @@
     },
     {
       "path": "public/style.css",
-      "sha256": "ae5b3a9d89a3c40bb544459bd8e4a5a4677a6f75337e4daa18272f692868d0cc"
+      "sha256": "b5beb9a8519a73cdd4a26359c6836fdb5cc4ae85eff7696fd91742966ed8f398"
     },
     {
       "path": "public/telemetry-view.js",
@@ -1148,7 +1156,7 @@
     },
     {
       "path": "src/index.js",
-      "sha256": "92409c81e4fd9cb9f49a899b20a28c56cab49da96595e16298b53028b5c0584f"
+      "sha256": "83b02d44b88c2fc4b4de720ca9903bff5d091f7ca413e6f47988a469bf11e04a"
     },
     {
       "path": "src/metadata-bank.js",
@@ -1156,7 +1164,7 @@
     },
     {
       "path": "src/mobile-bridge.js",
-      "sha256": "b14648775ea9c8cdcf45f514799fe580de201496c91c0dddce578bb028c90a0c"
+      "sha256": "ac502c59aa40d4acad8a2ce2bfc61206476ae6c6dc5febaee3a28879c1ecc11d"
     },
     {
       "path": "src/mobile-federation.js",
@@ -1928,15 +1936,19 @@
     },
     {
       "path": "tests/v18_9_8_playlist_controls.test.mjs",
-      "sha256": "0cdb820015cf3554394724db7a8e9e1ad64d4eb342427638fe31dab686173bd2"
+      "sha256": "cb15142858031bdcf82a8c020aec4295a075a826af6100db651896bd17b3f5d7"
     },
     {
       "path": "tests/v18_9_8a_playlist_click_hotfix.test.mjs",
-      "sha256": "db2f0046f12261f785545e94e11de219771f9209547e7499e1406b609db8fd65"
+      "sha256": "cbbe99681085c0dfda3adc0f1f25e5d342abd7103bbe5adf912b9966df0f8119"
     },
     {
       "path": "tests/v18_9_8b_gallery_playlist_feedback.test.mjs",
-      "sha256": "cef26d55bf7a7cdd4f2af7075d9ae50db2d773a7ac83788932b36b87f6c19c51"
+      "sha256": "75737d02b845fc29cedfe921d59df1775e4765774d9ce9da6f0b89062d339d33"
+    },
+    {
+      "path": "tests/v18_9_8c_playlist_admin_dragout.test.mjs",
+      "sha256": "a6bfe6614cf09af41b0dad37d8d518fd6f432f4a971a53b0fbc5e8e5ad9ce7d9"
     },
     {
       "path": "tests/v18_features.test.mjs",
