@@ -11,7 +11,6 @@ services:
       - "${HTTP_PORT:-18080}:80"
       - "${HTTPS_PORT:-18443}:443"
     environment:
-      WRANGLER_SEND_METRICS: "false"
       NODE_ENV: production
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       DEFAULT_SNI: ${DEFAULT_SNI:-localhost}
