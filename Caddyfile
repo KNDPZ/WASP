@@ -7,11 +7,14 @@
 }
 
 :80 {
+	# Compress large track JSON and startup assets over high-latency links.
+	encode gzip
 	reverse_proxy 127.0.0.1:8788
 }
 
 https://{$SITE_ADDRESS:localhost} {
 	tls {$TLS_ARGS:internal}
+	encode gzip
 	reverse_proxy 127.0.0.1:8788 {
 		header_up CF-Connecting-IP {remote_host}
 		flush_interval -1

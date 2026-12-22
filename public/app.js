@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.4";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.4a";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.4';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.4';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.4";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.4a';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.4a';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.4a";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -396,6 +396,27 @@ function hideBoot() {
   if (!el) return;
   setTimeout(() => { el.classList.add('hide'); el.setAttribute('hidden', ''); }, 220);
 }
+// The browser must not display a full-screen splash for an entire 40+ MB
+// catalogue transfer. The player DOM is already mounted; expose the shell
+// after a short grace period while load() safely continues in the background.
+// Never fabricate song entries or replace #audio during this transition.
+function showStartupShellWhileCatalogueLoads(){
+  if(initialCatalogueFinished || !loadingCatalogue || startupShellShown)return;
+  const boot=$('#boot'),list=$('#list');
+  if(!boot || boot.hidden || boot.classList.contains('hide') || !list)return;
+  startupShellShown=true;
+  const {a,arg}=parse();
+  renderNav(a==='profile'?'profile':a || 'home');
+  renderSub(a,arg);
+  if(a==='profile' || a==='user'){
+    render(); // Account/profile pages are independent of the music catalogue.
+  }else{
+    list.innerHTML='<section class="empty" id="catalogueLoadingShell" role="status" aria-live="polite"><h2>Loading the music library…</h2><p>WASP is connected. The song catalogue is still arriving; the player and navigation are available.</p></section>';
+  }
+  hideBoot();
+}
+window.__waspAppStarted=true; // Used only by the standalone HTML startup diagnostic.
+setTimeout(showStartupShellWhileCatalogueLoads,8000);
 paintBoot(3, 'Songs, artists and playlists');
 // The sidebar must describe the deployed Worker, not a stale HTML asset.
 // Failure leaves the baked-in release label intact (never guesses a new version).
@@ -493,6 +514,8 @@ let loadError = "";
 let catalogueRevision = "";
 let lastCatalogueCheck = 0;
 let loadingCatalogue = false;
+let initialCatalogueFinished = false;
+let startupShellShown = false;
 let recentRefreshBusy = false;
 function setRecentRefreshBusy(busy){
   recentRefreshBusy=busy;
@@ -720,8 +743,9 @@ async function load({background=false,force=false}={}) {
   const showRecentSpinner=background&&parse().a==='recent';
   if(showRecentSpinner)setRecentRefreshBusy(true);
   try {
-  await refreshDelists();
-  try {const r=await fetch("/api/catalog-version",{cache:"no-store"});if(r.ok)catalogueRevision=(await r.json()).revision||"";}catch{}
+  // Local policy is bounded; a stalled policy endpoint cannot lock the splash.
+  await Promise.race([refreshDelists(),new Promise(resolve=>setTimeout(resolve,2500))]);
+  try {const r=await fetch("/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(r.ok)catalogueRevision=(await r.json()).revision||"";}catch{}
 
   const steps = [
     ["/api/tracks", "Songs"],
@@ -759,7 +783,7 @@ async function load({background=false,force=false}={}) {
       if(!tracks.some(t=>t.id===virtualId))tracks.push({...item,id:virtualId,remote_id:item.remote_id,virtual_album:true});
     }}
   }catch{}
-  try {const r=await fetch(catalogueURL("/api/user-playlists"));if(r.ok)userPublicPlaylists=arr(await r.json());}catch{}
+  try {const r=await fetch(catalogueURL("/api/user-playlists"),{signal:AbortSignal.timeout(4500)});if(r.ok)userPublicPlaylists=arr(await r.json());}catch{}
   peerPlaylists=[];
   loadError = t.fail || p.fail || (t.data && !Array.isArray(t.data) ? "/api/tracks returned something unexpected" : "");
   if (s.data && typeof s.data.name === "string") { site = { ...s.data, ad: s.data.ad || { enabled: false, html: "", height: 340 } }; store.set("site", site); applySite(); }
@@ -819,13 +843,14 @@ async function load({background=false,force=false}={}) {
   applyDelists();
   invalidateArtistIndex();reactableAlbumCache=null;
   restorePlaybackQueue(); // leaves the current playing queue intact
-  if(!background)paintBoot(100, "Songs, artists and playlists");
+  if(!background){initialCatalogueFinished=true;paintBoot(100, "Songs, artists and playlists");}
   render(); // only the current browse content is replaced, never #audio or player controls
   if(!artistMergeFetched)void refreshArtistMergeMap();
   if(!background){hideBoot();schedulePostBootPeerRefresh();}
   return true;
   } catch (e) {
     if(!background){
+      initialCatalogueFinished=true;
       loadError = (e && e.message) || String(e);
       const el = $("#list");
       if (el) el.innerHTML = errorBox("This page couldn't be shown.", loadError);
@@ -1132,6 +1157,14 @@ async function paintSpotifyImportStatus(playlistId){
 
 let lastBrowseHash = location.hash && !/^#settings(?:\/|$)/.test(location.hash) ? location.hash : "#home";
 function render() {
+  // Navigation should stay usable during a slow initial /api/tracks response,
+  // but must never mistake an incomplete catalogue for an empty library.
+  if(loadingCatalogue && !initialCatalogueFinished && !['profile','user'].includes(parse().a)){
+    const {a,arg}=parse();
+    renderNav(a||'home');renderSub(a,arg);
+    $('#list').innerHTML='<section class="empty" id="catalogueLoadingShell" role="status"><h2>Loading the music library…</h2><p>Cataloguing songs in the background. Your session remains available.</p></section>';
+    return;
+  }
   // Legacy thumbs-up and thumbs-down bookmarks now show star-vote rankings.
   if(["likes","dislikes"].includes(parse().a)){location.hash="#stars";return;}
   // Old #settings bookmarks are routed to the in-page profile without a reload.
@@ -4317,7 +4350,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.4').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.4a').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

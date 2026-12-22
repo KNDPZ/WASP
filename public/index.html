@@ -4,32 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
-// Fail visibly rather than leaving the loading GIF spinning without explanation.
-// This timer does not interrupt a large catalogue download or alter audio state.
+// Startup diagnostics must distinguish a missing main script from a slow
+// catalogue request. A missing optional module must not masquerade as an
+// app failure while /app.js is already running.
 (() => {
-  let scriptError = false;
-  window.addEventListener('error', (event) => {
-    if (event.target && event.target.tagName === 'SCRIPT') scriptError = true;
-  }, true);
-  setTimeout(() => {
-    const boot = document.getElementById('boot');
-    if (!boot || boot.hidden || boot.classList.contains('hide')) return;
-    const note = document.createElement('p');
-    note.id = 'waspBootDiagnostic';
-    note.setAttribute('role', 'alert');
-    note.style.cssText = 'max-width:440px;margin:12px auto 0;color:#d4d4d4;font:13px/1.5 sans-serif;text-align:center;padding:0 12px';
-    note.textContent = scriptError
-      ? 'A WASP script could not load. Check the browser Network/Console for a missing .mjs file; then hard-refresh.'
-      : 'WASP is still starting. Check the browser Network tab for failed or pending catalogue requests (especially /api/tracks). Your music library has not been changed.';
-    boot.appendChild(note);
-  }, 45000);
+  const failed=[];
+  window.__waspAppStarted=false;
+  window.addEventListener('error',event=>{
+    const node=event.target;
+    if(node?.tagName==='SCRIPT' && node.src)failed.push(node.src);
+  },true);
+  setTimeout(()=>{
+    const boot=document.getElementById('boot');
+    if(!boot || boot.hidden || boot.classList.contains('hide'))return;
+    const appStarted=Boolean(window.__waspAppStarted);
+    let note=document.getElementById('waspBootDiagnostic');
+    if(!note){
+      note=document.createElement('p');note.id='waspBootDiagnostic';
+      note.setAttribute('role','status');
+      note.style.cssText='max-width:440px;margin:12px auto 0;color:#d4d4d4;font:13px/1.5 sans-serif;text-align:center;padding:0 12px';
+      boot.appendChild(note);
+    }
+    if(appStarted){
+      note.textContent='The music catalogue is still loading. WASP will show the player while this finishes; check /api/tracks in Network if it persists.';
+    }else if(failed.length){
+      note.textContent='WASP could not start because a script failed to load. In Network, check: '+failed[0].split('/').pop().split('?')[0]+'.';
+    }else{
+      note.textContent='WASP scripts are taking longer than expected. Check Network for a pending .mjs or app.js request.';
+    }
+  },15000);
 })();
 </script>
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.10.4">
-<link rel="stylesheet" href="/artist-listening-trend.css?v=18.10.4">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.10.4">
+<link rel="stylesheet" href="/style.css?v=18.10.4a">
+<link rel="stylesheet" href="/artist-listening-trend.css?v=18.10.4a">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.10.4a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -69,11 +79,11 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.10.4 — Profile Photo Menu & Quick Navigation"
-           title="WASP v18.10.4 — Profile Photo Menu & Quick Navigation">
+           aria-label="Current WASP release: WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer"
+           title="WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.10.4 — Profile Photo Menu & Quick Navigation</span>
-          <span class="sidebar-release-item">WASP v18.10.4 — Profile Photo Menu & Quick Navigation</span>
+          <span class="sidebar-release-item">WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer</span>
+          <span class="sidebar-release-item">WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
@@ -214,8 +224,8 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.10.4" type="module"></script>
-<script src="/artist-listening-trend.mjs?v=18.10.4" type="module"></script>
-<script type="module" src="/wasp-marque-home.mjs?v=18.10.4"></script>
+<script src="/app.js?v=18.10.4a" type="module"></script>
+<script src="/artist-listening-trend.mjs?v=18.10.4a" type="module"></script>
+<script type="module" src="/wasp-marque-home.mjs?v=18.10.4a"></script>
 </body>
 </html>
