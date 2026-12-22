@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.1";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.2";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.1';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.1';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.1";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.2';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.2';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.2";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -1155,6 +1155,17 @@ function renderPage() {
   const { a, arg } = parse();
   const artistListSort=$('#artistListSort');
   if(artistListSort) artistListSort.hidden=a!=='artists';
+  if (a === "profile") {
+    renderNav("");renderSub("",null);noView();
+    const el=$("#list"),userId=dec(arg);
+    el.innerHTML='<div class="social-standalone-view"><a class="back" href="#playlists/users">← Users playlists</a><div class="social-public-profile" id="standaloneSocialProfile"><p class="muted">Loading member profile…</p></div></div>';
+    const detail=el.querySelector('#standaloneSocialProfile');
+    void loadSocialProfileModule().then(({renderPublicUserProfile})=>{
+      if(parse().a!=="profile"||dec(parse().arg)!==userId||!detail.isConnected)return;
+      return renderPublicUserProfile(detail,userId,{isCurrent:()=>parse().a==="profile"&&dec(parse().arg)===userId&&detail.isConnected});
+    }).catch(error=>{if(detail.isConnected)detail.textContent=error.message||'Unable to load member profile.';});
+    return;
+  }
   if (a === "user") {
     renderNav("user");renderSub("",null);
     const section=arg||"private";
@@ -1262,7 +1273,7 @@ function renderPage() {
   else if (tab === "artists") artistGrid(el, false);
   else if (tab === "playlists") {
     if(sub==="users") {
-      noView();renderPlaylistPages(el,userPublicPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)),p=>playlistTile(p,`by ${p.username || 'Unknown user'} · ${plural(arr(p.tracks).length, 'song')}`),"No public user playlists yet.");
+      noView();renderPlaylistPages(el,userPublicPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)),p=>playlistTile(p,'',{showOwner:true}),"No public user playlists yet.");
     }else if(sub==="peer") {
       noView();renderPlaylistPages(el,peerPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query)),p=>playlistTile(p,`from ${new URL(p.origin).hostname}`),"No peer playlists yet.");
     }else playlistGrid(el,false);
@@ -2915,10 +2926,22 @@ function mosaic(p) {
   return ownedPlaylistCover(p);
 }
 
-// A playlist tile: the picture opens the playlist; the round play button (lower-right ninth of the picture, on hover) plays it.
-function playlistTile(p, subtext) {
+// Public user-playlist owner links are separate anchors, not nested within
+// the playlist link. Remote peer owners open on their own WASP origin.
+function userProfileHref(p) {
+  if(!/^[0-9a-f-]{36}$/i.test(String(p.user_id||'')))return '';
+  if(!p.origin)return '#profile/'+enc(p.user_id);
+  try{const url=new URL(p.origin,location.origin);
+    if(!['http:','https:'].includes(url.protocol))return '';
+    return url.origin===location.origin?'#profile/'+enc(p.user_id):url.origin+'/#profile/'+enc(p.user_id);
+  }catch{return '';}
+}
+// A playlist tile: the picture opens the playlist; the round play button plays it.
+function playlistTile(p, subtext, {showOwner=false}={}) {
   const n = p.tracks.filter((i) => byId[i]).length;
-  return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#playlist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${mosaic(p)}</a><span class="fabcell"><button type="button" class="fab" data-playpl="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button></span></div><a class="ttl" href="#playlist/${enc(p.id)}"><b>${esc(p.name)}</b><span class="muted">${esc(subtext || plural(n, "song"))}</span></a></div>`;
+  const href=userProfileHref(p),owner=esc(p.username||'Unknown user');
+  const footer=showOwner?`<span class="muted playlist-owner-caption">by ${href?`<a class="playlist-owner-link" href="${esc(href)}" aria-label="View ${owner}'s public profile">${owner}</a>`:`<span>${owner}</span>`} · ${esc(plural(arr(p.tracks).length,'song'))}</span>`:'';
+  return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#playlist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${mosaic(p)}</a><span class="fabcell"><button type="button" class="fab" data-playpl="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button></span></div><a class="ttl" href="#playlist/${enc(p.id)}"><b>${esc(p.name)}</b>${showOwner?'':`<span class="muted">${esc(subtext || plural(n, "song"))}</span>`}</a>${footer}</div>`;
 }
 function playlistGrid(el, recent) {
   let l = playlists.filter((p) => !query || p.name.toLowerCase().includes(query));
@@ -4250,12 +4273,12 @@ async function pollServerAnnouncements(force=false){
 window.addEventListener('focus',()=>void pollServerAnnouncements(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollServerAnnouncements(true);});
 window.addEventListener('online',()=>void pollServerAnnouncements(true));
-// WASP v18.10.1: load the optional social UI only when account settings open.
+// WASP v18.10.2: load the optional social UI only when account settings open.
 // An absent/stale social-profile asset must never block the music player boot.
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.1').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.2').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -4404,7 +4427,7 @@ async function renderAccountSettingsSection(which="account"){
       }));
       return;
     }
-    place.innerHTML=`<div class="settings-panel"><p class="settings-signed-in">Signed in as <strong>${esc(me.username)}</strong></p>
+    place.innerHTML=`<div id="socialAccountProfileSettings"><p class="muted">Loading profile and privacy settings…</p></div><div class="settings-panel"><p class="settings-signed-in">Signed in as <strong>${esc(me.username)}</strong></p>
       <details class="social-account-toggle"><summary>Change username</summary><form id="changeUsernameForm" class="password-form"><label>New username<input type="text" name="username" value="${esc(me.username)}" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" autocomplete="username"></label><label>Current password<input type="password" name="password" required autocomplete="current-password"></label><button class="btn" type="submit">Update username</button><p id="usernameFeedback" class="msg" role="status" aria-live="polite"></p></form></details>
       <details class="social-account-toggle"><summary>Change password</summary><form id="changePasswordForm" class="password-form"><label>Current password<input type="password" name="current" required autocomplete="current-password"></label><label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><label>Confirm new password<input type="password" name="confirm" required minlength="8" autocomplete="new-password"></label><button class="btn" type="submit">Update password</button><p id="passwordFeedback" class="msg" role="status" aria-live="polite"></p></form></details></div>`;
     place.querySelector('#changeUsernameForm').addEventListener('submit',async e=>{
@@ -4419,6 +4442,12 @@ async function renderAccountSettingsSection(which="account"){
       }catch(err){settingsFeedback(place.querySelector('#usernameFeedback'),err.message,true);}
       finally{button.disabled=false;}
     });
+    // Biography and public profile visibility are edited here, not on Bio.
+    // Load independently so a social API failure never hides password controls.
+    const socialSettingsMount=place.querySelector('#socialAccountProfileSettings');
+    void loadSocialProfileModule().then(({renderSocialProfileSettings})=>
+      renderSocialProfileSettings(socialSettingsMount,{isCurrent:()=>token===accountSettingsTabToken&&d.open&&socialSettingsMount.isConnected})
+    ).catch(err=>{if(socialSettingsMount.isConnected)socialSettingsMount.textContent=err.message||'Profile settings unavailable.';});
     place.querySelector('#changePasswordForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
       try {const r=await postJSON('/api/user/password',Object.fromEntries(new FormData(form)));const j=await r.json().catch(()=>({}));

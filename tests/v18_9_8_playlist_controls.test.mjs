@@ -8,7 +8,7 @@ const server=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
 const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 
 test('release is directly based on 18.9.7d but includes 7e reorder and animation functionality',()=>{
- assert.equal(pkg.waspVersion,'18.10.1');
+ assert.equal(pkg.waspVersion,'18.10.2');
  assert.match(app,/function playlistRailMovePlaylist/);
  assert.match(app,/function playlistRailMoveTrack/);
  assert.match(app,/function playlistPanelVisibility/);

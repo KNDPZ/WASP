@@ -1,4 +1,4 @@
-// WASP v18.10.1 — account-scoped, consent-first social listening snapshots.
+// WASP v18.10.2 — account-scoped, consent-first social listening snapshots.
 // No historic anonymous/HIVE events are attributed to an individual account.
 const seen = new WeakSet();
 const DAY = 86_400_000;
@@ -66,25 +66,25 @@ export async function userListeningSnapshot(DB,userId,sections,now=Date.now()){
   if(enabled.top_artists){
     const data=await rows(DB,`SELECT artist AS name,COUNT(*) AS plays FROM user_listen_events
       WHERE user_id=? AND played_at>=? AND artist<>'' GROUP BY lower(artist)
-      ORDER BY plays DESC,name LIMIT 10`,...key());
+      ORDER BY plays DESC,name LIMIT 13`,...key());
     result.top_artists=data.map(x=>({...x,plays:number(x.plays),cover_url:photo(x,'artist')}));
   }
   if(enabled.top_albums){
     const data=await rows(DB,`SELECT album AS name,artist,COUNT(*) AS plays FROM user_listen_events
       WHERE user_id=? AND played_at>=? AND album<>'' GROUP BY lower(album),lower(artist)
-      ORDER BY plays DESC,name LIMIT 5`,...key());
+      ORDER BY plays DESC,name LIMIT 13`,...key());
     result.top_albums=data.map(x=>({...x,plays:number(x.plays),cover_url:photo(x,'album')}));
   }
   if(enabled.top_tracks){
     const data=await rows(DB,`SELECT title,artist,album,MIN(track_id) AS track_id,
       MIN(origin) AS origin,MIN(cover_url) AS cover_url,COUNT(*) AS plays FROM user_listen_events
       WHERE user_id=? AND played_at>=? AND title<>'' GROUP BY lower(title),lower(artist)
-      ORDER BY plays DESC,title LIMIT 5`,...key());
+      ORDER BY plays DESC,title LIMIT 20`,...key());
     result.top_tracks=data.map(x=>({...x,plays:number(x.plays),cover_url:photo(x,'track')}));
   }
   if(enabled.recent_tracks){
     const data=await rows(DB,`SELECT title,artist,album,track_id,origin,cover_url,played_at
-      FROM user_listen_events WHERE user_id=? AND played_at>=? ORDER BY played_at DESC LIMIT 5`,...key());
+      FROM user_listen_events WHERE user_id=? AND played_at>=? ORDER BY played_at DESC LIMIT 20`,...key());
     result.recent_tracks=data.map(x=>({...x,cover_url:photo(x,'track')}));
   }
   if(enabled.top_genres){
