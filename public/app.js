@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.3";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.4";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.3';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.3';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.3";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.4';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.4';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.4";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4128,6 +4128,53 @@ $("#loginForm").addEventListener("submit", async (e) => {
 
 // User playlists, including remote tracks. All actions are explicitly initiated by the signed-in user.
 let currentAccount=null;
+// The signed-in avatar uses WASP's own protected profile API. It is fetched
+// only when the account changes or its picture changes, never on each 30s poll.
+let headerAvatarOwner='',headerAvatarURL='',headerAvatarRequest=0;
+function renderHeaderAvatar(){
+  const signedIn=!!currentAccount?.authenticated;
+  const img=$("#accountAvatarImage"),fallback=$("#accountAvatarFallback");
+  const avatar=headerAvatarURL&&signedIn?headerAvatarURL:'';
+  if(avatar){if(img.getAttribute('src')!==avatar)img.src=avatar;img.hidden=false;fallback.hidden=true;}
+  else{img.hidden=true;img.removeAttribute('src');fallback.hidden=false;
+    fallback.replaceChildren();
+    if(signedIn){fallback.textContent=[...String(currentAccount.username||'?')][0]?.toUpperCase()||'?';}
+    else{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href','#i-user');svg.append(use);fallback.append(svg);}
+  }
+}
+async function refreshAccountAvatar(force=false){
+  const owner=currentAccount?.authenticated&&currentAccount.role==='user'?String(currentAccount.username||''):'';
+  if(!owner){headerAvatarRequest++;headerAvatarOwner='';headerAvatarURL='';renderHeaderAvatar();return;}
+  if(!force&&headerAvatarOwner===owner)return;
+  const ticket=++headerAvatarRequest;
+  headerAvatarOwner=owner;headerAvatarURL='';renderHeaderAvatar();
+  try{
+    const r=await fetch('/api/social/me',{cache:'no-store'});
+    if(!r.ok)throw Error('Profile photo unavailable');
+    const data=await r.json();
+    if(ticket!==headerAvatarRequest||currentAccount?.username!==owner||!currentAccount?.authenticated)return;
+    // Only accept a same-origin, versioned avatar route, not arbitrary URLs.
+    const candidate=String(data?.avatar_url||'');
+    headerAvatarURL=/^\/social\/avatar\/[0-9a-f-]{36}\?v=\d+$/i.test(candidate)?candidate:'';
+    renderHeaderAvatar();
+  }catch{if(ticket===headerAvatarRequest&&currentAccount?.username===owner){headerAvatarOwner='';headerAvatarURL='';renderHeaderAvatar();}}
+}
+$("#accountAvatarImage").addEventListener('error',()=>{$("#accountAvatarImage").hidden=true;$("#accountAvatarFallback").hidden=false;});
+window.addEventListener('wasp:profile-photo-changed',()=>void refreshAccountAvatar(true));
+function closeAccountMenu(){$("#accountDrop").classList.add('hidden');$("#gear").setAttribute('aria-expanded','false');}
+function setAccountMenuOpen(open){
+  if(!currentAccount?.authenticated){closeAccountMenu();return;}
+  $("#accountDrop").classList.toggle('hidden',!open);
+  $("#gear").setAttribute('aria-expanded',String(!!open));
+  if(open)syncAccountMenuRoute();
+}
+function syncAccountMenuRoute(){
+  const hash=location.hash||'';
+  const current=hash==='#profile'?'bio':hash.startsWith('#profile/discover')||(/^#profile\/[0-9a-f-]{36}$/i.test(hash))?'discover':hash.startsWith('#profile/account')?'account':hash.startsWith('#profile/connections')?'connections':hash.startsWith('#user/private')?'playlists':'';
+  $("#accountDrop").querySelectorAll('[data-account-route]').forEach(a=>{
+    if(a.dataset.accountRoute===current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+}
 async function refreshAccount(){
   const beforeAuth=Boolean(currentAccount?.authenticated);
   try {const r=await fetch("/api/me");currentAccount=await r.json();}catch{currentAccount=null;}
@@ -4137,7 +4184,10 @@ async function refreshAccount(){
   }
   $("#whoami").textContent=currentAccount?.authenticated?currentAccount.username:"Sign In";
   $("#accountMenu").classList.toggle("signed-in",!!currentAccount?.authenticated);
-  if(!currentAccount?.authenticated)$("#accountDrop").classList.add("hidden");
+  $("#gear").setAttribute('aria-label',currentAccount?.authenticated?'Profile and account menu':'Log in');
+  if(!currentAccount?.authenticated)closeAccountMenu();
+  syncAccountMenuRoute();
+  void refreshAccountAvatar();
   updatePublishNoticeBadges();
   // Local public announcements belong to every visitor, including guests.
   void pollServerAnnouncements();
@@ -4267,7 +4317,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.3').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.4').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5003,12 +5053,23 @@ $("#registerForm").onsubmit=async e=>{
  if(session?.ok){await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
  else{$("#dlg").showModal();$("#lid").value=username;}
 };
-$("#accountMenu").addEventListener("mouseenter",()=>{if(currentAccount?.authenticated)$("#accountDrop").classList.remove("hidden");});
-$("#accountMenu").addEventListener("mouseleave",()=>$("#accountDrop").classList.add("hidden"));
-$("#gear").addEventListener("click",e=>{if(currentAccount?.authenticated){e.stopPropagation();$("#accountDrop").classList.toggle("hidden");}});
-document.addEventListener("click",e=>{if(!e.target.closest("#accountMenu"))$("#accountDrop").classList.add("hidden");});
+$("#accountMenu").addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)setAccountMenuOpen(true);});
+$("#accountMenu").addEventListener('mouseleave',()=>setAccountMenuOpen(false));
+// Do not open on touch focus: a tap would otherwise open on focus and close on click.
+$("#accountMenu").addEventListener('focusin',()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)setAccountMenuOpen(true);});
+$("#gear").addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&currentAccount?.authenticated){e.preventDefault();setAccountMenuOpen(true);$("#accountDrop").querySelector('a')?.focus();}});
+$("#accountMenu").addEventListener('focusout',e=>{if(!$("#accountMenu").contains(e.relatedTarget))setAccountMenuOpen(false);});
+$("#gear").addEventListener('click',e=>{
+  if(!currentAccount?.authenticated)return; // Guest button keeps its login dialog.
+  e.stopPropagation();
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches){closeAccountMenu();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
+  else setAccountMenuOpen($("#accountDrop").classList.contains('hidden'));
+});
+$("#accountDrop").addEventListener('click',e=>{if(e.target.closest('a'))closeAccountMenu();});
+document.addEventListener('click',e=>{if(!e.target.closest('#accountMenu'))closeAccountMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAccountMenu();});
 $("#userLogout").onclick=()=>void logOutWithoutReload();
-window.addEventListener("hashchange",()=>{refreshAccount();});
+window.addEventListener('hashchange',()=>{closeAccountMenu();syncAccountMenuRoute();refreshAccount();});
 refreshAccount();
 
 paintRepeat(); paintVol(); paintReact(); paintShuffle(); renderQueue();

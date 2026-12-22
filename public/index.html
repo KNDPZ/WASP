@@ -27,9 +27,9 @@
 </script>
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.10.3">
-<link rel="stylesheet" href="/artist-listening-trend.css?v=18.10.3">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.10.3">
+<link rel="stylesheet" href="/style.css?v=18.10.4">
+<link rel="stylesheet" href="/artist-listening-trend.css?v=18.10.4">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.10.4">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -69,11 +69,11 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.10.3 — Seamless Profiles & Playback-Safe Accounts"
-           title="WASP v18.10.3 — Seamless Profiles & Playback-Safe Accounts">
+           aria-label="Current WASP release: WASP v18.10.4 — Profile Photo Menu & Quick Navigation"
+           title="WASP v18.10.4 — Profile Photo Menu & Quick Navigation">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.10.3 — Seamless Profiles & Playback-Safe Accounts</span>
-          <span class="sidebar-release-item">WASP v18.10.3 — Seamless Profiles & Playback-Safe Accounts</span>
+          <span class="sidebar-release-item">WASP v18.10.4 — Profile Photo Menu & Quick Navigation</span>
+          <span class="sidebar-release-item">WASP v18.10.4 — Profile Photo Menu & Quick Navigation</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
@@ -104,11 +104,18 @@
         <label for="q" class="hidden">Search</label>
         <div class="artist-search-host"><input id="q" type="search" placeholder="Search songs, artists, albums" aria-controls="artistQuickResults" aria-expanded="false" autocomplete="off"><div id="artistQuickResults" class="artist-quick-results" role="listbox" aria-label="Matching artists" aria-live="polite" hidden></div></div>
         <div class="account-menu" id="accountMenu" style="margin-left:auto">
-          <button class="ib ico" id="gear" aria-label="Log in" title="Account"><span id="whoami" class="whoami">Sign In</span><svg><use href="#i-user"/></svg></button>
-          <div class="account-drop hidden" id="accountDrop">
-            <a href="#user/private">My playlists</a><a href="#user/public">Public playlists</a>
-            <a id="accountSettingsLink" href="#profile">Profile</a><a id="adminGeneral" href="/admin.html#settings" hidden>General settings</a><button type="button" id="userLogout">Log out</button>
-          </div>
+          <button class="ib ico" id="gear" type="button" aria-label="Log in" aria-haspopup="true" aria-expanded="false" aria-controls="accountDrop" title="Account">
+            <span id="whoami" class="whoami">Sign In</span>
+            <span id="accountAvatar" class="account-avatar" aria-hidden="true"><img id="accountAvatarImage" alt="" hidden><span id="accountAvatarFallback" class="account-avatar-fallback"><svg><use href="#i-user"/></svg></span></span>
+          </button>
+          <nav class="account-drop hidden" id="accountDrop" aria-label="Profile navigation">
+            <a id="accountSettingsLink" href="#profile" data-account-route="bio">Bio</a>
+            <a href="#profile/discover" data-account-route="discover">Find users</a>
+            <a href="#profile/account" data-account-route="account">Account settings</a>
+            <a href="#profile/connections" data-account-route="connections">Publish &amp; connection</a>
+            <a href="#user/private" data-account-route="playlists">Playlist settings</a>
+            <button type="button" id="userLogout">Log Out</button>
+          </nav>
         </div>
       </div>
       <div id="subbar" class="subbar" hidden></div>
@@ -207,8 +214,8 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.10.3" type="module"></script>
-<script src="/artist-listening-trend.mjs?v=18.10.3" type="module"></script>
-<script type="module" src="/wasp-marque-home.mjs?v=18.10.3"></script>
+<script src="/app.js?v=18.10.4" type="module"></script>
+<script src="/artist-listening-trend.mjs?v=18.10.4" type="module"></script>
+<script type="module" src="/wasp-marque-home.mjs?v=18.10.4"></script>
 </body>
 </html>

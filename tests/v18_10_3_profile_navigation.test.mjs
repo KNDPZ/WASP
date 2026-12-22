@@ -7,7 +7,7 @@ const app=file('public/app.js'), profile=file('public/social-profile.mjs'), sett
 test('Profile is the main index route, replacing Account settings in the sidebar',()=>{
   assert.match(app,/profile: "Profile"/);assert.match(app,/if \(a === "profile"\)/);
   assert.match(app,/renderProfileWorkspace\(section,publicId\)/);
-  assert.match(page,/id="accountSettingsLink" href="#profile">Profile/);
+  assert.match(page,/id="accountSettingsLink" href="#profile" data-account-route="bio">Bio/);
 });
 test('There is no popup account settings viewer',()=>{
   assert.doesNotMatch(page,/<dialog id="accountSettingsDialog"/);

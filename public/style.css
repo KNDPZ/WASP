@@ -2337,3 +2337,24 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 .social-account-photo-actions .social-photo-upload{display:inline-flex;align-items:center}
 .profile-guest-actions{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:800px){.social-inpage-layout{margin:4px auto 25px;min-height:0}.social-inpage-layout .settings-modal-workspace{min-height:450px}.social-inpage-layout .settings-modal-tabs{flex-direction:row;overflow-x:auto;max-width:100%;padding:10px 14px;border-bottom:1px solid var(--line);border-right:0}.social-inpage-layout .settings-modal-tabs [data-settings-tab],.social-inpage-layout .settings-modal-tabs [data-profile-logout]{white-space:nowrap;flex:0 0 auto}.social-inpage-layout .settings-modal-body{padding:16px}.social-inpage-layout .settings-modal-head{padding:16px}.social-account-photo-card{flex-direction:column;align-items:flex-start}}
+
+
+/* WASP v18.10.4 — compact member photo and in-player profile dropdown. */
+.account-menu #gear{gap:9px;max-width:min(260px,42vw)}
+.account-menu #gear .whoami{overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.account-menu #gear .account-avatar{display:grid;place-items:center;position:relative;flex:0 0 32px;width:32px;height:32px;overflow:hidden;border-radius:50%;border:2px solid var(--accent);background:#292c26;color:var(--text)}
+.account-menu #gear .account-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.account-menu #gear .account-avatar img[hidden],.account-menu #gear .account-avatar-fallback[hidden]{display:none!important}
+.account-menu #gear .account-avatar-fallback{display:grid;place-items:center;width:100%;height:100%;font-size:14px;font-weight:800}
+.account-menu #gear .account-avatar-fallback svg{width:17px;height:17px}
+.account-menu:not(.signed-in) #gear .account-avatar{border-color:var(--line2)}
+.account-menu .account-drop{top:100%;right:0;width:min(330px,calc(100vw - 20px));min-width:245px;max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;gap:9px;padding:14px;border-radius:16px;background:#1d1d1c;border:1px solid var(--line2);box-shadow:0 16px 40px #000b}
+.account-menu .account-drop a,.account-menu .account-drop button{border:1px solid var(--line2);background:#20201f;border-radius:12px;padding:14px 16px;min-height:52px;font-size:14px;line-height:1.35;font-weight:700}
+.account-menu .account-drop a:hover,.account-menu .account-drop button:hover,.account-menu .account-drop a[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:#161712}
+.account-menu .account-drop a:focus-visible,.account-menu .account-drop button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){
+  .app .stick .account-menu #gear{max-width:36vw;padding:4px 6px;gap:6px}
+  .app .stick .account-menu .whoami{max-width:calc(36vw - 54px);font-size:12px}
+  .app .stick .account-menu #gear .account-avatar{flex-basis:30px;width:30px;height:30px}
+  .account-menu .account-drop{max-height:calc(100dvh - var(--ph,110px) - 80px)}
+}

@@ -113,12 +113,12 @@ export async function renderSocialProfileSettings(parent,{isCurrent=()=>true}={}
     const file=event.target.files?.[0];if(!file)return;
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){notice(parent,'Choose a JPEG, PNG or WebP no larger than 2 MB.',true);return;}
     notice(parent,'Saving profile picture…');
-    try{await json(await fetch('/api/social/me/avatar',{method:'PUT',headers:{'content-type':file.type},body:file}));if(isCurrent())await renderSocialProfileSettings(parent,{isCurrent});}
+    try{await json(await fetch('/api/social/me/avatar',{method:'PUT',headers:{'content-type':file.type},body:file}));window.dispatchEvent(new Event('wasp:profile-photo-changed'));if(isCurrent())await renderSocialProfileSettings(parent,{isCurrent});}
     catch(error){if(isCurrent())notice(parent,error.message,true);}
   });
   parent.querySelector('#socialRemovePhoto')?.addEventListener('click',async()=>{
     if(!confirm('Remove your profile picture?'))return;
-    try{await json(await fetch('/api/social/me/avatar',{method:'DELETE'}));if(isCurrent())await renderSocialProfileSettings(parent,{isCurrent});}
+    try{await json(await fetch('/api/social/me/avatar',{method:'DELETE'}));window.dispatchEvent(new Event('wasp:profile-photo-changed'));if(isCurrent())await renderSocialProfileSettings(parent,{isCurrent});}
     catch(error){if(isCurrent())notice(parent,error.message,true);}
   });
   const textarea=parent.querySelector('#socialBioInput');
