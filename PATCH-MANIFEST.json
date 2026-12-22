@@ -1,16 +1,19 @@
 {
-  "release": "18.10.2",
-  "baseline": "18.10.1",
+  "release": "18.10.3",
+  "baseline": "18.10.2",
   "updated_files": [
     "FILE-SHA256-MANIFEST.json",
     "PATCH-MANIFEST.json",
     "README.md",
-    "V18-10-2-GITHUB-RELEASE-NOTES.md",
-    "V18-10-2-GITHUB-UPLOAD-INSTRUCTIONS.md",
-    "docs/V18-10-2-LISTENING-PROFILE-LAYOUT.md",
+    "V18-10-3-GITHUB-RELEASE-NOTES.md",
+    "V18-10-3-GITHUB-UPLOAD-INSTRUCTIONS.md",
+    "docs/V18-10-3-SEAMLESS-PROFILES.md",
     "package.json",
+    "public/account-settings.html",
     "public/admin.html",
+    "public/admin.js",
     "public/app.js",
+    "public/featured-default.html",
     "public/index.html",
     "public/social-profile.mjs",
     "public/style.css",
@@ -18,14 +21,7 @@
     "src/index.js",
     "src/mobile-bridge.js",
     "src/release-docs.js",
-    "src/social-listening.js",
-    "tests/v18100a_startup_hotfix.test.mjs",
-    "tests/v18102_listening_layout.test.mjs",
-    "tests/v18_10_0b_startup_syntax.test.mjs",
-    "tests/v18_9_8_playlist_controls.test.mjs",
-    "tests/v18_9_8a_playlist_click_hotfix.test.mjs",
-    "tests/v18_9_8b_gallery_playlist_feedback.test.mjs",
-    "tests/v18_9_8c_playlist_admin_dragout.test.mjs"
+    "tests/v18_10_3_profile_navigation.test.mjs"
   ],
-  "notes": "v18.10.2 UI/UX follow-up, no SQL migrations or music rescans. Extract files into GitHub root preserving paths; rebuild Docker."
+  "notes": "In-page profile route and avatar controls moved into Account settings; GitHub-root-ready changes only; 10-slide featured default sample; keep persistent volumes, no SQL migration."
 }

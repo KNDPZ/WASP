@@ -1,4 +1,4 @@
-// WASP 18.10.2 — public profiles, owner-first listening view and opt-in telemetry.
+// WASP 18.10.3 — public profiles, owner-first listening view and opt-in telemetry.
 // No playback state is touched; public responses remain server-side filtered.
 const escapeText = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const placeholder=(username='')=>`<span class="social-avatar-placeholder" aria-hidden="true">${escapeText([...String(username||'U')][0]?.toUpperCase()||'U')}</span>`;
@@ -76,8 +76,6 @@ export async function renderBioProfile(parent,{isCurrent=()=>true}={}){
   const user=await json(await fetch('/api/social/me',{cache:'no-store'}));if(!isCurrent())return;
   parent.innerHTML=`<section class="social-own-profile" aria-label="Your social profile">
     <div class="social-hero"><div class="social-photo-editor">${avatar(user.avatar_url,user.username,'social-avatar-large')}
-      <label class="social-photo-upload btn ghost">Change picture<input id="socialPhotoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
-      ${user.avatar_url?'<button type="button" class="social-small-action" id="socialRemovePhoto">Remove picture</button>':''}
     </div><div class="social-hero-info"><p class="social-eyebrow">YOUR WASP PROFILE</p><h3>${escapeText(user.username)}</h3>
       <p class="muted">Your music identity and public presence on this WASP server.</p>
       <div class="social-stat-grid"><div><strong>${Number(user.public_playlists)||0}</strong><span>Public playlists</span></div><div><strong>${Number(user.private_playlists)||0}</strong><span>Private playlists · Only you</span></div></div>
@@ -85,25 +83,20 @@ export async function renderBioProfile(parent,{isCurrent=()=>true}={}){
     <div id="socialOwnerTelemetry" class="social-owner-telemetry" aria-live="polite"><p class="muted">Loading your listening profile…</p></div>
     <p class="msg" role="status" aria-live="polite" data-social-status></p>
   </section>`;
-  parent.querySelector('#socialPhotoFile').addEventListener('change',async e=>{
-    const f=e.target.files?.[0];if(!f)return;
-    if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>2*1024*1024){notice(parent,'Choose a JPEG, PNG or WebP no larger than 2 MB.',true);return;}
-    notice(parent,'Saving profile picture…');
-    try{await json(await fetch('/api/social/me/avatar',{method:'PUT',headers:{'content-type':f.type},body:f}));if(isCurrent())await renderBioProfile(parent,{isCurrent});}
-    catch(err){if(isCurrent())notice(parent,err.message,true);}
-  });
-  parent.querySelector('#socialRemovePhoto')?.addEventListener('click',async()=>{
-    if(!confirm('Remove your profile picture?'))return;
-    try{await json(await fetch('/api/social/me/avatar',{method:'DELETE'}));if(isCurrent())await renderBioProfile(parent,{isCurrent});}
-    catch(err){if(isCurrent())notice(parent,err.message,true);}
-  });
   const container=parent.querySelector('#socialOwnerTelemetry');
   try{const d=await json(await fetch('/api/social/me/telemetry',{cache:'no-store'}));if(isCurrent())container.innerHTML=renderListeningTelemetry(d.telemetry)||'<p class="muted">No listening profile information yet.</p>';}
   catch(err){if(isCurrent())container.textContent=err.message||'Unable to load your listening profile.';}
 }
 export async function renderSocialProfileSettings(parent,{isCurrent=()=>true}={}){
   const user=await json(await fetch('/api/social/me',{cache:'no-store'}));if(!isCurrent())return;
-  parent.innerHTML=`<div class="social-editor-grid social-account-editor-grid"><form id="socialProfileForm" class="social-editor-card">
+  parent.innerHTML=`<section class="social-account-photo-card" aria-label="Profile picture settings">
+    <div class="social-photo-editor">${avatar(user.avatar_url,user.username,'social-avatar-large')}</div>
+    <div class="social-account-photo-actions"><h3>Profile picture</h3>
+      <p class="muted">Upload a JPEG, PNG or WebP image up to 2 MB. Your picture is visible on your public profile.</p>
+      <label class="social-photo-upload btn ghost">Change picture<input id="socialPhotoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+      ${user.avatar_url?'<button type="button" class="social-small-action" id="socialRemovePhoto">Remove picture</button>':''}
+    </div>
+  </section><div class="social-editor-grid social-account-editor-grid"><form id="socialProfileForm" class="social-editor-card">
     <h3>About me</h3><label for="socialBioInput">Your bio</label>
     <textarea id="socialBioInput" maxlength="500" rows="5" placeholder="Share your favorite music, artists or something about yourself…">${escapeText(user.bio)}</textarea>
     <div class="social-bio-bottom"><span id="socialBioCount">${[...user.bio].length} / 500</span><button type="submit" class="btn">Save profile</button></div>
@@ -116,6 +109,18 @@ export async function renderSocialProfileSettings(parent,{isCurrent=()=>true}={}
           <div class="social-checkbox-grid">${Object.entries(metricNames).map(([k,label])=>`<label><input type="checkbox" data-social-section="${k}" ${user.telemetry_sections?.[k]?'checked':''} ${user.show_telemetry?'':'disabled'}> ${escapeText(label)}</label>`).join('')}</div>
         </details></div><button type="button" class="btn ghost" id="socialSavePrivacy">Save visibility settings</button>
     </div></div><p class="msg" role="status" aria-live="polite" data-social-status></p>`;
+  parent.querySelector('#socialPhotoFile').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){notice(parent,'Choose a JPEG, PNG or WebP no larger than 2 MB.',true);return;}
+    notice(parent,'Saving profile picture…');
+    try{await json(await fetch('/api/social/me/avatar',{method:'PUT',headers:{'content-type':file.type},body:file}));if(isCurrent())await renderSocialProfileSettings(parent,{isCurrent});}
+    catch(error){if(isCurrent())notice(parent,error.message,true);}
+  });
+  parent.querySelector('#socialRemovePhoto')?.addEventListener('click',async()=>{
+    if(!confirm('Remove your profile picture?'))return;
+    try{await json(await fetch('/api/social/me/avatar',{method:'DELETE'}));if(isCurrent())await renderSocialProfileSettings(parent,{isCurrent});}
+    catch(error){if(isCurrent())notice(parent,error.message,true);}
+  });
   const textarea=parent.querySelector('#socialBioInput');
   textarea.addEventListener('input',()=>{parent.querySelector('#socialBioCount').textContent=[...textarea.value].length+' / 500';});
   const save=async button=>{
@@ -150,7 +155,7 @@ export async function renderPublicUserProfile(parent,userId,{isCurrent=()=>true,
     if(closeOnNavigate)parent.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>parent.closest('dialog')?.close()));
   }catch(err){if(isCurrent())parent.textContent=err.message||'Profile unavailable.';}
 }
-export async function renderUserDirectory(parent,{isCurrent=()=>true}={}){
+export async function renderUserDirectory(parent,{isCurrent=()=>true,selectedUserId=''}={}){
   parent.innerHTML=`<div class="social-directory"><div class="social-directory-head"><div><p class="social-eyebrow">THE WASP COMMUNITY</p><h3>Find people</h3><p class="muted">Find any WASP member and view their public profile.</p></div><label class="social-search-label" for="socialUserSearch">Search users<input id="socialUserSearch" type="search" autocomplete="off" placeholder="Enter at least 2 characters"></label></div>
     <div class="social-search-results" id="socialUserResults"><p class="muted">All WASP members can be found here. Search by username.</p></div>
     <div id="socialPublicProfile" class="social-public-profile" hidden></div><p role="status" aria-live="polite" data-social-status></p></div>`;
@@ -167,6 +172,7 @@ export async function renderUserDirectory(parent,{isCurrent=()=>true}={}){
   });
   results.addEventListener('click',e=>{
     const button=e.target.closest('[data-social-id]');if(!button)return;
-    detail.hidden=false;void renderPublicUserProfile(detail,button.dataset.socialId,{isCurrent,closeOnNavigate:true});
+    location.hash='#profile/'+encodeURIComponent(button.dataset.socialId);
   });
+  if(selectedUserId){detail.hidden=false;void renderPublicUserProfile(detail,selectedUserId,{isCurrent});}
 }

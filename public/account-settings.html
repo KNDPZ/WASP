@@ -2,20 +2,20 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>WASP · Account settings</title></head>
 <body>
-  <!-- Fetched as a same-origin HTML document and mounted into the existing player page.
-       Scripts do not run here; app.js binds the live form and permission actions. -->
-  <section id="accountSettingsLayout" class="settings-modal-shell">
+  <!-- Fetched and inserted into #list inside index.html. No full-page reload or audio reset. -->
+  <section id="accountSettingsLayout" class="settings-modal-shell social-inpage-layout">
     <header class="settings-modal-head">
-      <div><p class="settings-modal-kicker">WASP ACCOUNT</p><h2 id="accountSettingsTitle">Account settings</h2>
-        <p class="settings-modal-description">Your profile, privacy, account and connected services — all in one place.</p></div>
-      <button id="accountSettingsClose" class="settings-modal-close" type="button" aria-label="Close account settings" title="Close account settings">×</button>
+      <div><p class="settings-modal-kicker">WASP ACCOUNT</p><h2 id="accountSettingsTitle">Profile</h2>
+        <p class="settings-modal-description">Your music profile, community, privacy and connected services — without leaving the player.</p></div>
     </header>
     <div class="settings-modal-workspace">
-      <nav class="settings-modal-tabs" role="tablist" aria-label="Account and profile sections">
-        <button type="button" role="tab" data-settings-tab="bio" aria-selected="true">Bio</button>
-        <button type="button" role="tab" data-settings-tab="discover" aria-selected="false">Find users</button>
-        <button type="button" role="tab" data-settings-tab="account" aria-selected="false">Account settings</button>
-        <button type="button" role="tab" data-settings-tab="connections" aria-selected="false">Publish &amp; connection</button>
+      <nav class="settings-modal-tabs" aria-label="Profile sections">
+        <a href="#profile" data-settings-tab="bio" aria-current="page">Bio</a>
+        <a href="#profile/discover" data-settings-tab="discover">Find users</a>
+        <a href="#profile/account" data-settings-tab="account">Account settings</a>
+        <a href="#profile/connections" data-settings-tab="connections">Publish &amp; connection</a>
+        <a href="#user/private" data-settings-tab="playlists">Playlist settings</a>
+        <button type="button" id="profileLogout" data-profile-logout>Log Out</button>
       </nav>
       <div id="accountSettingsContent" class="settings-modal-body" aria-live="polite"></div>
     </div>

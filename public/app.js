@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.2";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.3";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.2';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.2';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.2";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.3';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.3';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.3";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -70,9 +70,9 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const audio = $("#audio");
-const TABS = { recent: "Recently added", top: "Most listened", listened: "Recently listened", artists: "Artists", playlists: "Playlists", radio: "Radio", hearts: "Most hearted", stars: "Most starred", user: "My playlists", settings: "Account settings", request: "Request" };
+const TABS = { recent: "Recently added", top: "Most listened", listened: "Recently listened", artists: "Artists", playlists: "Playlists", radio: "Radio", hearts: "Most hearted", stars: "Most starred", user: "My playlists", profile: "Profile", request: "Request" };
 // Icon assets are the original user-supplied images; dark glyphs get a light CSS treatment.
-const NAV_ICONS = {home:'/nav-icons/home.webp',...Object.fromEntries(Object.keys(TABS).map((key) => [key, key === "stars" ? "/star.png" : `/nav-icons/${key}.png`]))};
+const NAV_ICONS = {home:'/nav-icons/home.webp',...Object.fromEntries(Object.keys(TABS).map((key) => [key, key === "stars" ? "/star.png" : key === "profile" ? "/nav-icons/settings.png" : `/nav-icons/${key}.png`]))};
 let sidebarCollapsed = store.get('sidebarCollapsed', false) === true;
 const sidebarTooltip = $('#sidebarHoverTip');
 function hideSidebarTooltip() { if(sidebarTooltip) sidebarTooltip.hidden=true; }
@@ -898,7 +898,7 @@ function parse() {
 // Left menu is only the main sections. Sub tabs live in the sticky bar under search.
 function updatePublishNoticeBadges(){
   const visible=!!(currentAccount?.authenticated&&currentAccount?.role==='user'&&currentAccount.publish_notice);
-  const nav=document.querySelector('#nav a[href="#settings"]');
+  const nav=document.querySelector('#nav a[href="#profile"]');
   if(nav){
     // Anchor the expanded notification to Account settings, not the sidebar.
     nav.classList.toggle('nav-has-notices', visible);
@@ -908,7 +908,7 @@ function updatePublishNoticeBadges(){
       const frame=nav.querySelector('.nav-icon-frame');if(frame){const compact=dot.cloneNode(true);compact.className='nav-notice-dot notice-compact';frame.appendChild(compact);}
     }
   }
-  document.querySelectorAll('#subbar a[href="#settings/publish"], #accountSettingsDialog [data-settings-tab="publish"]').forEach(publish=>{
+  document.querySelectorAll('#accountSettingsLayout [data-settings-tab="connections"]').forEach(publish=>{
     publish.querySelectorAll('.publish-subtab-dot').forEach(el=>el.remove());
     if(visible){const d=document.createElement('span');d.className='publish-subtab-dot';d.setAttribute('aria-label','Publishing permission approved');publish.appendChild(d);}
   });
@@ -916,7 +916,7 @@ function updatePublishNoticeBadges(){
 let lastNavMarkup = null;
 function renderNav(tab) {
   const entries=mobileNavMedia.matches?[['home','Home'],...Object.entries(TABS)]:Object.entries(TABS);
-  const markup = entries.filter(([k]) => !["user","settings"].includes(k) || currentAccount?.authenticated).map(([k, v]) =>
+  const markup = entries.filter(([k]) => k !== "user" || currentAccount?.authenticated).map(([k, v]) =>
     `<a class="nav-item" href="#${k}" aria-label="${esc(v)}" data-label="${esc(v)}"${(k === tab || (k === "home" && tab === "")) ? ' aria-current="page"' : ""}><span class="nav-icon-frame" aria-hidden="true"><img class="nav-icon${["hearts","stars"].includes(k) ? " nav-icon-color" : ""}" src="${NAV_ICONS[k]}" alt=""></span><span class="nav-label">${esc(v)}</span></a>`).join("");
   if(markup!==lastNavMarkup){
     hideSidebarTooltip();
@@ -1134,17 +1134,10 @@ let lastBrowseHash = location.hash && !/^#settings(?:\/|$)/.test(location.hash) 
 function render() {
   // Legacy thumbs-up and thumbs-down bookmarks now show star-vote rankings.
   if(["likes","dislikes"].includes(parse().a)){location.hash="#stars";return;}
-  // Old #settings and #settings/publish links still work, but no longer replace
-  // the browser view or destroy the current queue/player/scroll position.
-  if(parse().a === "settings"){
-    const section=parse().arg || "bio";
-    try { history.replaceState(history.state, "", location.pathname + location.search + lastBrowseHash); }
-    catch { /* Opaque-origin preview sandboxes may prohibit History updates. */ }
-    // Direct settings bookmarks have no prior music page. Show the normal home
-    // library behind the dialog rather than leaving a blank background.
-    if(!$('#list').childElementCount){renderNav('');renderSub('',null);landing($('#list'));markRows();}
-    void openAccountSettings(section);
-    return;
+  // Old #settings bookmarks are routed to the in-page profile without a reload.
+  if(parse().a === 'settings'){
+    const section=settingsTab(parse().arg||'bio');
+    history.replaceState(history.state,'',location.pathname+location.search+'#profile'+(section==='bio'?'':'/'+section));
   }
   try { renderPage(); }
   catch (e) { console.error(e); $("#list").innerHTML = errorBox("This page couldn't be shown.", String((e && e.message) || e)); noView(); }
@@ -1156,14 +1149,10 @@ function renderPage() {
   const artistListSort=$('#artistListSort');
   if(artistListSort) artistListSort.hidden=a!=='artists';
   if (a === "profile") {
-    renderNav("");renderSub("",null);noView();
-    const el=$("#list"),userId=dec(arg);
-    el.innerHTML='<div class="social-standalone-view"><a class="back" href="#playlists/users">← Users playlists</a><div class="social-public-profile" id="standaloneSocialProfile"><p class="muted">Loading member profile…</p></div></div>';
-    const detail=el.querySelector('#standaloneSocialProfile');
-    void loadSocialProfileModule().then(({renderPublicUserProfile})=>{
-      if(parse().a!=="profile"||dec(parse().arg)!==userId||!detail.isConnected)return;
-      return renderPublicUserProfile(detail,userId,{isCurrent:()=>parse().a==="profile"&&dec(parse().arg)===userId&&detail.isConnected});
-    }).catch(error=>{if(detail.isConnected)detail.textContent=error.message||'Unable to load member profile.';});
+    renderNav("profile");renderSub("",null);noView();
+    const raw=dec(arg),publicId=/^[0-9a-f-]{36}$/i.test(raw)?raw:'';
+    const section=publicId?'discover':settingsTab(raw||'bio');
+    void renderProfileWorkspace(section,publicId);
     return;
   }
   if (a === "user") {
@@ -3813,7 +3802,7 @@ window.addEventListener("hashchange", () => {
   cancelScheduledSearch();
   if(parse().a === "settings"){render();return;}
   lastBrowseHash = location.hash || "#home";
-  if($("#accountSettingsDialog")?.open)$("#accountSettingsDialog").close();
+  // #profile and all other sections share the existing audio element.
   render();window.scrollTo(0, 0);
 });
 $("#pa").addEventListener('click',e=>{
@@ -4133,7 +4122,7 @@ $("#lcancel").addEventListener("click", () => $("#dlg").close());
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lid").value, password: $("#lpw").value }) });
-  if (r.ok) { const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {location.hash="#home";render();void openAccountSettings("bio");} } else $("#lerr").textContent = (await r.json()).error;
+  if (r.ok) { const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
 });
 
 
@@ -4273,25 +4262,23 @@ async function pollServerAnnouncements(force=false){
 window.addEventListener('focus',()=>void pollServerAnnouncements(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollServerAnnouncements(true);});
 window.addEventListener('online',()=>void pollServerAnnouncements(true));
-// WASP v18.10.2: load the optional social UI only when account settings open.
+// WASP v18.10.3: lazy-load profile UI when the in-page profile route opens.
 // An absent/stale social-profile asset must never block the music player boot.
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.2').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.3').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
   }
   return socialProfileModulePromise;
 }
-// WASP v15.0.8 — settings are an independent HTML-backed dialog. The music
-// app, audio element, current page and scroll position are never remounted.
+// WASP v18.10.3 — in-page profile workspace; #list is replaced, never #audio.
 let accountSettingsTemplate = null;
 let accountSettingsOpenToken = 0;
 let accountSettingsTabToken = 0;
-const accountSettingsDialog = $("#accountSettingsDialog");
-const accountSettingsMount = $("#accountSettingsMount");
+let selectedProfileUserId = '';
 function settingsTab(value){return ["account","bio","discover","connections"].includes(value)?value:(["publish","mobile"].includes(value)?"connections":"bio");}
 function settingsFeedback(node,message,error=false){
   if(!node)return;
@@ -4299,16 +4286,13 @@ function settingsFeedback(node,message,error=false){
   node.classList.toggle('err',Boolean(error));
 }
 async function renderAccountSettingsSection(which="account"){
-  const d=accountSettingsDialog;
-  if(!d?.open)return;
   which=settingsTab(which);
   const token=++accountSettingsTabToken;
-  const root=d.querySelector('#accountSettingsLayout');
+  const root=document.querySelector('#list #accountSettingsLayout');
   if(!root)return;
   root.querySelectorAll('[data-settings-tab]').forEach(button=>{
     const selected=button.dataset.settingsTab===which;
-    button.setAttribute('aria-selected',String(selected));
-    button.tabIndex=selected?0:-1;
+    if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
   const place=root.querySelector('#accountSettingsContent');
   place.innerHTML='<p class="muted">Loading settings…</p>';
@@ -4316,23 +4300,28 @@ async function renderAccountSettingsSection(which="account"){
     const res=await fetch('/api/me',{cache:'no-store'});
     if(!res.ok)throw Error('Unable to check your account session.');
     const me=await res.json();
-    if(token!==accountSettingsTabToken || !d.open)return;
+    if(token!==accountSettingsTabToken || !root.isConnected||parse().a!=="profile")return;
+    if(!me.authenticated){
+      root.querySelector('[data-settings-tab="playlists"]')?.remove();
+      root.querySelector('[data-profile-logout]')?.remove();
+    }
     // User discovery is public: guests and administrators may browse members.
     // Only editing their own Bio or account security settings requires sign-in.
     if(which==='discover'){
       const {renderUserDirectory}=await loadSocialProfileModule();
-      if(token!==accountSettingsTabToken||!d.open)return;
-      await renderUserDirectory(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
+      if(token!==accountSettingsTabToken||!root.isConnected||parse().a!=="profile")return;
+      await renderUserDirectory(place,{selectedUserId:selectedProfileUserId,isCurrent:()=>token===accountSettingsTabToken&&root.isConnected&&parse().a==='profile'});return;
     }
     if(!me.authenticated){
-      place.innerHTML='<p>Sign in to manage your account.</p><button type="button" class="btn" id="settingsSignIn">Sign in</button>';
-      place.querySelector('#settingsSignIn').onclick=()=>{d.close();$('#dlg').showModal();$('#lid').focus();};
+      place.innerHTML='<p>Sign in or register to create and manage your WASP profile.</p><div class="profile-guest-actions"><button type="button" class="btn" id="settingsSignIn">Sign in</button><button type="button" class="btn ghost" id="settingsRegister">Register</button></div>';
+      place.querySelector('#settingsSignIn').onclick=()=>{$('#dlg').showModal();$('#lid').focus();};
+      place.querySelector('#settingsRegister').onclick=()=>{$('#registerDlg').showModal();$('#regUser').focus();};
       return;
     }
     if(me.role==='user'&&which==='bio'){
       const {renderBioProfile}=await loadSocialProfileModule();
-      if(token!==accountSettingsTabToken||!d.open)return;
-      await renderBioProfile(place,{isCurrent:()=>token===accountSettingsTabToken&&d.open});return;
+      if(token!==accountSettingsTabToken||!root.isConnected||parse().a!=="profile")return;
+      await renderBioProfile(place,{isCurrent:()=>token===accountSettingsTabToken&&root.isConnected&&parse().a==='profile'});return;
     }
     if(me.role!=='user'){
       place.innerHTML='<p>Administrator account settings are managed in the admin dashboard.</p><a class="btn account-admin-link" href="/admin.html#account">Open admin account settings</a>';
@@ -4342,7 +4331,7 @@ async function renderAccountSettingsSection(which="account"){
       // Mobile bridge may be disabled or unavailable; publishing still works.
       const response=await fetch('/api/user/mobile-keys',{cache:'no-store'});
       const mobile=response.ok?await response.json():{enabled:false,secret_ready:false,keys:[]};
-      if(token!==accountSettingsTabToken||!d.open)return;
+      if(token!==accountSettingsTabToken||!root.isConnected||parse().a!=="profile")return;
       place.innerHTML=`<div class="settings-panel"><h3>WASP Mobile Bridge <span class="muted">· v16.0.5 staging</span></h3>
         <p class="muted">Connect Subsonic / OpenSubsonic applications to this WASP server. Use a separate key per device. Do not enter your WASP website password into a mobile player.</p>
         <p><strong>Server URL:</strong> <code>${esc(location.origin)}/mobile</code> <button type="button" class="btn ghost" id="copyMobileUrl">Copy URL</button></p>
@@ -4403,7 +4392,7 @@ async function renderAccountSettingsSection(which="account"){
       const res=await fetch('/api/user/publish',{cache:'no-store'});
       if(!res.ok)throw Error('Unable to load publishing settings.');
       const data=await res.json();
-      if(token!==accountSettingsTabToken || !d.open)return;
+      if(token!==accountSettingsTabToken || !root.isConnected||parse().a!=="profile")return;
       if(currentAccount){currentAccount.publish_notice=false;updatePublishNoticeBadges();}
       place.insertAdjacentHTML('beforeend',`<div class="settings-panel"><h3>Publish WASP links</h3><p class="muted">Contribute public HTTPS WASP servers to expand the catalogue. Links are added as peers only, never as the administrator's primary server. Publishing requires permission from an administrator.</p>
         ${data.enabled ? `<form id="publishLinkForm" class="form"><input type="url" id="publishUrl" required maxlength="250" placeholder="https://your-wasp.example.org" aria-label="WASP server URL"><button class="btn" type="submit">Add link</button></form>` : `<p class="msg">Publishing has not been enabled for this account.</p>${data.request_pending?'<p class="publish-pending">Your request to publish is pending administrator approval.</p>':'<button class="btn" type="button" id="requestPublish">Request to Publish</button>'}`}
@@ -4446,7 +4435,7 @@ async function renderAccountSettingsSection(which="account"){
     // Load independently so a social API failure never hides password controls.
     const socialSettingsMount=place.querySelector('#socialAccountProfileSettings');
     void loadSocialProfileModule().then(({renderSocialProfileSettings})=>
-      renderSocialProfileSettings(socialSettingsMount,{isCurrent:()=>token===accountSettingsTabToken&&d.open&&socialSettingsMount.isConnected})
+      renderSocialProfileSettings(socialSettingsMount,{isCurrent:()=>token===accountSettingsTabToken&&root.isConnected&&parse().a==="profile"&&socialSettingsMount.isConnected})
     ).catch(err=>{if(socialSettingsMount.isConnected)socialSettingsMount.textContent=err.message||'Profile settings unavailable.';});
     place.querySelector('#changePasswordForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
@@ -4457,63 +4446,49 @@ async function renderAccountSettingsSection(which="account"){
       finally{button.disabled=false;}
     });
   }catch(err){
-    if(token===accountSettingsTabToken && d.open){
+    if(token===accountSettingsTabToken && root.isConnected && parse().a==='profile'){
       place.replaceChildren();const feedback=document.createElement('p');feedback.className='msg err';feedback.setAttribute('role','alert');feedback.textContent=err.message||'Unable to load settings.';place.append(feedback);
       const retry=document.createElement('button');retry.type='button';retry.className='btn ghost';retry.textContent='Retry';retry.onclick=()=>renderAccountSettingsSection(which);place.append(retry);
     }
   }
 }
-async function openAccountSettings(section='bio'){
-  if(!accountSettingsDialog)return;
-  section=settingsTab(section);
-  $('#accountDrop')?.classList.add('hidden');hideSidebarTooltip();
-  if(accountSettingsDialog.open && accountSettingsMount.querySelector('#accountSettingsLayout')){
-    void renderAccountSettingsSection(section);return;
-  }
-  const token=++accountSettingsOpenToken;
-  if(!accountSettingsDialog.open)accountSettingsDialog.showModal();
-  accountSettingsMount.innerHTML='<p class="muted settings-modal-loading">Loading account settings…</p>';
+async function renderProfileWorkspace(section='bio',memberId=''){
+  section=settingsTab(section);selectedProfileUserId=memberId||'';
+  const seq=++accountSettingsOpenToken;
+  const mount=$('#list');
+  mount.innerHTML='<p class="muted">Loading profile…</p>';
   try{
     if(!accountSettingsTemplate){
       const r=await fetch('/account-settings.html',{cache:'no-store'});
-      if(!r.ok)throw Error('Unable to load the account settings interface.');
+      if(!r.ok)throw Error('Unable to load the profile workspace.');
       const doc=new DOMParser().parseFromString(await r.text(),'text/html');
-      const node=doc.querySelector('#accountSettingsLayout');
-      if(!node)throw Error('Account settings interface is unavailable.');
-      accountSettingsTemplate=node;
+      accountSettingsTemplate=doc.querySelector('#accountSettingsLayout');
+      if(!accountSettingsTemplate)throw Error('Profile workspace template is unavailable.');
     }
-    if(token!==accountSettingsOpenToken||!accountSettingsDialog.open)return;
-    accountSettingsMount.replaceChildren(accountSettingsTemplate.cloneNode(true));
-    accountSettingsMount.querySelector('#accountSettingsClose').onclick=()=>accountSettingsDialog.close();
-    accountSettingsMount.querySelectorAll('[data-settings-tab]').forEach(button=>{
-      button.onclick=()=>renderAccountSettingsSection(button.dataset.settingsTab);
-      button.addEventListener('keydown',e=>{
-        if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-        e.preventDefault();const tabs=[...accountSettingsMount.querySelectorAll('[data-settings-tab]')];const index=tabs.indexOf(button);const next=tabs[(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]?.dataset.settingsTab;
-        const target=accountSettingsMount.querySelector(`[data-settings-tab="${next}"]`);
-        target.focus();void renderAccountSettingsSection(next);
-      });
+    if(seq!==accountSettingsOpenToken||parse().a!=='profile')return;
+    mount.replaceChildren(accountSettingsTemplate.cloneNode(true));
+    const shell=mount.querySelector('#accountSettingsLayout');
+    shell.querySelector('[data-profile-logout]')?.addEventListener('click',()=>void logOutWithoutReload());
+    // User playlists are managed at #user/private; no popup and no reload.
+    shell.querySelectorAll('[data-settings-tab]').forEach(link=>{
+      const active=link.dataset.settingsTab===section;
+      if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     });
-    void renderAccountSettingsSection(section);
-  }catch(err){
-    if(token===accountSettingsOpenToken && accountSettingsDialog.open){
-      accountSettingsMount.replaceChildren();const msg=document.createElement('p');msg.className='msg err';msg.textContent=err.message||'Unable to load settings.';accountSettingsMount.append(msg);
-      const retry=document.createElement('button');retry.type='button';retry.className='btn ghost';retry.textContent='Retry';retry.onclick=()=>openAccountSettings(section);accountSettingsMount.append(retry);
-    }
-  }
+    await renderAccountSettingsSection(section);
+  }catch(err){if(seq===accountSettingsOpenToken&&parse().a==='profile')mount.textContent=err.message||'Profile unavailable.';}
 }
-accountSettingsDialog?.addEventListener('close',()=>{
-  accountSettingsOpenToken++;accountSettingsTabToken++;
-  accountSettingsMount.replaceChildren();
-});
-accountSettingsDialog?.addEventListener('click',e=>{if(e.target===accountSettingsDialog)accountSettingsDialog.close();});
-// Capture before the browser changes its hash; do not navigate or repaint the
-// music page when settings is opened from the sidebar or the account dropdown.
-document.addEventListener('click',e=>{
-  const anchor=e.target.closest('a[href="#settings"],a[href^="#settings/"]');
-  if(!anchor || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)return;
-  e.preventDefault();void openAccountSettings(anchor.getAttribute('href').split('/')[1]||'bio');
-},true);
+// Auth state changes must not unmount or reset the player, its queue, or #audio.
+async function logOutWithoutReload(){
+  try{
+    const response=await fetch('/api/logout',{method:'POST'});
+    if(!response.ok)throw Error('Could not log out.');
+    $('#accountDrop')?.classList.add('hidden');
+    await refreshAccount();
+    // Replace only the browsing view; audio is a sibling of #list and keeps playing.
+    if(['profile','user','userplaylist'].includes(parse().a))location.hash='#home';
+    else render();
+  }catch(error){popup('Log out failed',error.message||'Please try again.');}
+}
 
 function canManagePlaylists() { return Boolean(currentAccount?.authenticated && (currentAccount.role === "user" || currentAccount.role === "admin")); }
 function requireUserForPlaylist() {
@@ -5017,15 +4992,22 @@ $("#playlistSave").onclick=async()=>{
 $("#lregister").onclick=()=>{$("#dlg").close();$("#registerDlg").showModal();};
 $("#regCancel").onclick=()=>$("#registerDlg").close();
 $("#registerForm").onsubmit=async e=>{
- e.preventDefault();const r=await postJSON("/api/register",{username:$("#regUser").value,password:$("#regPw").value,confirm:$("#regPw2").value});const j=await r.json();
- if(!r.ok){$("#regErr").textContent=j.error;return;}
- $("#registerDlg").close();$("#dlg").showModal();$("#lid").value=$("#regUser").value;
+ e.preventDefault();
+ const username=$("#regUser").value,password=$("#regPw").value;
+ const r=await postJSON("/api/register",{username,password,confirm:$("#regPw2").value});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){$("#regErr").textContent=j.error||'Registration failed.';return;}
+ // New users may sign in immediately; neither operation reloads #audio.
+ const session=await postJSON('/api/login',{id:username,password}).catch(()=>null);
+ $("#registerDlg").close();$("#regPw").value='';$("#regPw2").value='';$("#regErr").textContent='';
+ if(session?.ok){await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
+ else{$("#dlg").showModal();$("#lid").value=username;}
 };
 $("#accountMenu").addEventListener("mouseenter",()=>{if(currentAccount?.authenticated)$("#accountDrop").classList.remove("hidden");});
 $("#accountMenu").addEventListener("mouseleave",()=>$("#accountDrop").classList.add("hidden"));
 $("#gear").addEventListener("click",e=>{if(currentAccount?.authenticated){e.stopPropagation();$("#accountDrop").classList.toggle("hidden");}});
 document.addEventListener("click",e=>{if(!e.target.closest("#accountMenu"))$("#accountDrop").classList.add("hidden");});
-$("#userLogout").onclick=async()=>{try{sessionStorage.removeItem(QUEUE_KEY);}catch{}await fetch("/api/logout",{method:"POST"});location.href="/#home";location.reload();};
+$("#userLogout").onclick=()=>void logOutWithoutReload();
 window.addEventListener("hashchange",()=>{refreshAccount();});
 refreshAccount();
 

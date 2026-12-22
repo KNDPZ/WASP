@@ -1,0 +1,755 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#131311"><style>
+  .deck{position:relative;height:100%;min-height:300px;overflow:hidden;border-radius:16px;isolation:isolate}
+  .slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:32px 72px;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s;color:#fff}
+  .slide.on{opacity:1;visibility:visible}
+  .kicker{margin:0;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#C8F169}
+  .slide h2{margin:0;font-size:clamp(22px,3vw,34px);line-height:1.15;letter-spacing:-.01em}
+  .slide p{margin:0;max-width:46ch;font-size:16px;color:rgba(255,255,255,.82)}
+  .slide a{align-self:flex-start;margin-top:4px;padding:12px 24px;border-radius:24px;background:#C8F169;color:#131211;font-weight:800;text-decoration:none;transition:transform .15s,filter .15s}
+  .slide a:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .slide a:focus-visible,.nav:focus-visible,.pause:focus-visible,.dots button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  .count{font-size:1.35em;font-weight:800;color:#C8F169;font-variant-numeric:tabular-nums}
+
+  .s1{background:linear-gradient(135deg,#3a1010,#120a0a 65%)}
+  .s2{background:linear-gradient(135deg,#12303a,#08131a 65%)}
+  .s3{background:linear-gradient(135deg,#4a1226,#16070d 65%)}   /* most hearted */
+  .s4{background:linear-gradient(135deg,#4a3410,#150f05 65%)}   /* most starred */
+  .s5{background:linear-gradient(135deg,#16412a,#09160f 65%)}   /* WASP for Android */
+  .s6{background:linear-gradient(135deg,#44310d,#171107 65%)}   /* join the HIVE */
+  .s7{background:linear-gradient(135deg,#2b1b4d,#0d0819 65%)}   /* random play */
+  .s8{background:linear-gradient(135deg,#152b16,#09130a 65%)}   /* HIVE Telemetry */
+
+  /* Registration-first slides: existing WASP palette, no external assets */
+  .s9{background:radial-gradient(circle at 86% 42%,rgba(200,241,105,.21),transparent 30%),linear-gradient(120deg,#1c3523,#101d19 63%,#08110e)}
+  .s10{background:radial-gradient(circle at 89% 38%,rgba(160,146,240,.23),transparent 32%),linear-gradient(120deg,#2b2046,#161526 65%,#0b0d14)}
+  .slide .benefits{font-size:12px;letter-spacing:.02em;color:#e0f4c3;font-weight:650}
+  .slide .join-note{font-size:11px;color:rgba(255,255,255,.66)}
+
+  .slide .cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .slide .cta-row a{margin-top:0}
+  .slide .cta-row .secondary{background:transparent;color:#C8F169;border:1px solid #C8F169}
+
+  .dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:2}
+  .dots button{width:12px;height:12px;border-radius:50%;border:0;background:rgba(255,255,255,.35);cursor:pointer;padding:0}
+  .dots button.on{background:#C8F169}
+  .nav,.pause{position:absolute;border:0;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;z-index:2;line-height:1}
+  .nav{top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;font-size:22px}
+  .prev{left:12px}.next{right:12px}
+  .pause{top:12px;right:12px;width:30px;height:30px;border-radius:50%;font-size:11px}
+  .pause[hidden]{display:none}
+
+  /* ============================================================
+     SLIDE ART — pure CSS/SVG, no images, GPU-friendly transforms
+     ============================================================ */
+  .slide .art{
+    position:absolute; right:60px; top:50%;
+    transform:translateY(-50%);
+    width:min(30%, 280px);
+    aspect-ratio:1;
+    pointer-events:none;
+    z-index:0;
+    box-sizing:border-box;
+  }
+  .slide .art svg{width:100%;height:100%;display:block}
+  .slide .art [aria-hidden]{display:block}
+
+  /* ---- 1. Playlists: fanned cards + waveform ---- */
+  .art-playlist .pl-card{
+    position:absolute; left:50%; top:50%;
+    width:56%; height:74%;
+    border-radius:14px;
+    transform-origin:50% 100%;
+    box-shadow:0 12px 28px rgba(0,0,0,.45);
+    border:1px solid rgba(255,255,255,.06);
+    box-sizing:border-box;
+  }
+  .art-playlist .pl-1{transform:translate(-50%,-50%) rotate(-15deg) translateY(7%);background:linear-gradient(160deg,#2f5d3f,#0e1c14)}
+  .art-playlist .pl-2{transform:translate(-50%,-50%) rotate(-8deg) translateY(3%);background:linear-gradient(160deg,#2a5a68,#0c1a20)}
+  .art-playlist .pl-3{transform:translate(-50%,-50%) rotate(8deg) translateY(3%);background:linear-gradient(160deg,#4a3566,#160f22)}
+  .art-playlist .pl-4{
+    transform:translate(-50%,-50%) rotate(-2deg);
+    background:linear-gradient(160deg,#1e3a28,#0a1710);
+    border-color:rgba(200,241,105,.35);
+  }
+  .art-playlist .pl-play{
+    position:absolute; left:12%; top:12%;
+    width:24%; aspect-ratio:1; border-radius:50%;
+    background:#C8F169; display:grid; place-items:center;
+  }
+  .art-playlist .pl-play::after{
+    content:""; width:0; height:0;
+    border-left:8px solid #131211;
+    border-top:5.5px solid transparent;
+    border-bottom:5.5px solid transparent;
+    margin-left:3px;
+  }
+  .art-playlist .pl-wave{
+    position:absolute; left:10%; right:10%; bottom:12%;
+    height:30%; display:flex; align-items:flex-end; gap:4%;
+  }
+  .art-playlist .pl-wave i{
+    flex:1; border-radius:3px;
+    background:linear-gradient(180deg,rgba(200,241,105,.9),rgba(200,241,105,.3));
+    transform-origin:50% 100%;
+  }
+  .art-playlist .pl-wave i:nth-child(1){height:44%}
+  .art-playlist .pl-wave i:nth-child(2){height:74%}
+  .art-playlist .pl-wave i:nth-child(3){height:56%}
+  .art-playlist .pl-wave i:nth-child(4){height:94%}
+  .art-playlist .pl-wave i:nth-child(5){height:66%}
+  .art-playlist .pl-wave i:nth-child(6){height:100%}
+  .art-playlist .pl-wave i:nth-child(7){height:52%}
+  .slide.on .art-playlist .pl-wave i{animation:plWave 1.4s ease-in-out infinite alternate}
+  .slide.on .art-playlist .pl-wave i:nth-child(2){animation-delay:-.12s}
+  .slide.on .art-playlist .pl-wave i:nth-child(3){animation-delay:-.24s}
+  .slide.on .art-playlist .pl-wave i:nth-child(4){animation-delay:-.36s}
+  .slide.on .art-playlist .pl-wave i:nth-child(5){animation-delay:-.48s}
+  .slide.on .art-playlist .pl-wave i:nth-child(6){animation-delay:-.60s}
+  .slide.on .art-playlist .pl-wave i:nth-child(7){animation-delay:-.72s}
+  @keyframes plWave{from{transform:scaleY(.5)}to{transform:scaleY(1)}}
+
+  /* ---- 2. Social: avatar network ---- */
+  .art-social .soc-center{transform-box:fill-box;transform-origin:50% 50%}
+  .art-social .soc-ring{transform-box:fill-box;transform-origin:50% 50%;opacity:0}
+  .slide.on .art-social .soc-center{animation:avPulse 2.6s ease-in-out infinite}
+  .slide.on .art-social .soc-ring{animation:ringPulse 2.6s ease-out infinite}
+  @keyframes avPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  @keyframes ringPulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.3);opacity:0}}
+
+  /* ---- 3. Request line: spinning vinyl ---- */
+  .art-vinyl .disc{
+    position:absolute; inset:4%; border-radius:50%;
+    background:
+      radial-gradient(circle at 50% 50%, #050505 0 2%, #C8F169 2% 9%, #1a1a1a 9% 10%, transparent 10%),
+      repeating-radial-gradient(circle at 50% 50%, #181818 0 2.5px, #0c0c0c 2.5px 5px);
+    box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 0 50px rgba(0,0,0,.7);
+  }
+  .art-vinyl .sheen{
+    position:absolute; inset:4%; border-radius:50%;
+    background:conic-gradient(from 200deg,
+      transparent 0 14%, rgba(255,255,255,.16) 14% 20%, transparent 20% 60%,
+      rgba(255,255,255,.10) 60% 66%, transparent 66%);
+    mix-blend-mode:screen;
+  }
+  .slide.on .art-vinyl .sheen{animation:spin 10s linear infinite}
+  .art-vinyl .arm{
+    position:absolute; right:14%; top:2%;
+    width:4%; height:56%;
+    background:linear-gradient(180deg,#e8e8e8,#7a7a7a);
+    border-radius:3px;
+    transform-origin:50% 6%; transform:rotate(28deg);
+    box-shadow:0 4px 10px rgba(0,0,0,.45);
+  }
+  .art-vinyl .arm::before{
+    content:""; position:absolute; left:50%; top:-2%;
+    width:120%; aspect-ratio:1; border-radius:50%;
+    background:#8a8a8a; transform:translateX(-50%);
+  }
+  .art-vinyl .arm::after{
+    content:""; position:absolute; left:50%; bottom:-4%;
+    width:220%; height:7%; background:#c8c8c8;
+    border-radius:2px; transform:translateX(-50%);
+  }
+
+  /* ---- 4. Queue: stacked tracks + equalizer ---- */
+  .art-queue{
+    display:flex; flex-direction:column; justify-content:center; gap:7px;
+  }
+  .art-queue .q-row{
+    display:flex; align-items:center; gap:9px;
+    padding:9px 11px; border-radius:10px;
+    background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.07);
+    box-sizing:border-box;
+  }
+  .art-queue .q-now{background:rgba(200,241,105,.1);border-color:rgba(200,241,105,.35)}
+  .art-queue .q-bar{flex:1 1 auto;height:6px;border-radius:3px;background:rgba(255,255,255,.14)}
+  .art-queue .q-now .q-bar{background:rgba(200,241,105,.55)}
+  .art-queue .q-row:nth-child(2) .q-bar{max-width:86%}
+  .art-queue .q-row:nth-child(3) .q-bar{max-width:68%}
+  .art-queue .q-row:nth-child(4) .q-bar{max-width:78%}
+  .art-queue .q-row:nth-child(5) .q-bar{max-width:58%}
+  .art-queue .q-num{width:16px;text-align:center;font-size:11px;font-weight:800;color:rgba(255,255,255,.35);flex:0 0 auto}
+  .art-queue .q-play{width:16px;height:16px;border-radius:50%;background:#C8F169;position:relative;flex:0 0 auto}
+  .art-queue .q-play::after{
+    content:""; position:absolute; left:50%; top:50%;
+    width:0; height:0;
+    border-left:5px solid #131211;
+    border-top:3.5px solid transparent;
+    border-bottom:3.5px solid transparent;
+    transform:translate(-40%,-50%);
+  }
+  .art-queue .q-eq{display:flex;align-items:flex-end;gap:3px;height:14px;flex:0 0 auto}
+  .art-queue .q-eq i{width:3px;height:100%;background:#C8F169;border-radius:2px;transform-origin:50% 100%}
+  .slide.on .art-queue .q-eq i{animation:eq .9s ease-in-out infinite alternate}
+  .slide.on .art-queue .q-eq i:nth-child(2){animation-delay:-.3s}
+  .slide.on .art-queue .q-eq i:nth-child(3){animation-delay:-.6s}
+  @keyframes eq{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+
+  /* ---- 5. Most hearted: pulsing heart + floaters ---- */
+  .art-heart .hglow{
+    position:absolute; inset:0; border-radius:50%;
+    background:radial-gradient(circle,rgba(255,79,154,.35),transparent 65%);
+  }
+  .slide.on .art-heart svg{animation:heartPulse 1.6s ease-in-out infinite}
+  @keyframes heartPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .art-heart .hmini{position:absolute;color:#ff7ab8;opacity:.7;line-height:1}
+  .art-heart .m1{left:6%;top:22%;font-size:12px}
+  .art-heart .m2{right:4%;top:12%;font-size:16px}
+  .art-heart .m3{right:14%;bottom:14%;font-size:11px}
+  .slide.on .art-heart .hmini{animation:float 3s ease-in-out infinite}
+  .slide.on .art-heart .m2{animation-delay:-1s}
+  .slide.on .art-heart .m3{animation-delay:-2s}
+  @keyframes float{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-8px);opacity:.9}}
+
+  /* ---- 6. Most starred: twinkling stars ---- */
+  .art-stars .sglow{
+    position:absolute; inset:8%; border-radius:50%;
+    background:radial-gradient(circle,rgba(245,166,35,.28),transparent 65%);
+  }
+  .art-stars .star{
+    position:absolute;
+    background:linear-gradient(150deg,#fff0a8,#f5a623);
+    clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);
+    transform-origin:50% 50%;
+    transform:rotate(var(--r,0deg));
+  }
+  .art-stars .st1{--r:-10deg;left:26%;top:24%;width:46%;aspect-ratio:1}
+  .art-stars .st2{--r:14deg;left:66%;top:10%;width:22%;aspect-ratio:1}
+  .art-stars .st3{--r:-22deg;left:6%;top:56%;width:18%;aspect-ratio:1}
+  .art-stars .st4{--r:8deg;left:72%;top:64%;width:16%;aspect-ratio:1}
+  .art-stars .st5{--r:-6deg;left:44%;top:2%;width:12%;aspect-ratio:1}
+  .art-stars .st6{--r:18deg;left:40%;top:76%;width:14%;aspect-ratio:1}
+  .slide.on .art-stars .star{animation:twinkle 2.4s ease-in-out infinite}
+  .slide.on .art-stars .st2{animation-delay:-.4s}
+  .slide.on .art-stars .st3{animation-delay:-.9s}
+  .slide.on .art-stars .st4{animation-delay:-1.4s}
+  .slide.on .art-stars .st5{animation-delay:-.6s}
+  .slide.on .art-stars .st6{animation-delay:-1.8s}
+  @keyframes twinkle{
+    0%,100%{opacity:.55;transform:scale(.88) rotate(var(--r,0deg))}
+    50%{opacity:1;transform:scale(1.05) rotate(var(--r,0deg))}
+  }
+
+  /* ---- 7. Android app: phone (absolute-centered, border-box) ---- */
+  .art-phone{display:block}
+  .art-phone .phone{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    height:88%;
+    aspect-ratio:9/19;
+    box-sizing:border-box;
+    border-radius:18px;
+    background:linear-gradient(180deg,#1c1c1c,#0a0a0a);
+    padding:5px;
+    box-shadow:0 16px 36px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.07);
+  }
+  .art-phone .p-notch{
+    position:absolute; left:50%; top:7px; transform:translateX(-50%);
+    width:32%; height:5px; border-radius:3px; background:#000; z-index:2;
+  }
+  .art-phone .screen{
+    position:relative; width:100%; height:100%;
+    box-sizing:border-box;
+    border-radius:14px; overflow:hidden;
+    background:radial-gradient(circle at 50% 18%, #1f3a2a, #08120c 72%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; padding:14px 8px 10px;
+  }
+  .art-phone .p-hex{
+    width:26%; aspect-ratio:1;
+    background:linear-gradient(160deg,#C8F169,#6ea83c);
+    clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
+  }
+  .art-phone .p-pp{
+    width:34%; aspect-ratio:1; border-radius:50%;
+    background:#C8F169; position:relative;
+    display:grid; place-items:center;
+  }
+  .art-phone .p-pp::after{
+    content:""; width:0; height:0;
+    border-left:8px solid #131211;
+    border-top:5px solid transparent;
+    border-bottom:5px solid transparent;
+    margin-left:2px;
+  }
+  .art-phone .p-wave{display:flex;align-items:flex-end;gap:3px;height:18px;width:70%}
+  .art-phone .p-wave i{flex:1;background:rgba(200,241,105,.5);border-radius:2px;transform-origin:50% 100%}
+  .art-phone .p-wave i:nth-child(1){height:45%}
+  .art-phone .p-wave i:nth-child(2){height:80%}
+  .art-phone .p-wave i:nth-child(3){height:60%}
+  .art-phone .p-wave i:nth-child(4){height:100%}
+  .art-phone .p-wave i:nth-child(5){height:50%}
+  .slide.on .art-phone .p-wave i{animation:eq .9s ease-in-out infinite alternate}
+  .slide.on .art-phone .p-wave i:nth-child(2){animation-delay:-.2s}
+  .slide.on .art-phone .p-wave i:nth-child(3){animation-delay:-.4s}
+  .slide.on .art-phone .p-wave i:nth-child(4){animation-delay:-.6s}
+  .slide.on .art-phone .p-wave i:nth-child(5){animation-delay:-.8s}
+
+  /* ---- 8. Join HIVE: honeycomb ---- */
+  .art-hive .hive-center{transform-box:fill-box;transform-origin:50% 50%}
+  .slide.on .art-hive .hive-center{animation:hivePulse 3s ease-in-out infinite}
+  @keyframes hivePulse{0%,100%{transform:scale(.97)}50%{transform:scale(1.04)}}
+
+  /* ---- 9. Shuffle: scattered cards + arrows ---- */
+  .art-shuffle .sc{
+    position:absolute; width:22%; aspect-ratio:1;
+    border-radius:6px;
+    background:linear-gradient(160deg,#4a3a80,#1a1430);
+    border:1px solid rgba(200,241,105,.2);
+    box-shadow:0 6px 16px rgba(0,0,0,.4);
+    transform:rotate(var(--r,0deg));
+    box-sizing:border-box;
+  }
+  .art-shuffle .sc1{--r:-16deg;left:6%;top:14%}
+  .art-shuffle .sc2{--r:12deg;right:6%;top:10%;background:linear-gradient(160deg,#3a5a80,#141f30)}
+  .art-shuffle .sc3{--r:18deg;left:10%;bottom:12%;background:linear-gradient(160deg,#5a3a80,#22143a)}
+  .art-shuffle .sc4{--r:-12deg;right:8%;bottom:10%}
+  .art-shuffle .sh-ring{
+    position:absolute; inset:6%; border-radius:50%;
+    border:1px dashed rgba(139,111,224,.35);
+  }
+  .slide.on .art-shuffle .sh-ring{animation:spin 24s linear infinite}
+  .art-shuffle svg{
+    position:absolute; left:50%; top:50%;
+    width:66%; height:66%;
+    transform:translate(-50%,-50%);
+  }
+  .slide.on .art-shuffle svg{animation:shPulse 2.4s ease-in-out infinite}
+  @keyframes shPulse{
+    0%,100%{transform:translate(-50%,-50%) scale(1)}
+    50%{transform:translate(-50%,-50%) scale(1.06)}
+  }
+
+  /* ---- 10. Telemetry: chart ---- */
+  .art-tel .tel-ripple{transform-box:fill-box;transform-origin:50% 50%;opacity:0}
+  .slide.on .art-tel .tel-ripple{animation:telPulse 1.8s ease-out infinite}
+  @keyframes telPulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3);opacity:0}}
+
+  /* ---- shared rotation keyframe ---- */
+  @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+  /* ---- Responsive: reserve text space, then shrink, then hide ---- */
+  @media (min-width:761px){
+    .slide{padding-right:calc(min(30%, 280px) + 80px)}
+  }
+  @media (max-width:1100px){
+    .slide .art{width:min(30%, 240px); right:44px}
+  }
+  @media (max-width:760px){
+    .slide .art{display:none}
+  }
+
+  @media (max-width:560px){
+    .slide{padding:20px 50px 32px;gap:8px}
+    .slide h2{font-size:22px}
+    .slide p{font-size:14px}
+    .slide .cta-row{gap:7px}
+    .slide .cta-row a{padding:9px 12px;font-size:12px}
+    .slide .benefits{font-size:11px}
+    .slide .join-note{font-size:10px}
+    /* Keep arrows away from text and CTA buttons on phones. */
+    .nav{top:auto;bottom:10px;transform:none;width:32px;height:32px;font-size:19px}
+    .prev{left:9px}.next{right:9px}
+    .dots{bottom:20px;gap:6px}
+    .dots button{width:9px;height:9px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .slide,.slide a{transition:none}
+    .slide .art *{animation:none !important}
+  }
+</style>
+
+<div class="deck" id="deck" aria-roledescription="carousel" aria-label="Featured WASP features, playlists, members and updates">
+  <!-- NEW 1: Personal playlists + registration -->
+  <div class="slide s9 on" data-feature="playlists">
+    <p class="kicker">Create your own collection</p>
+    <h2>YOUR MUSIC. YOUR PLAYLISTS.</h2>
+    <p>Build playlists song by song, drag albums into your collection, or recreate a Spotify or Deezer playlist. Keep it private or share it with the HIVE.</p>
+    <p class="benefits">Create &bull; Arrange &bull; Share</p>
+    <div class="cta-row">
+      <a href="#settings/bio" target="_top" data-cta="playlist-register" title="Open account settings to sign in or register">Register &amp; create playlists</a>
+      <a class="secondary" href="#playlists" target="_top" data-cta="playlist-explore">Explore playlists</a>
+    </div>
+    <div class="art art-playlist" aria-hidden="true">
+      <div class="pl-card pl-1"></div>
+      <div class="pl-card pl-2"></div>
+      <div class="pl-card pl-3"></div>
+      <div class="pl-card pl-4">
+        <span class="pl-play"></span>
+        <span class="pl-wave">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW 2: WASP member discovery + social Bio -->
+  <div class="slide s10" data-feature="social">
+    <p class="kicker">Your music has a community</p>
+    <h2>FIND YOUR PEOPLE IN THE HIVE.</h2>
+    <p>Search for WASP members, discover their Bio and public playlists, and make your own profile. Share your music taste and choose what listening stats others can see.</p>
+    <p class="benefits">Discover &bull; Connect &bull; Express yourself</p>
+    <div class="cta-row">
+      <a href="#settings/bio" target="_top" data-cta="social-register" title="Open account settings to sign in or register">Join WASP &amp; make your Bio</a>
+      <a class="secondary" href="#settings/discover" target="_top" data-cta="social-discover">Find WASP users</a>
+    </div>
+    <div class="art art-social" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <radialGradient id="av1" cx="35%" cy="30%" r="75%">
+            <stop offset="0" stop-color="#e2d6ff"/>
+            <stop offset="1" stop-color="#6a54b8"/>
+          </radialGradient>
+          <radialGradient id="av2" cx="35%" cy="30%" r="75%">
+            <stop offset="0" stop-color="#d6ffe6"/>
+            <stop offset="1" stop-color="#3f8a68"/>
+          </radialGradient>
+          <radialGradient id="av3" cx="35%" cy="30%" r="75%">
+            <stop offset="0" stop-color="#ffe0d0"/>
+            <stop offset="1" stop-color="#a85a4a"/>
+          </radialGradient>
+        </defs>
+        <g stroke="#a092f0" stroke-opacity=".45" stroke-width="1.5" fill="none">
+          <line x1="100" y1="100" x2="44" y2="52"/>
+          <line x1="100" y1="100" x2="156" y2="56"/>
+          <line x1="100" y1="100" x2="52" y2="152"/>
+          <line x1="100" y1="100" x2="150" y2="148"/>
+          <line x1="100" y1="100" x2="100" y2="38"/>
+          <line x1="100" y1="100" x2="100" y2="162"/>
+        </g>
+        <g class="soc-center">
+          <circle cx="100" cy="100" r="27" fill="url(#av1)"/>
+          <circle cx="100" cy="100" r="27" fill="none" stroke="#c8b8ff" stroke-width="2" stroke-opacity=".7"/>
+        </g>
+        <circle cx="44" cy="52" r="13" fill="url(#av2)"/>
+        <circle cx="156" cy="56" r="13" fill="url(#av3)"/>
+        <circle cx="52" cy="152" r="13" fill="url(#av2)"/>
+        <circle cx="150" cy="148" r="13" fill="url(#av3)"/>
+        <circle cx="100" cy="38" r="13" fill="url(#av1)"/>
+        <circle cx="100" cy="162" r="13" fill="url(#av1)"/>
+        <circle class="soc-ring" cx="100" cy="100" r="27" fill="none" stroke="#c8b8ff" stroke-width="1.5"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 3 (original slide 1) -->
+  <div class="slide s1">
+    <p class="kicker">Request line open</p>
+    <h2>You pick what plays next</h2>
+    <p>Drop a track and it goes straight into the live queue — no algorithm, no gatekeepers.</p>
+    <a href="#request/new" target="_top" data-cta="request">Request a track</a>
+    <div class="art art-vinyl" aria-hidden="true">
+      <div class="disc"></div>
+      <div class="sheen"></div>
+      <div class="arm"></div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="slide s2">
+    <p class="kicker">Live right now</p>
+    <h2>See what's up next</h2>
+    <p>Every track in the queue, who asked for it, and how long until it hits the speakers.</p>
+    <a href="#request" target="_top" data-cta="queue">See the queue</a>
+    <div class="art art-queue" aria-hidden="true">
+      <div class="q-row q-now">
+        <span class="q-play"></span>
+        <span class="q-bar"></span>
+        <span class="q-eq"><i></i><i></i><i></i></span>
+      </div>
+      <div class="q-row"><span class="q-num">2</span><span class="q-bar"></span></div>
+      <div class="q-row"><span class="q-num">3</span><span class="q-bar"></span></div>
+      <div class="q-row"><span class="q-num">4</span><span class="q-bar"></span></div>
+      <div class="q-row"><span class="q-num">5</span><span class="q-bar"></span></div>
+    </div>
+  </div>
+
+  <!-- 3 — most hearted -->
+  <div class="slide s3" data-live="hearts">
+    <p class="kicker">Most hearted this week</p>
+    <h2>What the pit is loving</h2>
+    <p><span class="count" data-fill="heart-count">The community</span> hearts and counting. See the tracks your fellow listeners can't stop hitting.</p>
+    <a href="#hearts" target="_top" data-cta="hearts">See most hearted</a>
+    <div class="art art-heart" aria-hidden="true">
+      <div class="hglow"></div>
+      <svg viewBox="0 0 100 100">
+        <defs>
+          <radialGradient id="hg" cx="35%" cy="28%" r="80%">
+            <stop offset="0" stop-color="#ffc0dd"/>
+            <stop offset=".45" stop-color="#ff4f9a"/>
+            <stop offset="1" stop-color="#a81b4c"/>
+          </radialGradient>
+        </defs>
+        <path d="M50 86 C50 86 10 62 10 36 C10 22 21 12 34 12 C43 12 50 19 50 27 C50 19 57 12 66 12 C79 12 90 22 90 36 C90 62 50 86 50 86 Z" fill="url(#hg)"/>
+      </svg>
+      <span class="hmini m1">♥</span>
+      <span class="hmini m2">♥</span>
+      <span class="hmini m3">♥</span>
+    </div>
+  </div>
+
+  <!-- 4 — most starred -->
+  <div class="slide s4" data-live="stars">
+    <p class="kicker">Most starred on WASP</p>
+    <h2>The crowd favourites</h2>
+    <p>Ranked by real five-star votes from listeners, with no editorial picks or paid placement.</p>
+    <a href="#stars" target="_top" data-cta="stars">See most starred</a>
+    <div class="art art-stars" aria-hidden="true">
+      <div class="sglow"></div>
+      <span class="star st1"></span>
+      <span class="star st2"></span>
+      <span class="star st3"></span>
+      <span class="star st4"></span>
+      <span class="star st5"></span>
+      <span class="star st6"></span>
+    </div>
+  </div>
+
+  <!-- 5 — NEW: official WASP Android app -->
+  <div class="slide s5">
+    <p class="kicker">WASP for Android is here</p>
+    <h2>YOUR MUSIC. YOUR SERVER. YOUR PHONE.</h2>
+    <p>Take WASP wherever you go. Stream from your own server, manage playlists, and download supported songs for offline listening — all in the official Android app.</p>
+    <div class="cta-row">
+      <a href="https://github.com/KNDPZ/WASP-mobile/releases/latest/download/WASP-Mobile-Slate.apk" target="_blank" rel="noopener noreferrer" data-cta="android-apk">Download Android APK</a>
+      <a class="secondary" href="https://playy.online/wasp.html#wasp-android" target="_blank" rel="noopener noreferrer" data-cta="android-preview">Preview the app</a>
+    </div>
+    <div class="art art-phone" aria-hidden="true">
+      <div class="phone">
+        <span class="p-notch"></span>
+        <div class="screen">
+          <span class="p-hex"></span>
+          <span class="p-pp"></span>
+          <span class="p-wave"><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 — become part of the WASP HIVE (previously slide 5) -->
+  <div class="slide s6">
+    <p class="kicker">Join the WASP network</p>
+    <h2>BE PART OF THE SWARM. EXPAND THE HIVE.</h2>
+    <p>Host your own WASP server with Docker or Cloudflare. Already have a public WASP link? Register, request publishing permission, and share your server to grow the HIVE.</p>
+    <div class="cta-row">
+      <a href="https://github.com/KNDPZ/WASP" target="_blank" rel="noopener noreferrer" data-cta="host">Host a WASP server</a>
+      <a class="secondary" href="#settings" target="_top" data-cta="publish">Register &amp; publish</a>
+    </div>
+    <div class="art art-hive" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="hiveg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#C8F169"/>
+            <stop offset="1" stop-color="#5a9a3a"/>
+          </linearGradient>
+          <radialGradient id="hiveglow" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#C8F169" stop-opacity=".35"/>
+            <stop offset="1" stop-color="#C8F169" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="86" fill="url(#hiveglow)"/>
+        <g fill="none" stroke="#C8F169" stroke-opacity=".4" stroke-width="1.8" stroke-linejoin="round">
+          <polygon points="145,74 167.5,87 167.5,113 145,126 122.5,113 122.5,87"/>
+          <polygon points="55,74 77.5,87 77.5,113 55,126 32.5,113 32.5,87"/>
+          <polygon points="122.5,35 145,48 145,74 122.5,87 100,74 100,48"/>
+          <polygon points="77.5,35 100,48 100,74 77.5,87 55,74 55,48"/>
+          <polygon points="122.5,113 145,126 145,152 122.5,165 100,152 100,126"/>
+          <polygon points="77.5,113 100,126 100,152 77.5,165 55,152 55,126"/>
+        </g>
+        <g class="hive-center">
+          <polygon points="100,74 122.5,87 122.5,113 100,126 77.5,113 77.5,87" fill="url(#hiveg)"/>
+        </g>
+        <g fill="#C8F169">
+          <circle cx="100" cy="74" r="2.5" fill-opacity=".9"/>
+          <circle cx="122.5" cy="87" r="2.5" fill-opacity=".9"/>
+          <circle cx="122.5" cy="113" r="2.5" fill-opacity=".9"/>
+          <circle cx="100" cy="126" r="2.5" fill-opacity=".9"/>
+          <circle cx="77.5" cy="113" r="2.5" fill-opacity=".9"/>
+          <circle cx="77.5" cy="87" r="2.5" fill-opacity=".9"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 7 — random play (previously slide 6) -->
+  <div class="slide s7">
+    <p class="kicker">Can't decide?</p>
+    <h2>Shuffle the pit</h2>
+    <p>One tap drops a random track from the whole library into your player. No browsing, no picking.</p>
+    <a href="#recent/songs" target="_top" data-random data-cta="random">Surprise me</a>
+    <div class="art art-shuffle" aria-hidden="true">
+      <span class="sc sc1"></span>
+      <span class="sc sc2"></span>
+      <span class="sc sc3"></span>
+      <span class="sc sc4"></span>
+      <span class="sh-ring"></span>
+      <svg viewBox="0 0 100 100">
+        <path d="M14 30 H30 L66 70 H86" fill="none" stroke="#C8F169" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 70 H30 L66 30 H86" fill="none" stroke="#C8F169" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M76 21 L89 30 L76 39" fill="none" stroke="#C8F169" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M76 61 L89 70 L76 79" fill="none" stroke="#C8F169" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 8 — HIVE Telemetry (previously slide 7) -->
+  <div class="slide s8">
+    <p class="kicker">Discover HIVE Telemetry</p>
+    <h2>ONE HIVE. EVERY BEAT.</h2>
+    <p>Explore the listening trends connecting WASP servers. Discover top music, listening hours, favorite periods and the history of the HIVE — by week, month or year.</p>
+    <a href="#top/telemetry" target="_top" data-cta="telemetry">Explore HIVE Telemetry</a>
+    <div class="art art-tel" aria-hidden="true">
+      <svg viewBox="0 0 200 160">
+        <defs>
+          <linearGradient id="tbar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#C8F169"/>
+            <stop offset="1" stop-color="#4a7a2a"/>
+          </linearGradient>
+        </defs>
+        <g stroke="rgba(200,241,105,.1)" stroke-width="1">
+          <line x1="6" y1="40" x2="194" y2="40"/>
+          <line x1="6" y1="80" x2="194" y2="80"/>
+          <line x1="6" y1="120" x2="194" y2="120"/>
+        </g>
+        <g fill="url(#tbar)">
+          <rect x="9" y="110" width="14" height="40" rx="3"/>
+          <rect x="33" y="85" width="14" height="65" rx="3"/>
+          <rect x="57" y="100" width="14" height="50" rx="3"/>
+          <rect x="81" y="70" width="14" height="80" rx="3"/>
+          <rect x="105" y="55" width="14" height="95" rx="3"/>
+          <rect x="129" y="80" width="14" height="70" rx="3"/>
+          <rect x="153" y="40" width="14" height="110" rx="3" fill="#C8F169"/>
+          <rect x="177" y="90" width="14" height="60" rx="3"/>
+        </g>
+        <polyline points="16,110 40,85 64,100 88,70 112,55 136,80 160,40 184,90"
+          fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2"
+          stroke-linejoin="round" stroke-linecap="round"/>
+        <g fill="#C8F169">
+          <circle cx="16" cy="110" r="3"/>
+          <circle cx="40" cy="85" r="3"/>
+          <circle cx="64" cy="100" r="3"/>
+          <circle cx="88" cy="70" r="3"/>
+          <circle cx="112" cy="55" r="3"/>
+          <circle cx="136" cy="80" r="3"/>
+          <circle cx="184" cy="90" r="3"/>
+        </g>
+        <circle cx="160" cy="40" r="4" fill="#fff"/>
+        <circle class="tel-ripple" cx="160" cy="40" r="4" fill="none" stroke="#C8F169" stroke-width="2"/>
+      </svg>
+    </div>
+  </div>
+
+  <button class="nav prev" type="button" aria-label="Previous slide">‹</button>
+  <button class="nav next" type="button" aria-label="Next slide">›</button>
+  <button class="pause" type="button" aria-label="Pause slideshow">❚❚</button>
+  <div class="dots"></div>
+</div>
+
+<script>
+(function () {
+  var deck = document.getElementById('deck');
+  var slides = [].slice.call(deck.querySelectorAll('.slide'));
+  var dots = deck.querySelector('.dots');
+  var pauseBtn = deck.querySelector('.pause');
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var DURATION = 6500;
+  var i = 0, timer = null, paused = false;
+
+  slides.forEach(function (_, k) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Slide ' + (k + 1) + ' of ' + slides.length);
+    b.onclick = function () { go(k); restart(); };
+    dots.appendChild(b);
+  });
+
+  function go(n) {
+    i = (n + slides.length) % slides.length;
+    slides.forEach(function (el, k) {
+      var on = k === i;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-hidden', on ? 'false' : 'true');
+    });
+    [].forEach.call(dots.children, function (b, k) {
+      b.classList.toggle('on', k === i);
+      b.setAttribute('aria-current', k === i ? 'true' : 'false');
+    });
+  }
+
+  function start() { if (paused || reduce) return; stop(); timer = setInterval(function () { go(i + 1); }, DURATION); }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function restart() { stop(); start(); }
+
+  deck.querySelector('.prev').onclick = function () { go(i - 1); restart(); };
+  deck.querySelector('.next').onclick = function () { go(i + 1); restart(); };
+
+  function setPaused(p) {
+    paused = p;
+    pauseBtn.textContent = p ? '▶' : '❚❚';
+    pauseBtn.setAttribute('aria-label', p ? 'Play slideshow' : 'Pause slideshow');
+    p ? stop() : start();
+  }
+  pauseBtn.onclick = function () { setPaused(!paused); };
+  if (reduce) pauseBtn.hidden = true;
+
+  deck.addEventListener('mouseenter', stop);
+  deck.addEventListener('mouseleave', function () { if (!paused) start(); });
+  deck.addEventListener('focusin', stop);
+  deck.addEventListener('focusout', function () { if (!paused) start(); });
+
+  var x0 = null;
+  deck.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  deck.addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 40) { go(i + (dx < 0 ? 1 : -1)); restart(); }
+    x0 = null;
+  });
+
+  deck.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { go(i - 1); restart(); }
+    if (e.key === 'ArrowRight') { go(i + 1); restart(); }
+  });
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      entries[0].isIntersecting ? (paused || start()) : stop();
+    }, { threshold: 0.3 }).observe(deck);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    document.hidden ? stop() : (paused || start());
+  });
+
+  /* Live data injection — see hook below */
+  if (typeof window.adStats === 'object' && window.adStats) {
+    [].forEach.call(deck.querySelectorAll('[data-fill]'), function (el) {
+      var v = window.adStats[el.getAttribute('data-fill')];
+      if (v != null) el.textContent = v;
+    });
+  }
+
+  deck.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    /* Random play: ask the app to shuffle via postMessage from this sandboxed frame. */
+    var r = t.closest('[data-random]');
+    if (r) {
+      e.preventDefault();
+      try { window.parent.postMessage({ type: 'wasp:featured-shuffle' }, '*'); } catch (_) {}
+      return;
+    }
+
+    /* Normal links */
+    var a = t.closest('a[data-cta]');
+    if (!a) return;
+  });
+
+  go(0);
+  start();
+})();
+</script></body></html>

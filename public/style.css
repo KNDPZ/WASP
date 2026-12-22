@@ -2317,3 +2317,23 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 .social-clock-center-big{font-weight:800;font-size:25px;fill:var(--text)}
 @media(max-width:420px){.social-listening-clock{min-height:200px}.social-listening-clock svg{max-height:250px}}
 @media(prefers-reduced-motion:reduce){.social-clock-sector{transition:none}}
+
+/* v18.10.3 — full-page profile route: audio stays mounted beneath #list. */
+.social-inpage-layout{max-width:1200px;margin:12px auto 45px;min-height:calc(100dvh - 205px);background:var(--panel);border:1px solid var(--line2);border-radius:20px;overflow:hidden}
+.social-inpage-layout .settings-modal-workspace{min-height:650px;align-items:stretch}
+.social-inpage-layout .settings-modal-tabs{align-self:stretch}
+.social-inpage-layout .settings-modal-tabs [data-settings-tab],
+.social-inpage-layout .settings-modal-tabs [data-profile-logout]{display:flex;align-items:center;min-height:44px;text-decoration:none;border-radius:12px;white-space:normal;text-align:left;padding:10px 14px;font-size:13px;line-height:1.35;border:1px solid var(--line2);background:transparent;color:var(--muted);font-weight:700;cursor:pointer}
+.social-inpage-layout .settings-modal-tabs [data-settings-tab][aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.social-inpage-layout .settings-modal-tabs [data-settings-tab]:hover:not([aria-current="page"]),
+.social-inpage-layout .settings-modal-tabs [data-profile-logout]:hover{color:var(--text);border-color:var(--accent)}
+.social-inpage-layout .settings-modal-body{overflow:visible;max-height:none;padding:20px 28px 28px}
+.social-inpage-layout .settings-modal-head{padding:24px 28px 15px}
+.social-inpage-layout .social-mosaic{max-width:100%}
+.social-account-photo-card{display:flex;gap:22px;align-items:center;padding:20px;border-radius:17px;border:1px solid var(--line2);background:var(--bg);margin:5px 0 16px}
+.social-account-photo-actions{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0}
+.social-account-photo-actions h3{margin:0!important}
+.social-account-photo-actions p{font-size:12px;margin:0}
+.social-account-photo-actions .social-photo-upload{display:inline-flex;align-items:center}
+.profile-guest-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:800px){.social-inpage-layout{margin:4px auto 25px;min-height:0}.social-inpage-layout .settings-modal-workspace{min-height:450px}.social-inpage-layout .settings-modal-tabs{flex-direction:row;overflow-x:auto;max-width:100%;padding:10px 14px;border-bottom:1px solid var(--line);border-right:0}.social-inpage-layout .settings-modal-tabs [data-settings-tab],.social-inpage-layout .settings-modal-tabs [data-profile-logout]{white-space:nowrap;flex:0 0 auto}.social-inpage-layout .settings-modal-body{padding:16px}.social-inpage-layout .settings-modal-head{padding:16px}.social-account-photo-card{flex-direction:column;align-items:flex-start}}
