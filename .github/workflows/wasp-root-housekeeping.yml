@@ -1,0 +1,178 @@
+name: WASP repository housekeeping
+
+# Intentionally manual-only: no automatic reorganization during deployment.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview the moves first, or apply and commit them to main
+        required: true
+        type: choice
+        options:
+          - preview
+          - apply
+        default: preview
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wasp-root-housekeeping
+  cancel-in-progress: false
+
+jobs:
+  archive-root-documents:
+    name: Archive historical root documents
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out current main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Move historical documents and build release index
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import filecmp
+          import re
+          import subprocess
+
+          root = Path.cwd()
+          moved = []
+          def archive(source: Path, destination: Path):
+              if not source.is_file():
+                  return
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              if destination.exists():
+                  # Never replace a different existing document.
+                  if not filecmp.cmp(source, destination, shallow=False):
+                      raise RuntimeError(f'Conflicting archived document: {destination}')
+                  subprocess.run(['git', 'rm', '--', str(source)], check=True)
+                  moved.append((str(source), str(destination) + ' (identical duplicate removed)'))
+              else:
+                  subprocess.run(['git', 'mv', '--', str(source), str(destination)], check=True)
+                  moved.append((str(source), str(destination)))
+
+          version_pattern = re.compile(r'^V(\d+)-(\d+)-(\d+)([A-Za-z]?)')
+          root_release_patterns = (
+              'V*-GITHUB-RELEASE-NOTES.md',
+              'V*-GITHUB-UPLOAD-INSTRUCTIONS.md',
+              'V*-FILE-SHA256-MANIFEST.json',
+          )
+          for pattern in root_release_patterns:
+              for item in sorted(root.glob(pattern)):
+                  match = version_pattern.match(item.name)
+                  if not match:
+                      continue
+                  major, minor, patch, suffix = match.groups()
+                  version = f'v{major}.{minor}.{patch}{suffix.lower()}'
+                  archive(item, Path('docs/releases') / version / item.name)
+
+          # Preserve old instructions in their own archive, not in the root.
+          legacy_patterns = (
+              'INSTALL-v*.txt',
+              'README-COMPOSE-FIX.txt',
+              'UPGRADE-INSTRUCTIONS.txt',
+              'UPGRADE-README.txt',
+              'PATCH-INSTRUCTIONS.md',
+              'WASP-v*-README.md',
+          )
+          for pattern in legacy_patterns:
+              for item in sorted(root.glob(pattern)):
+                  archive(item, Path('docs/archive/legacy') / item.name)
+
+          # Old .patch artifacts are not used by the production build.
+          for item in sorted(root.glob('WASP-*.patch')):
+              archive(item, Path('docs/archive/patches') / item.name)
+
+          # These are historical packaging manifests. Leave runtime config,
+          # Docker/Wrangler manifests, README.md, and all project files alone.
+          for filename in ('FILE-SHA256-MANIFEST.json', 'PATCH-MANIFEST.json'):
+              item = root / filename
+              archive(item, Path('docs/archive/manifests') / filename)
+
+          release_dir = Path('docs/releases')
+          release_dir.mkdir(parents=True, exist_ok=True)
+          def version_key(folder):
+              match = re.match(r'v(\d+)\.(\d+)\.(\d+)([a-z]?)$', folder.name)
+              if not match:
+                  return (0, 0, 0, '')
+              a, b, c, s = match.groups()
+              return (int(a), int(b), int(c), s)
+          lines = [
+              '# WASP release documentation',
+              '',
+              'Release notes and historical GitHub upload instructions are',
+              'organized by version. The WASP application runs from the root',
+              'source and configuration files; these archived notes are not',
+              'required at runtime.',
+              '',
+              '| Version | Release notes | Upload instructions |',
+              '| --- | --- | --- |',
+          ]
+          for folder in sorted(release_dir.iterdir(), key=version_key, reverse=True):
+              if not folder.is_dir():
+                  continue
+              notes = sorted(folder.glob('*-GITHUB-RELEASE-NOTES.md'))
+              guides = sorted(folder.glob('*-GITHUB-UPLOAD-INSTRUCTIONS.md'))
+              n = f'[Notes]({folder.name}/{notes[0].name})' if notes else '—'
+              g = f'[Instructions]({folder.name}/{guides[0].name})' if guides else '—'
+              lines.append(f'| {folder.name} | {n} | {g} |')
+          (release_dir / 'README.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+          archive_index = Path('docs/archive/README.md')
+          archive_index.parent.mkdir(parents=True, exist_ok=True)
+          archive_index.write_text(
+              '# WASP historical maintenance archive\n\n'
+              '- `legacy/`: superseded installation and upgrade instructions.\n'
+              '- `patches/`: previous standalone Git patch artifacts.\n'
+              '- `manifests/`: historical patch and checksum inventories.\n\n'
+              'These files are retained for historical reference, not for new installations.\n'
+              'Files in a public GitHub repository remain public even inside folders.\n',
+              encoding='utf-8'
+          )
+
+          readme = Path('README.md')
+          if readme.exists():
+              text = readme.read_text(encoding='utf-8')
+              marker = '## Archived releases and maintenance files'
+              if marker not in text:
+                  text += ('\n' + marker + '\n\n'
+                           '- [Release history](docs/releases/README.md)\n'
+                           '- [Historical maintenance archive](docs/archive/README.md)\n')
+                  readme.write_text(text, encoding='utf-8')
+
+          print(f'Archival operations planned: {len(moved)}')
+          for source, destination in moved:
+              print(f'  {source}  =>  {destination}')
+          print('\nFiles deliberately not moved:')
+          print('README.md, .env, .env.example, Dockerfile*, Caddyfile,')
+          print('docker-compose.yml, package.json, wrangler*.jsonc,')
+          print('src/, public/, scripts/, tests/, docs/, assets/, docker/, pc/, ubuntu/.')
+          PY
+          echo '--- Checkout changes (preview shows these without committing) ---'
+          git status --short
+
+      - name: Commit repository housekeeping (apply mode only)
+        if: inputs.mode == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          if git diff --cached --quiet; then
+            echo 'No files need moving; repository is already organized.'
+            exit 0
+          fi
+          git commit -m 'chore: archive historical WASP root documents'
+          git push origin HEAD:main
+
+      - name: Preview mode summary
+        if: inputs.mode == 'preview'
+        run: echo 'Preview complete. No commit was created. Run again with mode=apply to commit these moves.'
