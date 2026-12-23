@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "18.10.5",
+  "version": "18.10.5a",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -19,5 +19,5 @@
     "music-metadata": "^11.0.0"
   },
   "waspReleaseLabel": "Live Boot Diagnostics & Compact Account Menu",
-  "waspVersion": "18.10.5"
+  "waspVersion": "18.10.5a"
 }
