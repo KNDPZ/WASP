@@ -2359,12 +2359,13 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
   .account-menu .account-drop{max-height:calc(100dvh - var(--ph,110px) - 80px)}
 }
 
-/* v18.10.5a — styling hotfix: solid black boot background, no visible boot-log scrollbar.
+/* v18.10.5b — clean black background and full-height mobile boot logs.
    The loader is never split into panels: icon, GIF animations, progress bar and
    stage wording keep the same viewport-center layout and original styling. */
-.boot{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;background:#050505;color:#e8fff6;isolation:isolate;overflow:hidden}
+.boot{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;background:#000;color:#e8fff6;isolation:isolate;overflow:hidden}
 .boot-trace{position:absolute;inset:0;z-index:0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:clamp(16px,2vw,28px);color:#8aff8a;font-family:ui-monospace,SFMono-Regular,Consolas,Monaco,monospace;overflow:hidden;pointer-events:none;background:transparent}
-.boot-trace:before{content:"";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(0,200,30,.04) 6px 7px);opacity:.6}
+/* No scanlines or tinted overlays; startup logs display over pure black. */
+.boot-trace::before{content:none;display:none}
 .boot-trace>*{position:relative;z-index:1;max-width:min(43vw,620px)}
 .boot-trace-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#61ff58;font-size:clamp(12px,1.2vw,17px);font-weight:800;letter-spacing:.1em;text-shadow:0 0 14px #10f53577}
 .boot-trace-head time{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
@@ -2395,6 +2396,8 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 @media(max-width:760px){
  .boot{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px}
  .boot-main{gap:16px;padding:12px 10px;transform:translateY(-8vh)}
+ /* Keep the original WASP animation above, with all logs scrolling behind it. */
+ .boot-main::before{content:none;display:none}
  .boot-main .boot-icon-wrap{width:168px;height:168px}
  .boot-main .boot-icon{width:136px;height:136px}
  .boot-main .boot-track{width:min(420px,78vw);height:22px}
@@ -2402,14 +2405,14 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
  .boot-trace{padding:12px;gap:6px}
  .boot-trace>*{max-width:100%}
  .boot-trace-head,.boot-trace-intro{max-width:95%;font-size:11px}
- .boot-events{position:absolute;top:auto;bottom:95px;left:12px;right:12px;max-height:min(31vh,210px);font-size:10px;overflow:auto;padding:8px;background:rgba(0,0,0,.82)}
+ .boot-events{position:relative;top:auto;bottom:auto;left:auto;right:auto;max-height:none;width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;font-size:10px;padding:6px 0 100px;background:transparent}
  .boot-pending{position:absolute;bottom:64px;left:12px;right:12px;font-size:10px;min-height:0;padding:6px}
  .boot-trace-actions{position:absolute;bottom:19px;left:12px;right:12px}
  .boot-trace-actions button{font-size:11px;padding:7px 10px}
  .boot-trace-hint{display:none}
 }
 @media(prefers-reduced-motion:reduce){.boot-event,.boot-trace-intro span{animation:none}}
-/* v18.10.5a — slim account dropdown without removing items or routes. */
+/* v18.10.5b — slim account dropdown without removing items or routes. */
 .account-menu{min-width:0}
 .account-menu #gear{padding:3px 6px;gap:5px;min-height:34px;max-width:min(225px,36vw)}
 .account-menu #gear .whoami{max-width:155px;font-size:12px}
