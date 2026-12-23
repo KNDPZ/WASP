@@ -32,11 +32,11 @@ test('peer calls have an actual timeout and fail open when offline',async()=>{
  const good=await fetchJsonBounded('/api/peer-catalogue',150,async()=>({ok:true,json:async()=>[{origin:'https://a.example'}]}));
  assert.equal(good.length,1);
 });
-test('UI renders before the long-running peer phase',()=>{
+test('initial loader waits for cached peer phase before revealing a ready library',()=>{
  const initial=app.slice(app.indexOf('async function load({'),app.indexOf('async function refreshRecentlyAdded'));
  assert.match(initial,/if\(background\)\{[\s\S]*?loadPeers\(localIds,peers\)/);
  assert.match(initial,/else\{[\s\S]*?cachedPeerTracks\(peers,peerSnapshots\)/);
- assert.match(initial,/if\(!background\)\{hideBoot\(\);schedulePostBootPeerRefresh\(\);\}/);
+ assert.match(initial,/window\.__waspBoot\?\.ready\(\);hideBoot\(\);schedulePostBootPeerRefresh\(\);/);
  assert.match(app,/readPeerRegistry\(1800\),readPeerSnapshots\(1800\)/);
  assert.match(app,/fetchJsonBounded\(via\+'\/api\/playlists'\+v,5000\)/);
  assert.match(app,/const \[peers\]=await Promise\.all\(/);

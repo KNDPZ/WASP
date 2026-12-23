@@ -4,42 +4,128 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
-// Startup diagnostics must distinguish a missing main script from a slow
-// catalogue request. A missing optional module must not masquerade as an
-// app failure while /app.js is already running.
+// WASP boot trace: first-party, local-only diagnostics. Never logs private
+// response bodies, auth headers or full URLs (which may contain tokens).
 (() => {
-  const failed=[];
+  const begin=Date.now();
+  const events=[];
+  const active=new Map();
+  const scriptFailures=[];
+  let done=false;
+  let failed=false;
+  let lastSlow=0;
   window.__waspAppStarted=false;
+  const safe=(value,max=160)=>String(value??'').replace(/[\r\n\t]+/g,' ').replace(/https?:\/\/\S+/gi,'[URL]').replace(/(\/api\/[^\s?]+)\?[^\s]+/gi,'$1?[query hidden]').slice(0,max);
+  const clock=(ms)=>{
+    const total=Math.max(0,Math.floor(ms/1000));
+    return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+  };
+  const el=(id)=>document.getElementById(id);
+  const add=(stage,level,detail='')=>{
+    if(done)return;
+    const entry={at:Date.now()-begin,stage:safe(stage,55),level:safe(level,12),detail:safe(detail)};
+    events.push(entry);
+    if(events.length>160)events.shift();
+    const lineList=el('bootEvents');
+    if(lineList){
+      const row=document.createElement('li');
+      row.className='boot-event boot-event-'+entry.level.toLowerCase();
+      const time=document.createElement('time');time.textContent='['+clock(entry.at)+']';
+      const status=document.createElement('span');status.className='boot-event-level';status.textContent=entry.level;
+      const message=document.createElement('span');message.textContent=entry.stage+(entry.detail?' — '+entry.detail:'');
+      row.append(time,status,message);lineList.appendChild(row);
+      if(lineList.childElementCount>65)lineList.firstElementChild.remove();
+      lineList.scrollTop=lineList.scrollHeight;
+    }
+  };
+  const status=(stage,detail='')=>{
+    if(done)return;
+    const previous=active.get(stage);
+    if(!previous){active.set(stage,{since:Date.now(),detail:safe(detail)});add(stage,'START',detail);}
+    else if(detail && previous.detail!==safe(detail)){
+      previous.detail=safe(detail);add(stage,'INFO',detail);
+    }
+  };
+  const endStage=(stage,level='OK',detail='')=>{
+    const item=active.get(stage);
+    active.delete(stage);
+    add(stage,level,`${detail}${item?' · '+clock(Date.now()-item.since):''}`.trim());
+  };
+  const error=(stage,detail)=>{
+    failed=true;
+    endStage(stage,'ERROR',detail);
+    const retry=el('bootRetry');if(retry)retry.hidden=false;
+    const state=el('bootState');if(state)state.textContent='STARTUP BLOCKED · '+safe(stage,65);
+  };
+  const refresh=()=>{
+    if(done)return;
+    if(el('bootElapsed'))el('bootElapsed').textContent=clock(Date.now()-begin);
+    const pending=[...active.entries()].sort((a,b)=>a[1].since-b[1].since);
+    const wait=pending[0];
+    if(el('bootPending'))el('bootPending').textContent=wait
+      ? `AWAITING ${safe(wait[0],50)} · ${clock(Date.now()-wait[1].since)}${wait[1].detail?' · '+wait[1].detail:''}`
+      : failed?'Awaiting retry':'Waiting for the next startup stage…';
+    if(wait && Date.now()-wait[1].since>30000 && Math.floor((Date.now()-wait[1].since)/30000)>lastSlow){
+      lastSlow=Math.floor((Date.now()-wait[1].since)/30000);
+      add(wait[0],'SLOW','Still pending after '+clock(Date.now()-wait[1].since));
+      const retry=el('bootRetry');if(retry)retry.hidden=false;
+    }
+  };
+  window.__waspBoot={
+    status,end:endStage,error,log:add,
+    ready(){endStage('App initialization','OK','Player interface ready');add('WASP','READY','Initial library loaded');done=true;},
+    report(){return ['WASP startup diagnostic (no credentials or URLs with query parameters)',
+      'Elapsed: '+clock(Date.now()-begin),'App script started: '+String(window.__waspAppStarted),
+      ...events.map(e=>`[${clock(e.at)}] ${e.level.padEnd(5)} ${e.stage}${e.detail?' — '+e.detail:''}`),
+      ...[...active].map(([name,item])=>`WAIT ${name}: ${clock(Date.now()-item.since)} (${item.detail})`)].join('\n');}
+  };
+  const init=()=>{
+    // A real service event creates each line. Effects are visual only.
+    events.forEach(e=>{const list=el('bootEvents');if(!list)return;
+      const row=document.createElement('li');row.className='boot-event boot-event-'+e.level.toLowerCase();
+      const time=document.createElement('time');time.textContent='['+clock(e.at)+']';
+      const level=document.createElement('span');level.className='boot-event-level';level.textContent=e.level;
+      const message=document.createElement('span');message.textContent=e.stage+(e.detail?' — '+e.detail:'');
+      row.append(time,level,message);list.appendChild(row);
+    });
+    el('bootCopy')?.addEventListener('click',async()=>{
+      const value=window.__waspBoot.report();
+      try{if(!navigator.clipboard?.writeText)throw Error('Clipboard API unavailable');await navigator.clipboard.writeText(value);el('bootCopy').textContent='Copied!';}
+      catch{const t=document.createElement('textarea');t.value=value;t.style.position='fixed';t.style.left='-9999px';document.body.appendChild(t);t.select();
+        try{const ok=document.execCommand('copy');el('bootCopy').textContent=ok?'Copied!':'Select and copy report';if(!ok)window.prompt('Copy WASP startup report',value);}catch{window.prompt('Copy WASP startup report',value);}t.remove();}
+    });
+    el('bootRetry')?.addEventListener('click',()=>location.reload());
+    refresh();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
   window.addEventListener('error',event=>{
     const node=event.target;
-    if(node?.tagName==='SCRIPT' && node.src)failed.push(node.src);
+    if(node?.tagName==='SCRIPT' && node.src){
+      const path=(()=>{try{return new URL(node.src,location.href).pathname;}catch{return 'script';}})();
+      scriptFailures.push(path);add('JavaScript module','ERROR','Failed to load '+path);
+      if(!window.__waspAppStarted){failed=true;const b=el('bootRetry');if(b)b.hidden=false;}
+    }
   },true);
+  window.addEventListener('unhandledrejection',event=>{
+    if(window.__waspAppStarted&&!done)add('JavaScript','WARN',safe(event.reason?.message||'Uncaught promise rejection'));
+  });
+  add('HTML document','OK','Startup diagnostics active');
+  status('App initialization','Waiting for main JavaScript module');
+  setInterval(refresh,1000);
   setTimeout(()=>{
-    const boot=document.getElementById('boot');
-    if(!boot || boot.hidden || boot.classList.contains('hide'))return;
-    const appStarted=Boolean(window.__waspAppStarted);
-    let note=document.getElementById('waspBootDiagnostic');
-    if(!note){
-      note=document.createElement('p');note.id='waspBootDiagnostic';
-      note.setAttribute('role','status');
-      note.style.cssText='max-width:440px;margin:12px auto 0;color:#d4d4d4;font:13px/1.5 sans-serif;text-align:center;padding:0 12px';
-      boot.appendChild(note);
-    }
-    if(appStarted){
-      note.textContent='The music catalogue is still loading. WASP will show the player while this finishes; check /api/tracks in Network if it persists.';
-    }else if(failed.length){
-      note.textContent='WASP could not start because a script failed to load. In Network, check: '+failed[0].split('/').pop().split('?')[0]+'.';
-    }else{
-      note.textContent='WASP scripts are taking longer than expected. Check Network for a pending .mjs or app.js request.';
-    }
+    if(done||window.__waspAppStarted)return;
+    add('App initialization','SLOW',scriptFailures.length
+      ? 'Main app did not start; check the failed script listed above'
+      : 'Main app has not started; verify that /app.js and its imports loaded');
+    const b=el('bootRetry');if(b)b.hidden=false;
   },15000);
 })();
 </script>
 <title>WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=18.10.4a">
-<link rel="stylesheet" href="/artist-listening-trend.css?v=18.10.4a">
-<link rel="stylesheet" href="/wasp-marque.css?v=18.10.4a">
+<link rel="stylesheet" href="/style.css?v=18.10.5">
+<link rel="stylesheet" href="/artist-listening-trend.css?v=18.10.5">
+<link rel="stylesheet" href="/wasp-marque.css?v=18.10.5">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -58,12 +144,24 @@
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
 </svg>
 
-<div id="boot" class="boot" role="status" aria-live="polite">
-  <div class="boot-icon-wrap" aria-hidden="true">
-    <img id="bootIcon" class="boot-icon" src="/nav-icons/singer.gif" alt="" width="136" height="136">
+<div id="boot" class="boot" aria-label="WASP initial loading screen">
+  <section class="boot-trace" aria-label="Live startup diagnostics">
+    <div class="boot-trace-head"><span>WASP // BOOT TRACE</span><time id="bootElapsed">00:00</time></div>
+    <p class="boot-trace-intro">REAL-TIME STARTUP LOG <span aria-hidden="true">▮</span></p>
+    <ol id="bootEvents" class="boot-events" aria-label="Loading stages"></ol>
+    <p id="bootPending" class="boot-pending">Waiting for application startup…</p>
+    <div class="boot-trace-actions"><button id="bootCopy" type="button">Copy diagnostic report</button><button id="bootRetry" type="button" hidden>Retry page loading</button></div>
+    <p class="boot-trace-hint">No browser console needed. Only local startup stages, statuses and timings are displayed.</p>
+  </section>
+  <div class="boot-main">
+    <p id="bootState" class="boot-state" role="status" aria-live="polite">INITIALIZING WASP</p>
+    <div class="boot-icon-wrap" aria-hidden="true">
+      <img id="bootIcon" class="boot-icon" src="/nav-icons/singer.gif" alt="" width="136" height="136">
+    </div>
+    <div class="boot-track" aria-hidden="true"><i id="bootFill"></i></div>
+    <p id="bootWhat" class="boot-what">Songs, artists and playlists</p>
+    <p class="boot-main-note">The music player appears when its initial library is ready.</p>
   </div>
-  <div class="boot-track" aria-hidden="true"><i id="bootFill"></i></div>
-  <p id="bootWhat" class="boot-what">Songs, artists and playlists</p>
 </div>
 
 <div class="app">
@@ -79,11 +177,11 @@
     <nav id="nav" aria-label="Browse"></nav>
     <div id="sidebarFooter" class="sidebar-footer">
       <div id="sidebarRelease" class="sidebar-release" role="note"
-           aria-label="Current WASP release: WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer"
-           title="WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer">
+           aria-label="Current WASP release: WASP v18.10.5 — Live Boot Diagnostics & Compact Account Menu"
+           title="WASP v18.10.5 — Live Boot Diagnostics & Compact Account Menu">
         <div class="sidebar-release-track" aria-hidden="true">
-          <span class="sidebar-release-item">WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer</span>
-          <span class="sidebar-release-item">WASP v18.10.4a — Fast Startup Shell & Catalogue Transfer</span>
+          <span class="sidebar-release-item">WASP v18.10.5 — Live Boot Diagnostics & Compact Account Menu</span>
+          <span class="sidebar-release-item">WASP v18.10.5 — Live Boot Diagnostics & Compact Account Menu</span>
         </div>
       </div>
       <div id="sidebarCredits" class="sidebar-credits" hidden></div>
@@ -224,8 +322,8 @@
   </div>
 </dialog>
 <dialog id="playlistDialog" class="playlist-dialog" aria-label="Add to playlist"><div class="playlist-dialog-content"><h2>Add to playlist</h2><label for="playlistOptions">Existing playlist</label><select id="playlistOptions"></select><div class="playlist-dialog-divider">Or create a new playlist</div><label for="newPlaylistName">New playlist name</label><input id="newPlaylistName" maxlength="80" placeholder="New playlist"><label class="playlist-check"><input type="checkbox" id="newPlaylistPublic"> Public playlist</label><p class="msg err" id="playlistMessage" role="status"></p><div class="playlist-dialog-actions"><button class="btn ghost" id="playlistCancel" type="button">Cancel</button><button class="btn" id="playlistSave" type="button">Add</button></div></div></dialog>
-<script src="/app.js?v=18.10.4a" type="module"></script>
-<script src="/artist-listening-trend.mjs?v=18.10.4a" type="module"></script>
-<script type="module" src="/wasp-marque-home.mjs?v=18.10.4a"></script>
+<script src="/app.js?v=18.10.5" type="module"></script>
+<script src="/artist-listening-trend.mjs?v=18.10.5" type="module"></script>
+<script type="module" src="/wasp-marque-home.mjs?v=18.10.5"></script>
 </body>
 </html>

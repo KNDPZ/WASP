@@ -2358,3 +2358,62 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
   .app .stick .account-menu #gear .account-avatar{flex-basis:30px;width:30px;height:30px}
   .account-menu .account-drop{max-height:calc(100dvh - var(--ph,110px) - 80px)}
 }
+
+/* v18.10.5 — live diagnostics behind the ORIGINAL animated loading screen.
+   The loader is never split into panels: icon, GIF animations, progress bar and
+   stage wording keep the same viewport-center layout and original styling. */
+.boot{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;background:#050505;color:#e8fff6;isolation:isolate;overflow:hidden}
+.boot-trace{position:absolute;inset:0;z-index:0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:clamp(16px,2vw,28px);color:#8aff8a;font-family:ui-monospace,SFMono-Regular,Consolas,Monaco,monospace;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 8% 48%,rgba(0,100,19,.14),transparent 60%)}
+.boot-trace:before{content:"";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(0,200,30,.04) 6px 7px);opacity:.6}
+.boot-trace>*{position:relative;z-index:1;max-width:min(43vw,620px)}
+.boot-trace-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#61ff58;font-size:clamp(12px,1.2vw,17px);font-weight:800;letter-spacing:.1em;text-shadow:0 0 14px #10f53577}
+.boot-trace-head time{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.boot-trace-intro{margin:0;font-size:11px;letter-spacing:.12em;color:#aaff88}
+.boot-trace-intro span{animation:boot-cursor .5s steps(1,end) infinite}
+.boot-events{list-style:none;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0;padding:6px 2px 12px 0;display:flex;flex-direction:column;gap:7px;font-size:clamp(11px,1vw,13px);scrollbar-color:#297e31 #030903;pointer-events:auto}
+.boot-event{display:grid;grid-template-columns:48px 46px minmax(0,1fr);gap:8px;align-items:start;overflow-wrap:anywhere;color:#6efc76;line-height:1.45;animation:boot-type .16s steps(8,end)}
+.boot-event time{color:#4fa75a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.boot-event-level{font-size:10px;font-weight:800;letter-spacing:.02em;color:#73ec7c}
+.boot-event-ok{color:#c4ffb0}.boot-event-warn,.boot-event-slow{color:#f9ca63}
+.boot-event-error{color:#ff7373}.boot-event-error .boot-event-level{color:#ff7373}
+.boot-event-ready{color:#c4ffb0}
+.boot-pending{margin:0;padding:10px;border:1px solid rgba(32,132,46,.6);background:rgba(1,19,5,.78);color:#c6ff96;min-height:38px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.boot-trace-actions{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+.boot-trace-actions button{border:1px solid #23bc37;border-radius:5px;background:#09200a;color:#aeffad;padding:9px 12px;font:700 12px ui-monospace,Consolas,monospace;cursor:pointer}
+.boot-trace-actions button:hover,.boot-trace-actions button:focus-visible{background:#155923;outline-color:#baffac}
+.boot-trace-actions [hidden]{display:none!important}
+.boot-trace-hint{margin:0;color:#6d9473;font-size:10px;line-height:1.5}
+/* Center the EXISTING animation above the diagnostic backdrop, without
+   changing BOOT_STAGE_ICONS, paintBoot(), #bootFill or the GIF files. */
+.boot-main{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;min-width:0;text-align:center;padding:16px 24px;pointer-events:none}
+.boot-main:before{content:"";position:absolute;inset:-28px -80px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,rgba(5,5,5,.99) 0%,rgba(5,5,5,.92) 38%,rgba(5,5,5,.55) 68%,transparent 100%)}
+.boot-state{font:800 11px ui-monospace,Consolas,monospace;letter-spacing:.13em;color:#53b65e;margin:0}
+.boot-main-note{margin:0;color:#709175;font:12px ui-monospace,Consolas,monospace;line-height:1.5;max-width:40ch}
+@keyframes boot-type{from{opacity:.25;transform:translateX(-3px)}to{opacity:1;transform:translateX(0)}}
+@keyframes boot-cursor{50%{opacity:0}}
+@media(max-width:760px){
+ .boot{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px}
+ .boot-main{gap:16px;padding:12px 10px;transform:translateY(-8vh)}
+ .boot-main .boot-icon-wrap{width:168px;height:168px}
+ .boot-main .boot-icon{width:136px;height:136px}
+ .boot-main .boot-track{width:min(420px,78vw);height:22px}
+ .boot-main-note{display:none}
+ .boot-trace{padding:12px;gap:6px}
+ .boot-trace>*{max-width:100%}
+ .boot-trace-head,.boot-trace-intro{max-width:95%;font-size:11px}
+ .boot-events{position:absolute;top:auto;bottom:95px;left:12px;right:12px;max-height:min(31vh,210px);font-size:10px;overflow:auto;padding:8px;background:linear-gradient(0deg,rgba(0,12,2,.8),transparent)}
+ .boot-pending{position:absolute;bottom:64px;left:12px;right:12px;font-size:10px;min-height:0;padding:6px}
+ .boot-trace-actions{position:absolute;bottom:19px;left:12px;right:12px}
+ .boot-trace-actions button{font-size:11px;padding:7px 10px}
+ .boot-trace-hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){.boot-event,.boot-trace-intro span{animation:none}}
+/* v18.10.5 — slim account dropdown without removing items or routes. */
+.account-menu{min-width:0}
+.account-menu #gear{padding:3px 6px;gap:5px;min-height:34px;max-width:min(225px,36vw)}
+.account-menu #gear .whoami{max-width:155px;font-size:12px}
+.account-menu #gear .account-avatar{width:27px;height:27px;flex-basis:27px;border-width:1.5px}
+.account-menu #gear .account-avatar-fallback svg{width:15px;height:15px}
+.account-menu .account-drop{width:min(242px,calc(100vw - 16px));min-width:0;gap:4px;padding:7px;border-radius:11px;max-height:calc(100dvh - 90px)}
+.account-menu .account-drop a,.account-menu .account-drop button{font-size:12px;min-height:38px;padding:8px 11px;line-height:1.2;border-radius:8px}
+@media(max-width:760px){.app .stick .account-menu #gear{padding:3px 5px;min-height:36px;min-width:36px;gap:4px;max-width:34vw}.app .stick .account-menu .whoami{max-width:calc(34vw - 43px);font-size:11px}.app .stick .account-menu #gear .account-avatar{width:26px;height:26px;flex-basis:26px}.account-menu .account-drop a,.account-menu .account-drop button{min-height:42px}}

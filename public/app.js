@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.4a";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.5";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.4a';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.4a';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.4a";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.5';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.5';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.5";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -396,27 +396,11 @@ function hideBoot() {
   if (!el) return;
   setTimeout(() => { el.classList.add('hide'); el.setAttribute('hidden', ''); }, 220);
 }
-// The browser must not display a full-screen splash for an entire 40+ MB
-// catalogue transfer. The player DOM is already mounted; expose the shell
-// after a short grace period while load() safely continues in the background.
-// Never fabricate song entries or replace #audio during this transition.
-function showStartupShellWhileCatalogueLoads(){
-  if(initialCatalogueFinished || !loadingCatalogue || startupShellShown)return;
-  const boot=$('#boot'),list=$('#list');
-  if(!boot || boot.hidden || boot.classList.contains('hide') || !list)return;
-  startupShellShown=true;
-  const {a,arg}=parse();
-  renderNav(a==='profile'?'profile':a || 'home');
-  renderSub(a,arg);
-  if(a==='profile' || a==='user'){
-    render(); // Account/profile pages are independent of the music catalogue.
-  }else{
-    list.innerHTML='<section class="empty" id="catalogueLoadingShell" role="status" aria-live="polite"><h2>Loading the music library…</h2><p>WASP is connected. The song catalogue is still arriving; the player and navigation are available.</p></section>';
-  }
-  hideBoot();
-}
-window.__waspAppStarted=true; // Used only by the standalone HTML startup diagnostic.
-setTimeout(showStartupShellWhileCatalogueLoads,8000);
+// Keep the startup screen mounted until initial catalogue and player view
+// are truly ready. No timed reveal of a partially populated page.
+window.__waspAppStarted=true;
+window.__waspBoot?.end('App initialization','OK','Main script and imports loaded');
+window.__waspBoot?.status('Initial catalogue','Preparing local library and player');
 paintBoot(3, 'Songs, artists and playlists');
 // The sidebar must describe the deployed Worker, not a stale HTML asset.
 // Failure leaves the baked-in release label intact (never guesses a new version).
@@ -515,7 +499,6 @@ let catalogueRevision = "";
 let lastCatalogueCheck = 0;
 let loadingCatalogue = false;
 let initialCatalogueFinished = false;
-let startupShellShown = false;
 let recentRefreshBusy = false;
 function setRecentRefreshBusy(busy){
   recentRefreshBusy=busy;
@@ -526,7 +509,7 @@ let peerRevisionSnapshot = new Map();
 const catalogueURL=(path)=>catalogueRevision && catalogueRevision!=="0" ? path+"?v="+encodeURIComponent(catalogueRevision) : path;
 
 const arr = (x) => (Array.isArray(x) ? x : []);
-async function getJson(url, fresh=false) { // { data } or { fail: "what went wrong" }
+async function getJson(url, fresh=false, onPhase=null) { // { data } or { fail: "what went wrong" }
   const ctrl = new AbortController();
   // A full WASP catalogue can exceed 47 MB decoded. Unlike small API responses,
   // allow the public route time to transfer AND parse the complete JSON body.
@@ -535,7 +518,27 @@ async function getJson(url, fresh=false) { // { data } or { fail: "what went wro
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(url, { signal: ctrl.signal, ...(fresh?{cache:"no-store"}:{}) });
-    const j = await r.json().catch(() => undefined);
+    if(onPhase)onPhase('HTTP '+r.status+' · receiving response');
+    // Observe decoded network bytes without cloning a 40+ MB catalogue or
+    // buffering it twice. Only the initial, required songs request is traced.
+    // Response.json() is still responsible for decoding the final JSON.
+    let parsedResponse=r;
+    if(onPhase&&fullCatalogue&&r.ok&&r.body?.pipeThrough&&typeof TransformStream==='function'){
+      let received=0,lastNotice=0;
+      const stream=r.body.pipeThrough(new TransformStream({
+        transform(chunk,controller){
+          received+=chunk.byteLength||0;
+          if(Date.now()-lastNotice>=800){
+            lastNotice=Date.now();
+            onPhase('Streaming song catalogue · '+(received/1048576).toFixed(1)+' MB decoded');
+          }
+          controller.enqueue(chunk);
+        },
+        flush(){onPhase('Catalogue transfer complete · '+(received/1048576).toFixed(1)+' MB · parsing JSON');}
+      }));
+      parsedResponse=new Response(stream);
+    }else if(onPhase)onPhase('Reading '+(Number(r.headers.get('content-length'))/1048576||0).toFixed(1)+' MB response and parsing JSON');
+    const j = await parsedResponse.json().catch(() => undefined);
     if (!r.ok || j === undefined) return { fail: `${url} answered ${r.status}${j && j.error ? ": " + j.error : ""}` };
     return { data: j };
   } catch (e) {
@@ -743,9 +746,17 @@ async function load({background=false,force=false}={}) {
   const showRecentSpinner=background&&parse().a==='recent';
   if(showRecentSpinner)setRecentRefreshBusy(true);
   try {
-  // Local policy is bounded; a stalled policy endpoint cannot lock the splash.
-  await Promise.race([refreshDelists(),new Promise(resolve=>setTimeout(resolve,2500))]);
-  try {const r=await fetch("/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(r.ok)catalogueRevision=(await r.json()).revision||"";}catch{}
+  if(!background)window.__waspBoot?.status('Initial catalogue','Checking policy and catalogue revision');
+  // The policy endpoint is noncritical and bounded; it must not lock the splash.
+  if(!background)window.__waspBoot?.status('Delist policy','Reading server filters (max 2.5s)');
+  let policyCompleted=false;
+  await Promise.race([
+    Promise.resolve().then(()=>refreshDelists()).then(()=>{policyCompleted=true;}).catch(()=>{}),
+    new Promise(resolve=>setTimeout(resolve,2500))
+  ]);
+  if(!background)window.__waspBoot?.end('Delist policy',policyCompleted?'OK':'WARN',policyCompleted?'Policy checked':'Time limit reached; continuing');
+  if(!background)window.__waspBoot?.status('Catalogue revision','GET /api/catalog-version');
+  try {const r=await fetch("/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(r.ok){catalogueRevision=(await r.json()).revision||"";if(!background)window.__waspBoot?.end('Catalogue revision','OK','Revision received');}else if(!background)window.__waspBoot?.end('Catalogue revision','WARN','HTTP '+r.status);}catch(e){if(!background)window.__waspBoot?.end('Catalogue revision','WARN',e?.name==='TimeoutError'?'Timed out':'Unavailable');}
 
   const steps = [
     ["/api/tracks", "Songs"],
@@ -760,30 +771,46 @@ async function load({background=false,force=false}={}) {
   });
   if(!background)paintBoot(6, bootStages.current);
   const results = await Promise.all(steps.map(async ([url, label]) => {
+    const began=Date.now();
+    if(!background)window.__waspBoot?.status(label,'GET '+url);
     try {
       const resolved=["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url;
       const target=force&&["/api/tracks","/api/playlists"].includes(url)
         ?resolved+(resolved.includes('?')?'&':'?')+'_refresh='+Date.now():resolved;
-      return await getJson(target,force);
+      const result=await getJson(target,force,!background?(phase)=>window.__waspBoot?.status(label,phase):null);
+      if(!background){
+        const count=Array.isArray(result.data)?' · '+result.data.length.toLocaleString()+' entries':'';
+        const status=result.fail?'ERROR':'OK';
+        window.__waspBoot?.end(label,status,result.fail?'Request failed: '+String(result.fail).replace(/\?.*?(?=\s|$)/g,'').slice(0,115):'Received'+count+' · '+((Date.now()-began)/1000).toFixed(1)+'s');
+      }
+      return result;
     } finally {
       bootStages.complete(label);
     }
   }));
   const [t, p, s, en] = results;
+  // The catalogue and server playlists are required for an actually usable
+  // library. A backend error must not be misrepresented as "ready / 0 songs".
+  if(!background&&(t.fail||!Array.isArray(t.data)||p.fail||!Array.isArray(p.data))){
+    throw new Error(t.fail||p.fail||'Required catalogue endpoint returned invalid JSON');
+  }
   if(background && (t.fail||!Array.isArray(t.data)))throw new Error(t.fail||'Song catalogue refresh unavailable');
   entity = { artist: (en.data && en.data.artist) || {}, album: (en.data && en.data.album) || {}, playlist: (en.data && en.data.playlist) || {} };
   ratedPlaylistCache = arr(en.data?.playlist_meta);
   tracks = arr(t.data); playlists = arr(p.data);
   // Read-only virtual album links from reviewed HIVE reconstructions. Original
   // peer recordings retain their source, remote ID, and underlying audio.
-  try{const r=await fetch('/api/recreated-album-tracks',{cache:'no-store'});
+  if(!background)window.__waspBoot?.status('Album links','GET /api/recreated-album-tracks (optional)');
+  try{const r=await fetch('/api/recreated-album-tracks',{cache:'no-store',signal:AbortSignal.timeout(6500)});
     if(r.ok){const additional=arr(await r.json());for(const item of additional){
       if(!item?.origin||!item.remote_id||!item.album)continue;
       const virtualId=item.origin+'|'+item.remote_id+'|recreated|'+item.album;
       if(!tracks.some(t=>t.id===virtualId))tracks.push({...item,id:virtualId,remote_id:item.remote_id,virtual_album:true});
     }}
-  }catch{}
-  try {const r=await fetch(catalogueURL("/api/user-playlists"),{signal:AbortSignal.timeout(4500)});if(r.ok)userPublicPlaylists=arr(await r.json());}catch{}
+    if(!background)window.__waspBoot?.end('Album links',r.ok?'OK':'WARN','HTTP '+r.status);
+  }catch(e){if(!background)window.__waspBoot?.end('Album links','WARN',e?.name==='TimeoutError'?'Timed out after 6.5s':'Optional album links unavailable');}
+  if(!background)window.__waspBoot?.status('Public playlists','GET /api/user-playlists (optional)');
+  try {const r=await fetch(catalogueURL("/api/user-playlists"),{signal:AbortSignal.timeout(4500)});if(r.ok)userPublicPlaylists=arr(await r.json());if(!background)window.__waspBoot?.end('Public playlists',r.ok?'OK':'WARN','HTTP '+r.status);}catch(e){if(!background)window.__waspBoot?.end('Public playlists','WARN',e?.name==='TimeoutError'?'Timed out after 4.5s':'Unavailable');}
   peerPlaylists=[];
   loadError = t.fail || p.fail || (t.data && !Array.isArray(t.data) ? "/api/tracks returned something unexpected" : "");
   if (s.data && typeof s.data.name === "string") { site = { ...s.data, ad: s.data.ad || { enabled: false, html: "", height: 340 } }; store.set("site", site); applySite(); }
@@ -806,13 +833,16 @@ async function load({background=false,force=false}={}) {
       loadPeerListeningCounts(peers,remote)
     ]);
   }else{
+    window.__waspBoot?.status('Peer snapshots','Reading cached HIVE peers (max 1.8s)');
     const [peers]=await Promise.all([
       readPeerRegistry(1800),readPeerSnapshots(1800)
     ]);
     remote=cachedPeerTracks(peers,peerSnapshots);
     peerTrackLookup=new Map(remote.map(item=>[item.id,item]));
     await loadPeerPlaylists(peers,{cacheOnly:true});
+    window.__waspBoot?.end('Peer snapshots','OK',peers.length+' peers · '+remote.length+' cached tracks');
   }
+  if(!background)window.__waspBoot?.status('Music index','Merging tracks and preparing player lookup');
   if (remote.length) tracks = dedupeCatalogue(tracks.concat(remote));
   else tracks = dedupeCatalogue(tracks);
   byId = Object.fromEntries(tracks.map((x) => [x.id, x]));
@@ -836,25 +866,34 @@ async function load({background=false,force=false}={}) {
     }
   }
 
+  if(!background)window.__waspBoot?.status('User peer tracks','GET /api/user/peer-tracks (optional)');
   try {
-    const r=await fetch("/api/user/peer-tracks");
+    const r=await fetch("/api/user/peer-tracks",{signal:AbortSignal.timeout(5500)});
     if(r.ok)for(const t of await r.json())if(!byId[t.id])byId[t.id]={...t,remote_id:t.remote_id,origin:t.origin,artists:[t.artist],cover_url:t.cover_url};
-  } catch {}
+    if(!background)window.__waspBoot?.end('User peer tracks',r.ok?'OK':'WARN','HTTP '+r.status);
+  } catch(e) {if(!background)window.__waspBoot?.end('User peer tracks','WARN',e?.name==='TimeoutError'?'Timed out after 5.5s':'Optional peer track list unavailable');}
   applyDelists();
   invalidateArtistIndex();reactableAlbumCache=null;
   restorePlaybackQueue(); // leaves the current playing queue intact
-  if(!background){initialCatalogueFinished=true;paintBoot(100, "Songs, artists and playlists");}
-  render(); // only the current browse content is replaced, never #audio or player controls
+  if(!background){
+    window.__waspBoot?.end('Music index','OK',tracks.length.toLocaleString()+' playable entries indexed');
+    window.__waspBoot?.status('Rendering player','Building the initial page and its navigation');
+    initialCatalogueFinished=true;
+    paintBoot(100, "Songs, artists and playlists");
+  }
+  render(); // only current browse content is replaced, never #audio or player controls
   if(!artistMergeFetched)void refreshArtistMergeMap();
-  if(!background){hideBoot();schedulePostBootPeerRefresh();}
+  if(!background){window.__waspBoot?.end('Rendering player','OK','View rendered');window.__waspBoot?.end('Initial catalogue','OK','Initial requests completed');window.__waspBoot?.ready();hideBoot();schedulePostBootPeerRefresh();}
   return true;
   } catch (e) {
     if(!background){
-      initialCatalogueFinished=true;
       loadError = (e && e.message) || String(e);
+      console.error('WASP initial catalogue unavailable:',loadError);
       const el = $("#list");
-      if (el) el.innerHTML = errorBox("This page couldn't be shown.", loadError);
-      hideBoot();
+      if (el) el.innerHTML = errorBox("The initial library could not be loaded.", loadError);
+      window.__waspBoot?.error('Initial catalogue',loadError);
+      const state=document.getElementById('bootWhat');if(state)state.textContent='The library is not ready. Copy the diagnostic report or retry.';
+      // Keep the trace visible. Do not show an unfinished browse page.
     } else console.warn('WASP background catalogue refresh failed:',(e&&e.message)||String(e));
     return false;
   } finally {loadingCatalogue=false;if(showRecentSpinner)setRecentRefreshBusy(false);}
@@ -1157,14 +1196,9 @@ async function paintSpotifyImportStatus(playlistId){
 
 let lastBrowseHash = location.hash && !/^#settings(?:\/|$)/.test(location.hash) ? location.hash : "#home";
 function render() {
-  // Navigation should stay usable during a slow initial /api/tracks response,
-  // but must never mistake an incomplete catalogue for an empty library.
-  if(loadingCatalogue && !initialCatalogueFinished && !['profile','user'].includes(parse().a)){
-    const {a,arg}=parse();
-    renderNav(a||'home');renderSub(a,arg);
-    $('#list').innerHTML='<section class="empty" id="catalogueLoadingShell" role="status"><h2>Loading the music library…</h2><p>Cataloguing songs in the background. Your session remains available.</p></section>';
-    return;
-  }
+  // The full-screen boot trace owns initial loading. Do not reveal a
+  // partially populated page beneath it when profile/auth state changes.
+  if(loadingCatalogue && !initialCatalogueFinished)return;
   // Legacy thumbs-up and thumbs-down bookmarks now show star-vote rankings.
   if(["likes","dislikes"].includes(parse().a)){location.hash="#stars";return;}
   // Old #settings bookmarks are routed to the in-page profile without a reload.
@@ -4350,7 +4384,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.4a').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.5').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
