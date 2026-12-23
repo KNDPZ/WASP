@@ -321,3 +321,8 @@ The browser script requires its test dependencies and environment; automated fix
     <img src="assets/buymeacoffee/black-button.png" alt="Buy me a coffee" width="148">
   </a>
 </div>
+
+## Archived releases and maintenance files
+
+- [Release history](docs/releases/README.md)
+- [Historical maintenance archive](docs/archive/README.md)
