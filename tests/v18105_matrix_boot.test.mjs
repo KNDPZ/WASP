@@ -31,8 +31,8 @@ function traceEnvironment(){
   return {trace:ctx.window.__waspBoot,nodes,ctx};
 }
 
-test('v18.10.5b version, live boot log and copy/retry UI are part of the main HTML',()=>{
-  assert.equal(pkg.version,'18.10.5b');
+test('v18.10.5c version, live boot log and copy/retry UI are part of the main HTML',()=>{
+  assert.equal(pkg.version,'18.10.5c');
   assert.equal(pkg.waspVersion,pkg.version);
   assert.match(html,/id="bootEvents"/);
   assert.match(html,/id="bootElapsed"/);

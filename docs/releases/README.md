@@ -1,12 +1,11 @@
 # WASP release documentation
 
-Release notes and historical GitHub upload instructions are
-organized by version. The WASP application runs from the root
-source and configuration files; these archived notes are not
-required at runtime.
+Release notes and historical GitHub upload instructions are grouped by version.
 
 | Version | Release notes | Upload instructions |
 | --- | --- | --- |
+| v18.10.5c | [Notes](v18.10.5c/V18-10-5C-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.5c/V18-10-5C-GITHUB-UPLOAD-INSTRUCTIONS.md) |
+| v18.10.5b | [Notes](v18.10.5b/V18-10-5B-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.5b/V18-10-5B-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.10.5a | [Notes](v18.10.5a/V18-10-5A-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.5a/V18-10-5A-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.10.4a | [Notes](v18.10.4a/V18-10-4A-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.4a/V18-10-4A-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.10.4 | [Notes](v18.10.4/V18-10-4-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.4/V18-10-4-GITHUB-UPLOAD-INSTRUCTIONS.md) |
@@ -21,5 +20,6 @@ required at runtime.
 | v18.9.8b | [Notes](v18.9.8b/V18-9-8B-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.9.8b/V18-9-8B-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.9.8a | [Notes](v18.9.8a/V18-9-8A-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.9.8a/V18-9-8A-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.9.8 | [Notes](v18.9.8/V18-9-8-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.9.8/V18-9-8-GITHUB-UPLOAD-INSTRUCTIONS.md) |
+| v18.9.7e | [Notes](v18.9.7e/V18-9-7E-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.9.7e/V18-9-7E-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.9.7d | [Notes](v18.9.7d/V18-9-7D-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.9.7d/V18-9-7D-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.9.6 | [Notes](v18.9.6/V18-9-6-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.9.6/V18-9-6-GITHUB-UPLOAD-INSTRUCTIONS.md) |

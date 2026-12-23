@@ -1,13 +1,13 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.5b";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.5c";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.5b';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.5b';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.5b";
+import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.5c';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.5c';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.5c";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -959,6 +959,15 @@ function parse() {
   const raw = location.hash.slice(1) || "home", i = raw.indexOf("/");
   return { a: i < 0 ? raw : raw.slice(0, i), arg: i < 0 ? "" : raw.slice(i + 1) };
 }
+// Public member discovery stays available to guests; owner/account routes do not.
+function isGuestPublicProfileRoute(route){
+  if(route.a!=='profile')return false;
+  const section=dec(route.arg||'');
+  return section==='discover'||/^[0-9a-f-]{36}$/i.test(section);
+}
+function requiresAccountSession(route){
+  return route.a==='user'||route.a==='userplaylist'||(route.a==='profile'&&!isGuestPublicProfileRoute(route));
+}
 // Left menu is only the main sections. Sub tabs live in the sticky bar under search.
 function updatePublishNoticeBadges(){
   const visible=!!(currentAccount?.authenticated&&currentAccount?.role==='user'&&currentAccount.publish_notice);
@@ -980,7 +989,9 @@ function updatePublishNoticeBadges(){
 let lastNavMarkup = null;
 function renderNav(tab) {
   const entries=mobileNavMedia.matches?[['home','Home'],...Object.entries(TABS)]:Object.entries(TABS);
-  const markup = entries.filter(([k]) => k !== "user" || currentAccount?.authenticated).map(([k, v]) =>
+  // Guests can view public profiles from playlist owners / Find Users without
+  // being shown a personal Profile entry in the desktop or mobile sidebar.
+  const markup = entries.filter(([k]) => !['user','profile'].includes(k) || currentAccount?.authenticated).map(([k, v]) =>
     `<a class="nav-item" href="#${k}" aria-label="${esc(v)}" data-label="${esc(v)}"${(k === tab || (k === "home" && tab === "")) ? ' aria-current="page"' : ""}><span class="nav-icon-frame" aria-hidden="true"><img class="nav-icon${["hearts","stars"].includes(k) ? " nav-icon-color" : ""}" src="${NAV_ICONS[k]}" alt=""></span><span class="nav-label">${esc(v)}</span></a>`).join("");
   if(markup!==lastNavMarkup){
     hideSidebarTooltip();
@@ -1205,6 +1216,19 @@ function render() {
   if(parse().a === 'settings'){
     const section=settingsTab(parse().arg||'bio');
     history.replaceState(history.state,'',location.pathname+location.search+'#profile'+(section==='bio'?'':'/'+section));
+  }
+  if(requiresAccountSession(parse())){
+    // Avoid treating the initial unknown session as logged out. The first
+    // /api/me response will finish the route check, without reloading audio.
+    if(!accountStateReady){
+      renderNav('');renderSub('',null);noView();
+      $('#list').innerHTML='<p class="muted">Checking account session…</p>';
+      return;
+    }
+    if(!currentAccount?.authenticated){
+      if(location.hash!=='#home')location.hash='#home';
+      return;
+    }
   }
   try { renderPage(); }
   catch (e) { console.error(e); $("#list").innerHTML = errorBox("This page couldn't be shown.", String((e && e.message) || e)); noView(); }
@@ -4194,7 +4218,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
 
 
 // User playlists, including remote tracks. All actions are explicitly initiated by the signed-in user.
-let currentAccount=null;
+let currentAccount=null,accountStateReady=false;
 // The signed-in avatar uses WASP's own protected profile API. It is fetched
 // only when the account changes or its picture changes, never on each 30s poll.
 let headerAvatarOwner='',headerAvatarURL='',headerAvatarRequest=0;
@@ -4243,9 +4267,11 @@ function syncAccountMenuRoute(){
   });
 }
 async function refreshAccount(){
-  const beforeAuth=Boolean(currentAccount?.authenticated);
-  try {const r=await fetch("/api/me");currentAccount=await r.json();}catch{currentAccount=null;}
-  if(beforeAuth!==Boolean(currentAccount?.authenticated)){
+  const beforeAuth=Boolean(currentAccount?.authenticated),wasReady=accountStateReady;
+  try {const r=await fetch("/api/me");currentAccount=r.ok?await r.json():null;}catch{currentAccount=null;}
+  accountStateReady=true;
+  const nowAuth=Boolean(currentAccount?.authenticated);
+  if(beforeAuth!==nowAuth){
     const {a}=parse();
     renderNav(a==='home'?'':a==='artist'||a==='similar'?'artists':a==='playlist'?'playlists':a==='album'?'recent':a);
   }
@@ -4261,6 +4287,12 @@ async function refreshAccount(){
   // Keep + visible to guests; it opens a themed sign-in requirement dialog.
   $("#playlistAdd").hidden = false;
   document.querySelectorAll(".album-add").forEach(b=>b.hidden=false);
+  // Directly entered private URLs, or an expired session, never retain the
+  // account workspace. Public user discovery keeps working without login.
+  if(requiresAccountSession(parse())){
+    if(!nowAuth){if(location.hash!=='#home')location.hash='#home';}
+    else if(!wasReady||beforeAuth!==nowAuth)render();
+  }else if(beforeAuth!==nowAuth&&parse().a==='profile')render();
 }
 const postJSON=(url,body,method="POST")=>fetch(url,{method,headers:{"content-type":"application/json"},body:JSON.stringify(body)});
 
@@ -4384,7 +4416,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.5b').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.5c').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -4419,8 +4451,16 @@ async function renderAccountSettingsSection(which="account"){
     const me=await res.json();
     if(token!==accountSettingsTabToken || !root.isConnected||parse().a!=="profile")return;
     if(!me.authenticated){
-      root.querySelector('[data-settings-tab="playlists"]')?.remove();
+      root.querySelectorAll('[data-settings-tab]').forEach(tab=>{
+        if(tab.dataset.settingsTab!=='discover')tab.remove();
+      });
       root.querySelector('[data-profile-logout]')?.remove();
+      // A session may have expired between route navigation and the API check.
+      // All nonpublic account sections go back Home, never to a login-style Bio.
+      if(which!=='discover'){
+        if(location.hash!=='#home')location.hash='#home';
+        return;
+      }
     }
     // User discovery is public: guests and administrators may browse members.
     // Only editing their own Bio or account security settings requires sign-in.
@@ -4585,6 +4625,13 @@ async function renderProfileWorkspace(section='bio',memberId=''){
     if(seq!==accountSettingsOpenToken||parse().a!=='profile')return;
     mount.replaceChildren(accountSettingsTemplate.cloneNode(true));
     const shell=mount.querySelector('#accountSettingsLayout');
+    if(!currentAccount?.authenticated){
+      // Don't flash private tabs while the guest directory is being fetched.
+      shell.querySelectorAll('[data-settings-tab]').forEach(tab=>{
+        if(tab.dataset.settingsTab!=='discover')tab.remove();
+      });
+      shell.querySelector('[data-profile-logout]')?.remove();
+    }
     shell.querySelector('[data-profile-logout]')?.addEventListener('click',()=>void logOutWithoutReload());
     // User playlists are managed at #user/private; no popup and no reload.
     shell.querySelectorAll('[data-settings-tab]').forEach(link=>{

@@ -2421,3 +2421,15 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 .account-menu .account-drop{width:min(242px,calc(100vw - 16px));min-width:0;gap:4px;padding:7px;border-radius:11px;max-height:calc(100dvh - 90px)}
 .account-menu .account-drop a,.account-menu .account-drop button{font-size:12px;min-height:38px;padding:8px 11px;line-height:1.2;border-radius:8px}
 @media(max-width:760px){.app .stick .account-menu #gear{padding:3px 5px;min-height:36px;min-width:36px;gap:4px;max-width:34vw}.app .stick .account-menu .whoami{max-width:calc(34vw - 43px);font-size:11px}.app .stick .account-menu #gear .account-avatar{width:26px;height:26px;flex-basis:26px}.account-menu .account-drop a,.account-menu .account-drop button{min-height:42px}}
+
+/* v18.10.5c: mobile/narrow-window search takes the space LEFT by the username.
+   The previous #q width:0 !important collapsed its input inside its flex host. */
+@media(max-width:760px){
+  .app .stick .top{display:flex;flex-wrap:nowrap;min-width:0;gap:7px}
+  .app .stick .artist-search-host{flex:1 1 0;min-width:clamp(72px,28vw,140px);max-width:none;width:auto}
+  .app .stick .artist-search-host>#q{display:block;box-sizing:border-box;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow:hidden;text-overflow:ellipsis}
+  .app .stick .account-menu{flex:0 1 auto;min-width:0;max-width:38vw;margin-left:0!important}
+  .app .stick .account-menu #gear{box-sizing:border-box;max-width:100%;min-width:0;overflow:hidden}
+  .app .stick .account-menu #gear .whoami{min-width:0;max-width:calc(38vw - 46px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app .stick .account-menu #gear .account-avatar{flex-shrink:0}
+}
