@@ -1,20 +1,20 @@
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.0.0';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.0.1';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.0.0";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.0.1";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.0.0';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.0.0';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.0.0";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.0.1';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.0.1';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.0.1";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -4433,7 +4433,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.0.0').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.0.1').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

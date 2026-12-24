@@ -30,8 +30,8 @@ test('boot log remains scrollable without a visible scrollbar',()=>{
   assert.match(css,/\.boot-events::-webkit-scrollbar\{width:0;height:0;display:none\}/);
 });
 test('version metadata and asset references align',()=>{
-  assert.equal(pkg.version,'19.0.0');
-  assert.equal(pkg.waspVersion,'19.0.0');
-  assert.match(html,/\/style\.css\?v=19\.0\.0/);
-  assert.match(html,/WASP v19\.0\.0 — Performance Baseline & Safety Switches/);
+  assert.equal(pkg.version,'19.0.1');
+  assert.equal(pkg.waspVersion,'19.0.1');
+  assert.match(html,/\/style\.css\?v=19\.0\.1/);
+  assert.match(html,/WASP v19\.0\.1 — Additive Paginated Catalogue APIs/);
 });

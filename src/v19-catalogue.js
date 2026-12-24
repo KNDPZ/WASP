@@ -1,0 +1,163 @@
+// WASP v19.0.1: opt-in, read-only query contracts. No changes to /api/tracks.
+// Grouping remains a shadow API until v19.0.2 adds measured indexes.
+import {hiddenByDelist,markDelisted} from './delists.js';
+
+const PREFIX='/api/v19/';
+const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,artists:25,albums:25});
+const textEncoder=new TextEncoder();
+const textDecoder=new TextDecoder('utf-8',{fatal:true});
+const error=(status,message,extra={})=>response({error:message,...extra},status);
+const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{
+  'content-type':'application/json; charset=utf-8','cache-control':'private, no-store',
+  'x-content-type-options':'nosniff'
+}});
+const encoded=value=>btoa(Array.from(textEncoder.encode(value),c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const decoded=value=>textDecoder.decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-value.length%4)%4)),c=>c.charCodeAt(0)));
+const normalized=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en').trim();
+export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','artists','albums','capabilities']);
+
+export function v19PageLimit(raw,kind){
+  if(raw===null)return kind==='bootstrap'?12:Math.min(25,PAGE_LIMITS[kind]||25);
+  if(!/^[1-9]\d{0,2}$/.test(raw))throw new RangeError('Invalid page limit');
+  const limit=Number(raw),maximum=PAGE_LIMITS[kind]||25;
+  if(limit>maximum)throw new RangeError('Page limit exceeds '+maximum);
+  return limit;
+}
+export function encodeV19Cursor({kind,revision,policy,after}){
+  return encoded(JSON.stringify({v:1,k:kind,r:revision,p:policy,a:after}));
+}
+export function decodeV19Cursor(raw,{kind,revision,policy}){
+  if(!raw)return null;
+  if(raw.length>1600 || !/^[A-Za-z0-9_-]+$/.test(raw))throw new RangeError('Invalid cursor');
+  let value;
+  try{value=JSON.parse(decoded(raw));}catch{throw new RangeError('Invalid cursor');}
+  if(value?.v!==1||value.k!==kind||typeof value.r!=='string'||typeof value.p!=='string'||
+     !Array.isArray(value.a)||value.a.length<1||value.a.length>2||
+     value.a.some(x=>typeof x!=='string'&&(!Number.isSafeInteger(x)||x<0))||
+     value.a.some(x=>typeof x==='string'&&x.length>300))throw new RangeError('Invalid cursor');
+  const numericPage=kind==='tracks'||kind==='playlists';
+  const typesMatch=numericPage
+    ? value.a.length===2&&Number.isSafeInteger(value.a[0])&&value.a[0]>=0&&typeof value.a[1]==='string'&&!!value.a[1]
+    : kind==='artists'
+      ? value.a.length===1&&typeof value.a[0]==='string'
+      : value.a.length===2&&value.a.every(x=>typeof x==='string');
+  if(!typesMatch)throw new RangeError('Invalid cursor');
+  if(value.r!==revision||value.p!==policy)throw new Error('CATALOG_CHANGED');
+  return value.a;
+}
+export async function policyFingerprint(policy){
+  // The token never exposes rule names or credentials. It changes on visibility edits.
+  const input=JSON.stringify((policy.rules||[]).map(r=>[r.kind,r.key_artist,r.key_title,Number(r.hide_search)||0]));
+  const bits=await crypto.subtle.digest('SHA-256',textEncoder.encode(input));
+  return [...new Uint8Array(bits)].map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,24);
+}
+
+function projectTrack(row,policy){
+  let artists;
+  try{artists=Array.isArray(row.artists)?row.artists:JSON.parse(row.artists||'null');}catch{}
+  if(!Array.isArray(artists)||!artists.length)artists=[row.artist||'Unknown Artist'];
+  const track={...row,artists};
+  return hiddenByDelist(track,policy)?null:markDelisted(track,policy);
+}
+const trackColumns='id,title,artist,artists,album,track_no,duration,plays,created_at';
+async function tracksPage(DB,{limit,after,policy}){
+  const sql=`SELECT ${trackColumns} FROM tracks
+    ${after?'WHERE created_at < ? OR (created_at = ? AND id < ?)':''}
+    ORDER BY created_at DESC,id DESC LIMIT ?`;
+  const args=after?[after[0],after[0],after[1],limit+1]:[limit+1];
+  const rows=(await DB.prepare(sql).bind(...args).all()).results||[];
+  // Advance by fetched rows, not visible ones. A page containing only hidden
+  // tracks must not loop forever or reveal hidden metadata in the cursor.
+  const hasMore=rows.length>limit,scan=rows.slice(0,limit);
+  const items=scan.map(row=>projectTrack(row,policy)).filter(Boolean);
+  const last=scan.at(-1);
+  return {items,hasMore,after:hasMore&&last?[Number(last.created_at),String(last.id)]:null};
+}
+async function playlistsPage(DB,{limit,after}){
+  const sql=`SELECT p.id,p.name,p.created_at,COALESCE(p.cover_v,0) AS cover_v,
+     (SELECT COUNT(*) FROM playlist_tracks l WHERE l.playlist_id=p.id) AS track_count
+     FROM playlists p ${after?'WHERE p.created_at < ? OR (p.created_at = ? AND p.id < ?)':''}
+     ORDER BY p.created_at DESC,p.id DESC LIMIT ?`;
+  const args=after?[after[0],after[0],after[1],limit+1]:[limit+1];
+  const rows=(await DB.prepare(sql).bind(...args).all()).results||[];
+  const scan=rows.slice(0,limit),last=scan.at(-1),hasMore=rows.length>limit;
+  return {items:scan,hasMore,after:hasMore&&last?[Number(last.created_at),String(last.id)]:null};
+}
+// Grouped browsing is intentionally shadow-only until v19.0.2 indexes are ready.
+// Both queries return at most 26 groups. They scan the existing catalogue and
+// must not be enabled on production against huge datasets yet.
+async function groupsPage(DB,{kind,limit,after,policy}){
+  const albums=kind==='albums';
+  const key1='LOWER(TRIM(t.artist))',key2='LOWER(TRIM(t.album))';
+  const where=after ? (albums?
+    `WHERE (${key1}>? OR (${key1}=? AND ${key2}>?))`:`WHERE ${key1}>?`) : '';
+  const args=after?(albums?[after[0],after[0],after[1]]:[after[0]]):[];
+  const sql=albums?`SELECT MIN(t.artist) AS artist, MIN(t.album) AS album,
+       ${key1} AS ka,${key2} AS kb,COUNT(*) AS track_count
+       FROM tracks t ${where} GROUP BY ${key1},${key2} ORDER BY ka,kb LIMIT ?`
+    :`SELECT MIN(t.artist) AS artist,${key1} AS ka,COUNT(*) AS track_count
+       FROM tracks t ${where} GROUP BY ${key1} ORDER BY ka LIMIT ?`;
+  const rows=(await DB.prepare(sql).bind(...args,limit+1).all()).results||[];
+  const scan=rows.slice(0,limit),hasMore=rows.length>limit,last=scan.at(-1);
+  // A hidden song/artist must not be leaked as a discovered artist/album.
+  // Verify whether each returned group has a non-hidden member. Limit work to
+  // 128 candidate tracks; fail closed for groups with no visible proof.
+  const hasHidden=policy.rules?.some(r=>Number(r.hide_search));
+  const items=[];
+  for(const row of scan){
+    if(hasHidden){
+      const check=albums?
+        `SELECT title,artist,artists FROM tracks WHERE LOWER(TRIM(artist))=? AND LOWER(TRIM(album))=? ORDER BY id LIMIT 128`:
+        `SELECT title,artist,artists FROM tracks WHERE LOWER(TRIM(artist))=? ORDER BY id LIMIT 128`;
+      const inputs=albums?[row.ka,row.kb]:[row.ka];
+      const candidates=(await DB.prepare(check).bind(...inputs).all()).results||[];
+      if(!candidates.some(t=>!hiddenByDelist(t,policy))){
+        // Do not guess whether a large group is hidden when the bounded policy
+        // verification reaches its cap. Stop safely; v19.0.2 will index this.
+        if(candidates.length===128)throw new Error('GROUP_POLICY_UNVERIFIED');
+        continue;
+      }
+    }
+    const id=albums?'album:'+encoded(row.ka+'\u0000'+row.kb):'artist:'+encoded(row.ka);
+    items.push(albums?
+      {id,artist:row.artist,album:row.album,track_count:hasHidden?null:Number(row.track_count)}:
+      {id,name:row.artist,track_count:hasHidden?null:Number(row.track_count)});
+  }
+  return {items,hasMore,after:hasMore&&last?(albums?[last.ka,last.kb]:[last.ka]):null};
+}
+
+// call after the main Worker has already initialized the existing database;
+// this module creates no schema and cannot trigger scanning.
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision}={}){
+  const kind=url.pathname.slice(PREFIX.length);
+  if(!v19Resources.includes(kind))return error(404,'Not found');
+  if(kind==='capabilities')return response({version:1,shadow:true,clientDefault:'legacy',
+    resources:{bootstrap:true,tracks:true,playlists:true,artists:true,albums:true},
+    search:{available:false,plannedFor:'19.1.0'},pagination:'keyset',maxPageSizes:PAGE_LIMITS});
+  if(url.searchParams.has('offset')||url.searchParams.has('sort')||url.searchParams.has('filter'))
+    return error(400,'Unsupported pagination parameter');
+  let limit;
+  try{limit=v19PageLimit(url.searchParams.get('limit'),kind);}catch(e){return error(400,e.message);}
+  const policy=await readPolicy(DB);
+  const [rev,policyToken]=await Promise.all([revision(DB),policyFingerprint(policy)]);
+  let after;
+  try{after=decodeV19Cursor(url.searchParams.get('cursor'),{kind,revision:rev,policy:policyToken});}
+  catch(e){return e.message==='CATALOG_CHANGED'?error(409,'Catalogue or delist policy changed; restart pagination',{reset:true}):error(400,'Invalid cursor');}
+  if(kind==='bootstrap'&&url.searchParams.has('cursor'))return error(400,'Bootstrap does not accept a cursor');
+  if(kind==='bootstrap'){
+    const [tracks,playlists]=await Promise.all([
+      tracksPage(DB,{limit,after:null,policy}),
+      playlistsPage(DB,{limit:8,after:null})
+    ]);
+    return response({version:1,revision:rev,policy:policyToken,
+      tracks:tracks.items,playlists:playlists.items,
+      moreTracks:tracks.hasMore,morePlaylists:playlists.hasMore,
+      fullCatalogueLoaded:false,searchReady:false});
+  }
+  const page=kind==='tracks'?await tracksPage(DB,{limit,after,policy}):
+    kind==='playlists'?await playlistsPage(DB,{limit,after}):
+    await groupsPage(DB,{kind,limit,after,policy});
+  return response({version:1,resource:kind,revision:rev,policy:policyToken,
+    items:page.items,limit,hasMore:page.hasMore,
+    nextCursor:page.after?encodeV19Cursor({kind,revision:rev,policy:policyToken,after:page.after}):null});
+}

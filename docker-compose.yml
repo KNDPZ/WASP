@@ -53,6 +53,8 @@ services:
       WASP_V19_FORCE_LEGACY: ${WASP_V19_FORCE_LEGACY:-1}
       # Optional server-timing headers on fixed public startup APIs; no logging.
       WASP_V19_PERF_ENABLED: ${WASP_V19_PERF_ENABLED:-0}
+      # v19.0.1 shadow query endpoints. OFF until isolated performance/DB tests pass.
+      WASP_V19_QUERY_APIS: ${WASP_V19_QUERY_APIS:-0}
       # Optional fine-grained GitHub PAT with read-only access for a private Test repository.
       GITHUB_UPDATES_TOKEN: ${GITHUB_UPDATES_TOKEN:-}
       # Optional explicitly authorized PC metadata feed (set as deployment secrets).

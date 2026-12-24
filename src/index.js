@@ -1,5 +1,6 @@
 import {recordUserListen} from './social-listening.js';
-import {v19Configuration,v19ServerTiming,V19_TIMED_ENDPOINTS} from './v19-performance.js';
+import {v19Configuration,v19FeatureEnabled,v19ServerTiming,V19_TIMED_ENDPOINTS} from './v19-performance.js';
+import {v19CatalogueResponse} from './v19-catalogue.js';
 import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
 import {socialApi,socialAvatar,ensureSocialSchema} from './social-profiles.js';
 import {validateExactOrder,playlistRanks} from './playlist-reorder.mjs';
@@ -34,8 +35,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.0.0";
-const BUILD_LABEL = "Performance Baseline & Safety Switches";
+const BUILD_VERSION = "19.0.1";
+const BUILD_LABEL = "Additive Paginated Catalogue APIs";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2772,6 +2773,20 @@ async function api(req, env, url, ctx) {
     });
     if(cache&&cacheSeconds){const job=cache.put(cacheKey,response.clone()).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
     return response;
+  }
+  // v19.0.1: Shadow-only, read-only catalogue APIs. Legacy browser, mobile and
+  // HIVE clients never call these routes. Disabled by default even when v19.0.0
+  // performance instrumentation is enabled.
+  if(path.startsWith('/api/v19/') && m==='GET'){
+    if(!v19FeatureEnabled(env,'QUERY_APIS',['QUERY_APIS']))
+      return json({error:'Experimental v19 query APIs are disabled'},404,{'cache-control':'no-store'});
+    try{return await v19CatalogueResponse(url,DB,{readPolicy:readDelists,revision:catalogueVersion});}
+    catch(error){
+      // Never expose database SQL, delist contents or origin credentials.
+      return json({error:error?.message==='GROUP_POLICY_UNVERIFIED'
+        ? 'Policy verification requires an indexed catalogue (v19.0.2)'
+        : 'Experimental catalogue temporarily unavailable'},503,{'cache-control':'no-store'});
+    }
   }
   // ---------- public ----------
   if(path==="/api/catalog-version" && m==="GET") {

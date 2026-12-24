@@ -4,6 +4,7 @@ Release notes and historical GitHub upload instructions are grouped by version.
 
 | Version | Release notes | Upload instructions |
 | --- | --- | --- |
+| v19.0.1 | [Notes](v19.0.1/V19-0-1-GITHUB-RELEASE-NOTES.md) | [Instructions](v19.0.1/V19-0-1-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v19.0.0 | [Notes](v19.0.0/V19-0-0-GITHUB-RELEASE-NOTES.md) | [Instructions](v19.0.0/V19-0-0-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.10.5c | [Notes](v18.10.5c/V18-10-5C-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.5c/V18-10-5C-GITHUB-UPLOAD-INSTRUCTIONS.md) |
 | v18.10.5b | [Notes](v18.10.5b/V18-10-5B-GITHUB-RELEASE-NOTES.md) | [Instructions](v18.10.5b/V18-10-5B-GITHUB-UPLOAD-INSTRUCTIONS.md) |

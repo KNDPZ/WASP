@@ -1,6 +1,6 @@
 // v19.0.0 safety foundation. Stateless and deliberately free of DB and I/O.
 // Future experimental code may only be entered through an explicit flag after
-// FORCE_LEGACY is disabled. None of those experimental paths ship in v19.0.0.
+// FORCE_LEGACY is disabled. Only additive, read-only query APIs ship in v19.0.1, disabled by default.
 export const V19_TIMED_ENDPOINTS = Object.freeze(new Set([
   '/api/catalog-version', '/api/tracks', '/api/playlists',
   '/api/site', '/api/entity-reactions'
@@ -10,8 +10,7 @@ const enabled = value => String(value ?? '').trim() === '1';
 const finiteDuration = value => Number.isFinite(value) ? Math.max(0, Math.min(value, 300000)) : 0;
 
 // Central kill switch for future v19 features. A feature must additionally be
-// declared as shipped by its release and opted in explicitly. In v19.0.0,
-// shippedFeatureNames is always empty: fail closed even on misconfiguration.
+// declared as shipped by its release and opted in explicitly. A feature remains disabled unless each call explicitly allowlists its shipped name.
 export function v19FeatureEnabled(env={},name='',shippedFeatureNames=[]) {
   const cfg=v19Configuration(env);
   return !cfg.forceLegacy && shippedFeatureNames.includes(name) &&
@@ -24,7 +23,7 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.0.0',
+    release: '19.0.1',
     mode: 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
     forceLegacy,
@@ -32,7 +31,8 @@ export function v19Configuration(env = {}) {
       fastHome: { available: false, enabled: false },
       indexedSearch: { available: false, enabled: false },
       progressiveBrowse: { available: false, enabled: false },
-      browserDeltaCache: { available: false, enabled: false }
+      browserDeltaCache: { available: false, enabled: false },
+      queryApis: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) }
     }
   };
 }

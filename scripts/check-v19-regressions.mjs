@@ -1,4 +1,4 @@
-// v19.0.0 release safety gate: run the entire native Node test suite and
+// v19 release safety gate: run the entire native Node test suite and
 // reject failures not present on the reviewed v18.10.5c baseline.
 // Legacy baseline failures remain visible and cannot be mistaken for success.
 import {spawnSync} from 'node:child_process';
@@ -16,7 +16,7 @@ const known=new Set(fixtures.knownFailureNames);
 const unexpected=failures.filter(x=>!known.has(x));
 const expectedFailures=failures.filter(x=>known.has(x));
 const result=Object.fromEntries([...output.matchAll(/^# (tests|pass|fail) (\d+)$/gm)].map(x=>[x[1],Number(x[2])]));
-console.log('WASP v19.0.0 test regression gate');
+console.log('WASP v19 test regression gate');
 console.log('Source baseline:',fixtures.baseline,'| expected known failures:',known.size);
 console.log('Tests:',result.tests??'unknown','passed:',result.pass??'unknown','failed:',result.fail??'unknown');
 console.log('Legacy failures still present:',expectedFailures.length);
