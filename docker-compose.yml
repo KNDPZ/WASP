@@ -49,6 +49,10 @@ services:
       METADATA_SETTINGS_KEY: ${METADATA_SETTINGS_KEY:-}
       # Optional Git SHA of the installed build for exact upstream comparisons.
       WASP_BUILD_SHA: ${WASP_BUILD_SHA:-}
+      # v19 safety defaults: full legacy catalogue remains the ONLY active path.
+      WASP_V19_FORCE_LEGACY: ${WASP_V19_FORCE_LEGACY:-1}
+      # Optional server-timing headers on fixed public startup APIs; no logging.
+      WASP_V19_PERF_ENABLED: ${WASP_V19_PERF_ENABLED:-0}
       # Optional fine-grained GitHub PAT with read-only access for a private Test repository.
       GITHUB_UPDATES_TOKEN: ${GITHUB_UPDATES_TOKEN:-}
       # Optional explicitly authorized PC metadata feed (set as deployment secrets).

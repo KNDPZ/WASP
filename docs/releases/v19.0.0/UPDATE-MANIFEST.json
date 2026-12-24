@@ -1,0 +1,142 @@
+{
+  "release": "WASP v19.0.0",
+  "baseline": "WASP v18.10.5c full-source ZIP",
+  "baseline_archive_sha256": "af0065676e6450ca899a571ed3179bb3308f72cad134f046483d5756db335991",
+  "changed_files": 22,
+  "removed_files": [],
+  "files": [
+    {
+      "path": ".github/workflows/wasp-v19-release-validation.yml",
+      "status": "added",
+      "bytes": 1427,
+      "sha256": "f216b091e4fa02e89d61efe5697ca0b3e63a21d16fc9cdff899d06e3bcd74eed"
+    },
+    {
+      "path": "docker-compose.yml",
+      "status": "updated",
+      "bytes": 5591,
+      "sha256": "991a5caf987e7d11b7d5f9fefac375b4f3d39231c84ee241e29542903250a672"
+    },
+    {
+      "path": "docker/start.sh",
+      "status": "updated",
+      "bytes": 1952,
+      "sha256": "f19eae0c1c7390bdfba514e38e646a343d2438e29c74f4af2eb2745f09904e00"
+    },
+    {
+      "path": "docs/V19-0-0-PERFORMANCE-BASELINE.md",
+      "status": "added",
+      "bytes": 566,
+      "sha256": "3ae4728c49f4c10e7fa3cd2e92bd1d1b8af3eb44ee8fe0fab0072970b229fbb2"
+    },
+    {
+      "path": "docs/releases/README.md",
+      "status": "updated",
+      "bytes": 2841,
+      "sha256": "53d5e01e67ee3ed1b22ec09a80f4d40b663d322b173dab81ccbe0d58f2502c9a"
+    },
+    {
+      "path": "docs/releases/v19.0.0/V19-0-0-GITHUB-RELEASE-NOTES.md",
+      "status": "added",
+      "bytes": 3455,
+      "sha256": "4a62518b8b7f7d91628233e96b60be897c02889fd19d78ea357a55e8249e2ce4"
+    },
+    {
+      "path": "docs/releases/v19.0.0/V19-0-0-GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "status": "added",
+      "bytes": 3837,
+      "sha256": "d24d9e1dd3a5ef586b4402dc5d236954584a556ad21b53ac0d38bb7dea655358"
+    },
+    {
+      "path": "package.json",
+      "status": "updated",
+      "bytes": 766,
+      "sha256": "aa0cdcfa601e071f4da558ab3ce1f585faa5707692eee86ff7c30770d109b40c"
+    },
+    {
+      "path": "public/admin.html",
+      "status": "updated",
+      "bytes": 91387,
+      "sha256": "491dd8155a2caceeeaece30de0134e290026bc464df97dae030a0fc90262ec68"
+    },
+    {
+      "path": "public/app.js",
+      "status": "updated",
+      "bytes": 371159,
+      "sha256": "cc97d7e1d029c675fc1c4aa459e56c423c713e148a7d719a97ee9f9e03f9e5fc"
+    },
+    {
+      "path": "public/index.html",
+      "status": "updated",
+      "bytes": 28497,
+      "sha256": "ab12c65189ba28abec356141a269cf4bb2a7550944bfa9627d3a852ce02c3e52"
+    },
+    {
+      "path": "public/telemetry.html",
+      "status": "updated",
+      "bytes": 308,
+      "sha256": "aa01a952df5cbdf407cc8a5ee842c77c2ce154b78dbddeaca475cdcae1881261"
+    },
+    {
+      "path": "public/wasp-startup-performance.mjs",
+      "status": "added",
+      "bytes": 3619,
+      "sha256": "bd0720dc563734a5315f9fc33e3598bcc1169defa40cc5607af89e0f0c14b6de"
+    },
+    {
+      "path": "scripts/check-v19-regressions.mjs",
+      "status": "added",
+      "bytes": 2149,
+      "sha256": "fa6e492f5b3a4fe3f4a5fccf30a6b1e3fabfd39b840a20e625ad86d10d940341"
+    },
+    {
+      "path": "src/index.js",
+      "status": "updated",
+      "bytes": 426558,
+      "sha256": "0c4a60a1ac90c66a63a971600f679f85077563491adef77d906cc1fb088e56d5"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "status": "updated",
+      "bytes": 52308,
+      "sha256": "99c209a9794f888e44206538f0315b704c3cfc4dfa774f8600157182d7204ee7"
+    },
+    {
+      "path": "src/release-docs.js",
+      "status": "updated",
+      "bytes": 570624,
+      "sha256": "c3ea24db46bf9d1172a3115d17630abf125adf9fffc6cf12bbc923c26b80255b"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "status": "added",
+      "bytes": 2536,
+      "sha256": "8c764b03e5c80f21428da8f56e9c4f37a3b0cbd7c0c5b5f4b25cef701f3eae0c"
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "status": "updated",
+      "bytes": 5405,
+      "sha256": "c8db491a973ff457ccdb718dc664e6fa9883cb0e8b3e4ec92efe6fbae056737d"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "status": "updated",
+      "bytes": 2198,
+      "sha256": "5c7ed69561747a8a2d5606a43ac429dda0f3d8197018eea679df9905076ef45a"
+    },
+    {
+      "path": "tests/v19_0_0_known_failures.json",
+      "status": "added",
+      "bytes": 2887,
+      "sha256": "fa96cf3dad2ce747defe42b1d50af8b0b7966536527071a91d9b72d50460df24"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "status": "added",
+      "bytes": 9191,
+      "sha256": "7a7312b05b11ff635f140158f5e6026e96c3cd58eef00984e993f4403f814bba"
+    }
+  ],
+  "notes": "Absolute paths and credentials are intentionally absent. No database schema, scanner, audio, or music mount files were modified."
+}

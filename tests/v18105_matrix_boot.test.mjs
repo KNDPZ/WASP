@@ -31,15 +31,15 @@ function traceEnvironment(){
   return {trace:ctx.window.__waspBoot,nodes,ctx};
 }
 
-test('v18.10.5c version, live boot log and copy/retry UI are part of the main HTML',()=>{
-  assert.equal(pkg.version,'18.10.5c');
+test('v19.0.0 version, live boot log and copy/retry UI are part of the main HTML',()=>{
+  assert.equal(pkg.version,'19.0.0');
   assert.equal(pkg.waspVersion,pkg.version);
   assert.match(html,/id="bootEvents"/);
   assert.match(html,/id="bootElapsed"/);
   assert.match(html,/id="bootCopy"/);
   assert.match(html,/id="bootRetry"[^>]+hidden/);
   assert.match(html,/id="bootPending"/);
-  assert.match(html,/\/app\.js\?v=18\.10\.5/);
+  assert.match(html,/\/app\.js\?v=19\.0\.0/);
 });
 
 test('boot trace records actual stage lifecycles with elapsed time, and exposes failure',()=>{

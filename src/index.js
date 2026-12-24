@@ -1,4 +1,5 @@
 import {recordUserListen} from './social-listening.js';
+import {v19Configuration,v19ServerTiming,V19_TIMED_ENDPOINTS} from './v19-performance.js';
 import {validBioBase,readBioSnapshot,bioProxyPhoto,bioRequest} from './bioscrapper-integration.js';
 import {socialApi,socialAvatar,ensureSocialSchema} from './social-profiles.js';
 import {validateExactOrder,playlistRanks} from './playlist-reorder.mjs';
@@ -33,8 +34,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "18.10.5c";
-const BUILD_LABEL = "Responsive Search & Guest Profile Routing";
+const BUILD_VERSION = "19.0.0";
+const BUILD_LABEL = "Performance Baseline & Safety Switches";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -5721,6 +5722,15 @@ export default {
         .find(value=>/^[a-f\d]{40}$/i.test(String(value||'')))||null;
       return json({version:BUILD_VERSION,label:BUILD_LABEL,sha},200,{'cache-control':'no-store'});
     }
+    // Stateless v19 configuration. No D1 access, scanning, caching or session
+    // inspection; the browser never auto-enables future fast-loading paths.
+    if(url.pathname==='/api/v19/status' && req.method==='GET')
+      return json(v19Configuration(env),200,{'cache-control':'no-store'});
+    const v19TimingStarted=env.WASP_V19_PERF_ENABLED==='1' &&
+      V19_TIMED_ENDPOINTS.has(url.pathname) ? performance.now() : 0;
+    const v19Timed=response=>v19TimingStarted
+      ? v19ServerTiming(response,{env,pathname:url.pathname,startedAt:v19TimingStarted})
+      : response;
     if (env.DEEZER_API) DZ = env.DEEZER_API;
     if (env.WIKI_API) WIKI = env.WIKI_API;
     if (env.LRCLIB_API) LRC = env.LRCLIB_API;
@@ -5729,7 +5739,7 @@ export default {
     if (env.LYRICSOVH_API) OVH = env.LYRICSOVH_API;
     try {
       const hit=await cachedPublicResponse(req,url);
-      if(hit) return hit;
+      if(hit) return v19Timed(hit);
       await init(env);
       if (!env.DB || !env.MUSIC) {
         return json({ error: "This Worker has no D1 database (DB) or R2 bucket (MUSIC) bound. Enable R2 on the account, then check the Git build log and the Worker bindings." }, 503);
@@ -5805,10 +5815,10 @@ export default {
           try { await touchCatalogue(env.DB); } catch(e) {console.warn("Unable to update catalogue revision",e.message);}
         }
         if(req.method !== "GET") invalidatePublicCache(req,url,output,ctx);
-        return await storePublicResponse(req,url,output,ctx);
+        return v19Timed(await storePublicResponse(req,url,output,ctx));
       }
     } catch (e) {
-      return json({ error: "Server error: " + e.message }, 500);
+      return v19Timed(json({ error: "Server error: " + e.message }, 500));
     }
     return env.ASSETS.fetch(req);
   },

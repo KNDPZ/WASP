@@ -1,13 +1,20 @@
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=18.10.5c";
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.0.0';
+// Opt-in developer diagnostics only. Does not send performance data anywhere.
+// The legacy app loader and all requests remain the sole production path.
+window.__waspV19Perf=createStartupPerformance({
+  enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
+  startAt:0 // performance.now() is relative to navigation start, not module import.
+});
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.0.0";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=18.10.5c';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=18.10.5c';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=18.10.5c";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.0.0';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.0.0';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.0.0";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -511,6 +518,10 @@ const catalogueURL=(path)=>catalogueRevision && catalogueRevision!=="0" ? path+"
 const arr = (x) => (Array.isArray(x) ? x : []);
 async function getJson(url, fresh=false, onPhase=null) { // { data } or { fail: "what went wrong" }
   const ctrl = new AbortController();
+  // Fixed labels only, never URL query values or personal metadata.
+  const perfLabel=({ '/api/tracks':'Songs','/api/playlists':'Playlists',
+    '/api/site':'Site','/api/entity-reactions':'Reactions' })[url.split(/[?#]/,1)[0]];
+  const perfSpan=window.__waspV19Perf?.startRequest(perfLabel);
   // A full WASP catalogue can exceed 47 MB decoded. Unlike small API responses,
   // allow the public route time to transfer AND parse the complete JSON body.
   const fullCatalogue = /^\/api\/tracks(?:[?#]|$)/.test(url);
@@ -518,30 +529,33 @@ async function getJson(url, fresh=false, onPhase=null) { // { data } or { fail: 
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(url, { signal: ctrl.signal, ...(fresh?{cache:"no-store"}:{}) });
+    perfSpan?.headers(r.status,r.headers);
     if(onPhase)onPhase('HTTP '+r.status+' · receiving response');
     // Observe decoded network bytes without cloning a 40+ MB catalogue or
     // buffering it twice. Only the initial, required songs request is traced.
     // Response.json() is still responsible for decoding the final JSON.
     let parsedResponse=r;
-    if(onPhase&&fullCatalogue&&r.ok&&r.body?.pipeThrough&&typeof TransformStream==='function'){
+    if((onPhase||window.__waspV19Perf?.enabled)&&fullCatalogue&&r.ok&&r.body?.pipeThrough&&typeof TransformStream==='function'){
       let received=0,lastNotice=0;
       const stream=r.body.pipeThrough(new TransformStream({
         transform(chunk,controller){
           received+=chunk.byteLength||0;
           if(Date.now()-lastNotice>=800){
             lastNotice=Date.now();
-            onPhase('Streaming song catalogue · '+(received/1048576).toFixed(1)+' MB decoded');
+            onPhase?.('Streaming song catalogue · '+(received/1048576).toFixed(1)+' MB decoded');
           }
           controller.enqueue(chunk);
         },
-        flush(){onPhase('Catalogue transfer complete · '+(received/1048576).toFixed(1)+' MB · parsing JSON');}
+        flush(){perfSpan?.bodyDone(received);onPhase?.('Catalogue transfer complete · '+(received/1048576).toFixed(1)+' MB · parsing JSON');}
       }));
       parsedResponse=new Response(stream);
     }else if(onPhase)onPhase('Reading '+(Number(r.headers.get('content-length'))/1048576||0).toFixed(1)+' MB response and parsing JSON');
     const j = await parsedResponse.json().catch(() => undefined);
+    perfSpan?.finish(r.ok && j !== undefined);
     if (!r.ok || j === undefined) return { fail: `${url} answered ${r.status}${j && j.error ? ": " + j.error : ""}` };
     return { data: j };
   } catch (e) {
+    perfSpan?.finish(false);
     const timedOut = e && e.name === "AbortError";
     return { fail: timedOut ? `${url} did not answer. The Worker is up, but D1 is not responding. In Cloudflare, open the Worker → Settings → Bindings and confirm DB (D1) and MUSIC (R2) are listed.` : `${url}: ${(e && e.message) || "no connection"}` };
   } finally { clearTimeout(timer); }
@@ -754,10 +768,11 @@ async function load({background=false,force=false}={}) {
     Promise.resolve().then(()=>refreshDelists()).then(()=>{policyCompleted=true;}).catch(()=>{}),
     new Promise(resolve=>setTimeout(resolve,2500))
   ]);
-  if(!background)window.__waspBoot?.end('Delist policy',policyCompleted?'OK':'WARN',policyCompleted?'Policy checked':'Time limit reached; continuing');
+  if(!background){window.__waspV19Perf?.mark('policy-checked');window.__waspBoot?.end('Delist policy',policyCompleted?'OK':'WARN',policyCompleted?'Policy checked':'Time limit reached; continuing');}
   if(!background)window.__waspBoot?.status('Catalogue revision','GET /api/catalog-version');
   try {const r=await fetch("/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(r.ok){catalogueRevision=(await r.json()).revision||"";if(!background)window.__waspBoot?.end('Catalogue revision','OK','Revision received');}else if(!background)window.__waspBoot?.end('Catalogue revision','WARN','HTTP '+r.status);}catch(e){if(!background)window.__waspBoot?.end('Catalogue revision','WARN',e?.name==='TimeoutError'?'Timed out':'Unavailable');}
 
+  if(!background)window.__waspV19Perf?.mark('revision-checked');
   const steps = [
     ["/api/tracks", "Songs"],
     ["/api/playlists", "Playlists"],
@@ -842,7 +857,7 @@ async function load({background=false,force=false}={}) {
     await loadPeerPlaylists(peers,{cacheOnly:true});
     window.__waspBoot?.end('Peer snapshots','OK',peers.length+' peers · '+remote.length+' cached tracks');
   }
-  if(!background)window.__waspBoot?.status('Music index','Merging tracks and preparing player lookup');
+  if(!background){window.__waspV19Perf?.mark('index-start');window.__waspBoot?.status('Music index','Merging tracks and preparing player lookup');}
   if (remote.length) tracks = dedupeCatalogue(tracks.concat(remote));
   else tracks = dedupeCatalogue(tracks);
   byId = Object.fromEntries(tracks.map((x) => [x.id, x]));
@@ -876,14 +891,16 @@ async function load({background=false,force=false}={}) {
   invalidateArtistIndex();reactableAlbumCache=null;
   restorePlaybackQueue(); // leaves the current playing queue intact
   if(!background){
+    window.__waspV19Perf?.mark('index-ready');
     window.__waspBoot?.end('Music index','OK',tracks.length.toLocaleString()+' playable entries indexed');
+    window.__waspV19Perf?.mark('render-start');
     window.__waspBoot?.status('Rendering player','Building the initial page and its navigation');
     initialCatalogueFinished=true;
     paintBoot(100, "Songs, artists and playlists");
   }
   render(); // only current browse content is replaced, never #audio or player controls
   if(!artistMergeFetched)void refreshArtistMergeMap();
-  if(!background){window.__waspBoot?.end('Rendering player','OK','View rendered');window.__waspBoot?.end('Initial catalogue','OK','Initial requests completed');window.__waspBoot?.ready();hideBoot();schedulePostBootPeerRefresh();}
+  if(!background){window.__waspV19Perf?.mark('render-ready');window.__waspV19Perf?.ready();window.__waspBoot?.end('Rendering player','OK','View rendered');window.__waspBoot?.end('Initial catalogue','OK','Initial requests completed');window.__waspBoot?.ready();hideBoot();schedulePostBootPeerRefresh();}
   return true;
   } catch (e) {
     if(!background){
@@ -4416,7 +4433,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=18.10.5c').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.0.0').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
