@@ -1,4 +1,4 @@
-// WASP v19.1.1a: public, credential-free, READ-ONLY remote smoke check.
+// WASP v19.1.1b: public, credential-free, READ-ONLY remote smoke check.
 // Does not call music/audio, mutate settings, apply migrations or enable flags.
 const input=process.argv[2];
 if(!input){console.error('Usage: node scripts/v19_activation_probe.mjs http://your-wasp-host:8080');process.exit(2);}

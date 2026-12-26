@@ -36,8 +36,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.1.1a";
-const BUILD_LABEL = "Production Activation Readiness & Safety Audit";
+const BUILD_VERSION = "19.1.1b";
+const BUILD_LABEL = "Readiness Endpoint Query Compatibility Hotfix";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2373,11 +2373,13 @@ async function api(req, env, url, ctx) {
   const m = req.method;
   const DB = env.DB;
   let x;
-  // v19.1.1a: administrator-only, read-only activation preflight. Works while
+  // v19.1.1b: administrator-only, read-only activation preflight. Works while
   // FORCE_LEGACY=1 and all experimental APIs are disabled. Does no backfill.
   if(path==='/api/admin/v19/readiness'){
     if(m!=='GET')return json({error:'Method not allowed'},405);
-    if(url.search)return json({error:'Unsupported parameters'},400);
+    // This GET-only diagnostic does not use query parameters. Some proxies or
+    // copied links append query strings; ignore them rather than failing before
+    // checking the admin session. Never read, reflect, log or execute params.
     const admin=(await sessionInfo(req,env))?.role==='admin';
     return v19ActivationReadinessResponse(DB,env,{admin});
   }

@@ -1,4 +1,4 @@
-// WASP v19.1.1a: ADMIN-ONLY, READ-ONLY production activation diagnostics.
+// WASP v19.1.1b: ADMIN-ONLY, READ-ONLY production activation diagnostics.
 // No DDL, DML, scans, index backfill, network calls, secrets, or cache writes.
 import {inspectV19Indexes} from './v19-indexes.js';
 import {inspectV19Search} from './v19-search.js';
@@ -31,7 +31,7 @@ export async function inspectV19Activation(DB,env={}){
     searchApis:flags.features.searchApis.enabled,
     fastHome:flags.features.fastHome.enabled};
   return {
-    schema:1,release:'19.1.1a',checkType:'read-only',
+    schema:1,release:'19.1.1b',checkType:'read-only',
     database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck},
     flags:flagSetup,
     structureReadyForControlledTests:schemaReady,

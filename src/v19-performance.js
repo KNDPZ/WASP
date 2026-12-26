@@ -23,7 +23,7 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.1.1a',
+    release: '19.1.1b',
     mode: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) ? 'fast-home-opt-in' : 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
     forceLegacy,

@@ -28,7 +28,7 @@ test('guest access returns 403 without making ANY database query',async()=>{
 test('admin can audit disabled production flags without enabling or migrating anything',async()=>{
  const f=makeFixture();const res=await v19ActivationReadinessResponse(f.DB,{} ,{admin:true});
  assert.equal(res.status,200);const report=await res.json();
- assert.equal(report.release,'19.1.1a');assert.equal(report.flags.forceLegacy,true);
+ assert.equal(report.release,'19.1.1b');assert.equal(report.flags.forceLegacy,true);
  assert.equal(report.database.catalogueIndexes.installed,false);
  assert.equal(report.database.searchIndex.installed,false);
  assert.equal(report.structureReadyForControlledTests,false);
@@ -115,8 +115,18 @@ test('actual Worker keeps production readiness behind WASP admin session',async(
  const admin=await request('/api/admin/v19/readiness',{cookie:'sid='+sid});
  const payload=await admin.json();
  assert.equal(admin.status,200,JSON.stringify(payload));
- assert.equal(payload.release,'19.1.1a');
+ assert.equal(payload.release,'19.1.1b');
  assert.equal(payload.productionApproved,false);
  assert.equal(payload.structureReadyForControlledTests,false);
- assert.equal((await request('/api/admin/v19/readiness?secret=a',{cookie:'sid='+sid})).status,400);
+ // A proxy/copy can append a query string. The endpoint ignores ALL params,
+ // never echoes them, and always checks the admin session before DB reads.
+ const withQuery=await request('/api/admin/v19/readiness?utm_source=proxy&unused=secret',{cookie:'sid='+sid});
+ assert.equal(withQuery.status,200,await withQuery.clone().text());
+ assert.equal((await withQuery.json()).productionApproved,false);
+ assert.equal(withQuery.headers.get('cache-control'),'private, no-store');
+ const guestQuery=await request('/api/admin/v19/readiness?utm_source=proxy');
+ assert.equal(guestQuery.status,403,await guestQuery.text());
+ // Report body is independent of the ignored query strings.
+
+
 });

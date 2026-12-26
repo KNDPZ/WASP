@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "release": "19.1.1b",
+  "exactBase": "19.1.1a",
+  "purpose": "Ignore irrelevant URL query parameters on admin readiness while retaining admin authentication",
+  "noRemovedFiles": true,
+  "changes": [
+    {
+      "path": ".github/workflows/wasp-v19-release-validation.yml",
+      "operation": "modify",
+      "sha256": "05297e55d1223e3e00e7aa65141410dd4bae28c822b9fede307ea6e85e1a36bb"
+    },
+    {
+      "path": "docs/V19-1-1B-READINESS-QUERY-FIX.md",
+      "operation": "add",
+      "sha256": "81337865042f581f8c3e14db3feb619f059d1d613b70744a145aea71a8ee8c75"
+    },
+    {
+      "path": "docs/releases/v19.1.1b/GITHUB-RELEASE-NOTES.md",
+      "operation": "add",
+      "sha256": "6ae40c846bf1b2849871acd289211f10d757f1954e778acdb2a49c249e5429b3"
+    },
+    {
+      "path": "docs/releases/v19.1.1b/GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "operation": "add",
+      "sha256": "e9c05dfdc8d357b67b52f6364bf4aedef6c8f855685b4e8316795a65862c8e99"
+    },
+    {
+      "path": "docs/releases/v19.1.1b/RELEASE-CHECKLIST.md",
+      "operation": "add",
+      "sha256": "58dafcd0d7ac2bd6ba7e9f6108cec096e2ebe6f27f06aa3a0151ea7097ba75ae"
+    },
+    {
+      "path": "docs/releases/v19.1.1b/VALIDATION-REPORT.md",
+      "operation": "add",
+      "sha256": "e0fd3159ffc368205241d177fe4f4c991b64e635163231a3a42c97cfec0546a7"
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "operation": "modify",
+      "sha256": "e5b5691476761679aadc0c722fcc827704e98be728447667353b8ffffaf08ede"
+    },
+    {
+      "path": "package.json",
+      "operation": "modify",
+      "sha256": "33ef399e1f422ac4ed6302605eaa0c940ac7efdf358b106f2afb55768a248f97"
+    },
+    {
+      "path": "public/admin.html",
+      "operation": "modify",
+      "sha256": "c59d2042d227d431204dea1fed0066590d0ada61a4ac6f9e994d61886af82006"
+    },
+    {
+      "path": "public/app.js",
+      "operation": "modify",
+      "sha256": "47f35cfc900a982f44b4afb861e5f9423676c8ffb62b9cb31cadf80c20d92851"
+    },
+    {
+      "path": "public/index.html",
+      "operation": "modify",
+      "sha256": "8687f67c856cbcbc3a2b068b40bd3d1314d39793f4cbf087ebb183c0c9b954e8"
+    },
+    {
+      "path": "public/telemetry.html",
+      "operation": "modify",
+      "sha256": "9e462059c6dea5c31a6f19642f279ffae0bc7e8b1a01481dcae7c3e30ef17e89"
+    },
+    {
+      "path": "scripts/v19_activation_probe.mjs",
+      "operation": "modify",
+      "sha256": "1f402df6b7c4c7421bd5d8b97999885e4a5b5549700a96a98a92b426ab823fe2"
+    },
+    {
+      "path": "src/index.js",
+      "operation": "modify",
+      "sha256": "58be4e991d55fcb8c8795bc3a69d2ba0ab526d6c5ac1124b2631b94d0666422c"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "operation": "modify",
+      "sha256": "4559683ac132431c835ae1a3917e693aeb441ebdae456b81b2b78339643223bc"
+    },
+    {
+      "path": "src/release-docs.js",
+      "operation": "modify",
+      "sha256": "515b65f7b066596370374da00105a83ebfcec907d9584d273a1a5f599e218668"
+    },
+    {
+      "path": "src/v19-activation.js",
+      "operation": "modify",
+      "sha256": "956155ceafd37abba9747cb4f35206d2772c4e056d772df5759cd1286f7e7f7e"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "operation": "modify",
+      "sha256": "723b50d34deb152360ec7c3645a393793aac77177800667af0d2fd07d316d57b"
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "operation": "modify",
+      "sha256": "9bc2191f8afbf6814e0aac767408b3fd6b138b745b1e365090bcb0afa2cf3f5c"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "operation": "modify",
+      "sha256": "fad47fcb27deee1e8be91917f8ae3b0123e05ba0e910a6f39be7eeb5cd17fa8d"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "operation": "modify",
+      "sha256": "70b8096ae7e5bed222fd2405dc86822cba8c46e0f3c7ac98be3e31ed5970e592"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "operation": "modify",
+      "sha256": "78271ede91e793a3c390e089a28b08dcf066e3c79bbb74ad32eafaf5d2438d59"
+    },
+    {
+      "path": "tests/v19_1_1a_readiness.test.mjs",
+      "operation": "modify",
+      "sha256": "e64a599f7072cd488a5a32b7bf1f2da6b8753d0d3b24f89c8b9874179489d921"
+    },
+    {
+      "path": "tests/v19_1_1b_readiness_query.test.mjs",
+      "operation": "add",
+      "sha256": "aa2c1991de8a03035d2f57c05ad68032e03a79eb90090fd699b417da4f1b9c9b"
+    }
+  ]
+}
