@@ -1,10 +1,11 @@
-// WASP v19.0.2: opt-in, read-only query contracts. No changes to /api/tracks.
+// WASP v19.1.0: opt-in, read-only query/search contracts. No changes to /api/tracks.
 // Grouping remains opt-in and shadow-only even after indexes are applied.
 import {hiddenByDelist,markDelisted} from './delists.js';
 import {inspectV19Indexes} from './v19-indexes.js';
+import {inspectV19Search,v19SearchPage,v19SearchTerms} from './v19-search.js';
 
 const PREFIX='/api/v19/';
-const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,artists:25,albums:25});
+const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,artists:25,albums:25,search:50});
 const textEncoder=new TextEncoder();
 const textDecoder=new TextDecoder('utf-8',{fatal:true});
 const error=(status,message,extra={})=>response({error:message,...extra},status);
@@ -15,7 +16,7 @@ const response=(body,status=200)=>new Response(JSON.stringify(body),{status,head
 const encoded=value=>btoa(Array.from(textEncoder.encode(value),c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decoded=value=>textDecoder.decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-value.length%4)%4)),c=>c.charCodeAt(0)));
 const normalized=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en').trim();
-export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','artists','albums','capabilities']);
+export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','artists','albums','search','capabilities']);
 
 export function v19PageLimit(raw,kind){
   if(raw===null)return kind==='bootstrap'?12:Math.min(25,PAGE_LIMITS[kind]||25);
@@ -39,6 +40,8 @@ export function decodeV19Cursor(raw,{kind,revision,policy}){
   const numericPage=kind==='tracks'||kind==='playlists';
   const typesMatch=numericPage
     ? value.a.length===2&&Number.isSafeInteger(value.a[0])&&value.a[0]>=0&&typeof value.a[1]==='string'&&!!value.a[1]
+    : kind==='search'
+      ? value.a.length===1&&Number.isSafeInteger(value.a[0])&&value.a[0]>=0&&value.a[0]<500
     : kind==='artists'
       ? value.a.length===1&&typeof value.a[0]==='string'
       : value.a.length===2&&value.a.every(x=>typeof x==='string');
@@ -84,7 +87,7 @@ async function playlistsPage(DB,{limit,after}){
   const scan=rows.slice(0,limit),last=scan.at(-1),hasMore=rows.length>limit;
   return {items:scan,hasMore,after:hasMore&&last?[Number(last.created_at),String(last.id)]:null};
 }
-// Grouped browsing remains shadow-only in v19.0.2. Index DDL is an explicit,
+// Grouped browsing remains shadow-only as established in v19.0.2. Index DDL is an explicit,
 // separately validated operator action; no runtime migration or scanning.
 async function groupsPage(DB,{kind,limit,after,policy}){
   const albums=kind==='albums';
@@ -128,16 +131,24 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(!v19Resources.includes(kind))return error(404,'Not found');
   if(kind==='capabilities'){
     const groupIndex=groupedEnabled?await inspectV19Indexes(DB):{ready:false};
+    const searchIndex=searchEnabled?await inspectV19Search(DB):{ready:false};
     const groupsReady=groupedEnabled&&groupIndex.ready;
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{bootstrap:true,tracks:true,playlists:true,artists:groupsReady,albums:groupsReady},
+      resources:{bootstrap:true,tracks:true,playlists:true,artists:groupsReady,albums:groupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
-      search:{available:false,plannedFor:'19.1.0'},pagination:'keyset',maxPageSizes:PAGE_LIMITS});
+      search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
+      pagination:'keyset',maxPageSizes:PAGE_LIMITS});
+  }
+  if(kind==='search'){
+    if(!searchEnabled)return error(404,'Search API is disabled');
+    const state=await inspectV19Search(DB);
+    if(!state.ready)return error(503,'Search index not initialized');
+    if([...url.searchParams.keys()].some(k=>!['q','limit','cursor'].includes(k)))return error(400,'Unsupported search parameter');
   }
   if(kind==='artists'||kind==='albums'){
     if(!groupedEnabled)return error(404,'Grouped catalogue queries are disabled');
@@ -148,10 +159,18 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     return error(400,'Unsupported pagination parameter');
   let limit;
   try{limit=v19PageLimit(url.searchParams.get('limit'),kind);}catch(e){return error(400,e.message);}
+  let searchQuery='';
+  if(kind==='search'){
+    searchQuery=url.searchParams.get('q')||'';
+    try{v19SearchTerms(searchQuery);}catch(e){return error(400,e.message);}
+  }
   const policy=await readPolicy(DB);
   const [rev,policyToken]=await Promise.all([revision(DB),policyFingerprint(policy)]);
+  // Bind search cursors to the exact query without exposing search terms.
+  const queryHash=kind==='search'?await policyFingerprint({rules:[{kind:'search',key_artist:searchQuery.normalize('NFKC'),key_title:'',hide_search:0}]}):'';
+  const cursorRevision=kind==='search'?rev+':'+queryHash:rev;
   let after;
-  try{after=decodeV19Cursor(url.searchParams.get('cursor'),{kind,revision:rev,policy:policyToken});}
+  try{after=decodeV19Cursor(url.searchParams.get('cursor'),{kind,revision:cursorRevision,policy:policyToken});}
   catch(e){return e.message==='CATALOG_CHANGED'?error(409,'Catalogue or delist policy changed; restart pagination',{reset:true}):error(400,'Invalid cursor');}
   if(kind==='bootstrap'&&url.searchParams.has('cursor'))return error(400,'Bootstrap does not accept a cursor');
   if(kind==='bootstrap'){
@@ -164,10 +183,11 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
       moreTracks:tracks.hasMore,morePlaylists:playlists.hasMore,
       fullCatalogueLoaded:false,searchReady:false});
   }
-  const page=kind==='tracks'?await tracksPage(DB,{limit,after,policy}):
+  const page=kind==='search'?await v19SearchPage(DB,{query:searchQuery,limit,offset:after?.[0]||0,policy}):
+    kind==='tracks'?await tracksPage(DB,{limit,after,policy}):
     kind==='playlists'?await playlistsPage(DB,{limit,after}):
     await groupsPage(DB,{kind,limit,after,policy});
   return response({version:1,resource:kind,revision:rev,policy:policyToken,
     items:page.items,limit,hasMore:page.hasMore,
-    nextCursor:page.after?encodeV19Cursor({kind,revision:rev,policy:policyToken,after:page.after}):null});
+    nextCursor:page.after?encodeV19Cursor({kind,revision:cursorRevision,policy:policyToken,after:page.after}):null});
 }

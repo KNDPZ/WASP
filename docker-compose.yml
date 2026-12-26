@@ -56,6 +56,7 @@ services:
       # v19.0.1 shadow query endpoints. OFF until isolated performance/DB tests pass.
       WASP_V19_QUERY_APIS: ${WASP_V19_QUERY_APIS:-0}
       # v19.0.2: GROUP queries require manually installed D1 expression indexes.
+      WASP_V19_SEARCH_APIS: ${WASP_V19_SEARCH_APIS:-0}
       WASP_V19_GROUP_APIS: ${WASP_V19_GROUP_APIS:-0}
       # Optional fine-grained GitHub PAT with read-only access for a private Test repository.
       GITHUB_UPDATES_TOKEN: ${GITHUB_UPDATES_TOKEN:-}
