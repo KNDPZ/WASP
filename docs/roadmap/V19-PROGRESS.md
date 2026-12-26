@@ -1,37 +1,29 @@
-# WASP v19 — Living Upgrade Roadmap
+# WASP v19 — Living Roadmap and Release Safety Status
 
-**Updated:** 2026-12-27. **Current candidate:** v19.1.1, SOURCE-TESTED, NOT PRODUCTION-APPROVED.
+**Updated:** 2026-12-27. **Production baseline last user-confirmed:** v19.1.1 legacy mode, query/FTS/Fast Home disabled.  
+**Current candidate:** v19.1.1a, source-tested activation diagnostics; not deployed or activated.
 
-| Version | Goal | Verified development status | Remaining release gates |
+| Version | Milestone | Development | Production verification |
 |---|---|---|---|
-| v19.0.0 | Startup timing and safety switches | Source complete; live unverified | Real timing, Docker/browser/rollback |
-| v19.0.1 | Bounded paginated APIs | Source complete; live unverified | D1 costs and staging parity |
-| v19.0.2 | Catalogue indexing, shadow comparison | Source complete; 100k SQLite fixture | Real D1 index migration, backups and quotas |
-| v19.1.0 | Indexed local search | Source complete; 100k FTS fixture | FTS5 backfill/restore and production-like performance |
-| **v19.1.1** | **Fast Home and player decoupling** | **Source complete; Fast Home opt-in/OFF by default; 100k indexed resolve fixture** | **Real browser playback, D1 staging, Docker, AWS bridge, 100-client load and rollback** |
-| v19.2.0 | Progressive artist/album/track/playlist browsing | Not started | Eliminate full-library fallback for all common views |
-| v19.2.1 | Fast HIVE federation/search | Not started | Peer indexing, outage and policy tests |
-| v19.3.0 | Browser cache + incremental catalogue sync | Not started | Revision, privacy, logout and delist correctness |
-| v19.3.1 | Art scheduling, bridge tuning, final optimization | Not started | LAN vs nullsec.site P95, CPU/RAM/storage soak |
+| v19.0.0 | Performance metrics and kill switches | Source implemented | Not independently confirmed in live environment |
+| v19.0.1 | Paginated catalogue API | Source implemented | Deployed in v19.1.1 build but disabled; D1 costs unverified |
+| v19.0.2 | Catalogue expression indexes | Source implemented | Actual index migration not verified |
+| v19.1.0 | FTS5 server-side search | Source implemented | Actual FTS backfill not verified, disabled |
+| v19.1.1 | Fast Home and independent playback | Source implemented | User-confirmed production is v19.1.1, legacy mode; Fast Home disabled |
+| **v19.1.1a** | **Admin-only read-only activation diagnostics and operator runbook** | **Source implemented; source tests completed** | **NOT DEPLOYED; not production-approved** |
+| v19.2.0 | Progressive artists/albums/tracks/playlists | Not started | Pending activation gates |
+| v19.2.1 | HIVE indexing and federated search | Not started | Pending |
+| v19.3.0 | Revision-aware browser cache/delta | Not started | Pending |
+| v19.3.1 | Artwork/network optimization and stability | Not started | Pending |
 
-## Mandatory release rules (every future update)
+## Activation and operational debt (must not silently disappear)
+- [ ] Confirm actual database type(s): Cloudflare D1 versus local Docker SQLite; these are not the same just because the UI is reachable through nullsec.site.
+- [ ] Demonstrate a restorable database backup and previous Docker image; prove FTS export/import procedure on temporary data copy.
+- [ ] Readiness index checks, search/backfill integrity, D1 read/write quota and large-library performance.
+- [ ] Restore sessions, delist policy, HIVE fallback, long queues, favorites, playlists, profiles and full playback in real browsers.
+- [ ] Test 1/10/25/50/100 concurrent listeners and sustained scanner stability without unnecessary rescans or boot-drive growth.
+- [ ] Classify the 34 inherited regression failures.
+- [ ] Prove rollout/rollback to previous build and FORCE_LEGACY setting; avoid stale D1 restore that drops user writes.
+- [ ] Record actual P50/P95 first playable Home, search and audio startup for LAN and nullsec.site; ensure improvements, not merely quicker hiding of loader.
 
-- [x] Release artifacts include the complete GitHub notes, release-specific checklist and living roadmap.
-- [x] Development keeps legacy endpoints and playback compatibility while new features are staged.
-- [ ] Triage the 34 inherited test failures before approving critical rollout.
-- [ ] Validate v19.0.2 and v19.1.0 SQL migrations against a backed-up staging D1 database.
-- [ ] Verify real Docker/Portainer startup and scan-cache stability after restart.
-- [ ] Verify indexed Fast Home and search in real mobile/desktop browsers without initial `/api/tracks`.
-- [ ] Verify guest/account/profile, playlists, remote HIVE and delist correctness while music plays.
-- [ ] Test 1/10/25/50/100 concurrent clients, RAM, D1 quotas and 24-hour scanner soak.
-- [ ] Rehearse server feature-disable and previous-image rollback; preserve all user/data writes.
-- [ ] Measure baseline and post-deploy performance on direct LAN and nullsec.site AWS/Tailscale route.
-
-## Performance targets, not claimed achieved
-
-- P95 usable Home <=5 seconds on a qualified connection.
-- P95 local indexed search <=1 second on measured production-like D1 and bridge path.
-- First playable local song must not require the full `/api/tracks` response when Fast Home is enabled.
-- No unexpected music rescan, playback interruption, delist leak, lost playlist or privacy regression.
-
-**Next source milestone:** v19.2.0 — Progressive Browsing. **Current staging blocker:** Validate v19.1.1 in an isolated production-like Worker/Docker environment first.
+**Next product milestone:** v19.2.0 — Progressive Browsing, only after credible v19.1.1 activation verification. The production operator has not confirmed any live feature activation.

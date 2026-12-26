@@ -1,0 +1,135 @@
+{
+  "release": "19.1.1a",
+  "exactBaseVersion": "19.1.1",
+  "baseSourceZipSha256": "a653d20f20f0b919f2074e5fc31beb7ea9ece0f3536c0c4eb39d027740cdc51e",
+  "changeCountExcludingManifest": 25,
+  "changedFiles": [
+    {
+      "path": ".github/workflows/wasp-v19-release-validation.yml",
+      "sha256": "59e9d1b216d39ae269642928d074e2d10422cbd1319f0ef497d82e54933df5e3",
+      "bytes": 2325
+    },
+    {
+      "path": "docs/V19-1-1A-ACTIVATION-READINESS.md",
+      "sha256": "4609609952117f59fac1f4e552aa6749ddde62c369b840c31f38458f082c46e2",
+      "bytes": 1420
+    },
+    {
+      "path": "docs/releases/v19.1.1a/ACTIVATION-RUNBOOK.md",
+      "sha256": "0b87aa1544e62d9576bfc9ffb570871827d88b07508b9fc4be39999243d68101",
+      "bytes": 6487
+    },
+    {
+      "path": "docs/releases/v19.1.1a/GITHUB-RELEASE-NOTES.md",
+      "sha256": "7ac2e5b123018d49deec334c5c53ffaf05422748a6db208a886e6b493f5e04f7",
+      "bytes": 5893
+    },
+    {
+      "path": "docs/releases/v19.1.1a/GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "sha256": "a7eba60f345cbcb6af7b9790c31d01dd794b1843b3adea42ed4e82c4f8c554c2",
+      "bytes": 1266
+    },
+    {
+      "path": "docs/releases/v19.1.1a/RELEASE-CHECKLIST.md",
+      "sha256": "bad451b11da366758cb2c9076a60c34ab6b20fbf10457cc3dff02b17d498f1b3",
+      "bytes": 2227
+    },
+    {
+      "path": "docs/releases/v19.1.1a/UPDATE-MANIFEST.json",
+      "sha256": "6b756a9572738ab7894b6e0fb194cf90a38f475b0fced513c18b212a5b63ff5b",
+      "bytes": 3937
+    },
+    {
+      "path": "docs/releases/v19.1.1a/VALIDATION-REPORT.md",
+      "sha256": "98e07434da43a0bfc20cc02a0df0bcc3740b1a9e6d8d219110e3b89ef3da6eaf",
+      "bytes": 2116
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "sha256": "ad637cfe6d5095df886168b90ea08818b446792296fca6603f3881333c4179a3",
+      "bytes": 2706
+    },
+    {
+      "path": "package.json",
+      "sha256": "850b0140cdca54ee5e761603ab56630e87be734182d2521d974daf620959dd5c",
+      "bytes": 776
+    },
+    {
+      "path": "public/admin.html",
+      "sha256": "8d62729e1cdc15e5a2955c6ed32756e6cbca6b00e6d3bf4e252109383c83c4ca",
+      "bytes": 91392
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "5244fb19d2f81f52380dadbae2f545d70490bf1213734dae6a62f08c13453491",
+      "bytes": 382243
+    },
+    {
+      "path": "public/index.html",
+      "sha256": "372b6da71b7c91a963dd154c3711c130a18e8979038a4d8719aace5a76d8f0f5",
+      "bytes": 28558
+    },
+    {
+      "path": "public/telemetry.html",
+      "sha256": "84f053e542f70f01659d4a4360f14184bc2bb7f822266795817b4766278203a7",
+      "bytes": 310
+    },
+    {
+      "path": "scripts/v19_activation_probe.mjs",
+      "sha256": "a464a65555c49cbaf8d740b1666f20d3bcff7b97bca51b8ebe1c28f11416ef2d",
+      "bytes": 1945
+    },
+    {
+      "path": "src/index.js",
+      "sha256": "2a43685b73a3013ef5a2634b38edc3145b0d281d89cb8fe8c704ff09437c9a6e",
+      "bytes": 428250
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "sha256": "bc9e0a676a8974be964e58135ff9b3218d1e64495f626cd2894ee9f255cc632a",
+      "bytes": 52309
+    },
+    {
+      "path": "src/release-docs.js",
+      "sha256": "2fcea6a62f363889377c3a4ea758e5f501b49eb0c315ae3ffcc407606c6b2124",
+      "bytes": 586133
+    },
+    {
+      "path": "src/v19-activation.js",
+      "sha256": "c5d819037ed6ad0dd9da2114a746fa87fe1e7ba866668c03ea89a850143bf40f",
+      "bytes": 2832
+    },
+    {
+      "path": "src/v19-performance.js",
+      "sha256": "466a94bc67125ff5a738e5f0f9c621db431bc9c8af9c98c694949132a734f3eb",
+      "bytes": 3235
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "sha256": "cd573998c55485274c1260f3cf3296bb4bcea44695089ebef3d554f24e193c7d",
+      "bytes": 5408
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "sha256": "4cbd022a2dd07fe85e62d657120fd89fc2f683b9c22773360c8c8a0b10ae40e7",
+      "bytes": 2210
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "sha256": "a2a0f904aaee7fb4a7b906b231f14c1c2a7d157c1b8f3ca877821020354b428e",
+      "bytes": 9184
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "sha256": "eff7c6dfa379e658e353a7df0521bb74a7d2e926a7c2067f97127dd3aa488b8c",
+      "bytes": 10588
+    },
+    {
+      "path": "tests/v19_1_1a_readiness.test.mjs",
+      "sha256": "f4cdc69321a00bfade0e9f023de1e1727056197eea5310e75c8e52bff8addde8",
+      "bytes": 7257
+    }
+  ],
+  "removedFiles": [],
+  "verificationStatus": "exact-base reconstruction verified during packaging"
+}

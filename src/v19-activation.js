@@ -1,0 +1,58 @@
+// WASP v19.1.1a: ADMIN-ONLY, READ-ONLY production activation diagnostics.
+// No DDL, DML, scans, index backfill, network calls, secrets, or cache writes.
+import {inspectV19Indexes} from './v19-indexes.js';
+import {inspectV19Search} from './v19-search.js';
+import {v19Configuration} from './v19-performance.js';
+
+const safeBoolean = value => value === true;
+const json = (body,status=200) => new Response(JSON.stringify(body),{status,headers:{
+  'content-type':'application/json; charset=utf-8',
+  'cache-control':'private, no-store',
+  'pragma':'no-cache',
+  'x-content-type-options':'nosniff'
+}});
+
+// This report only checks structural prerequisites, never claims end-to-end
+// data correctness, backup integrity, recovery readiness or live approval.
+export async function inspectV19Activation(DB,env={}){
+  const flags=v19Configuration(env);
+  const [catalogue,search]=await Promise.allSettled([
+    inspectV19Indexes(DB),inspectV19Search(DB)
+  ]);
+  const catalogueCheck=catalogue.status==='fulfilled'
+    ? {checked:true,installed:safeBoolean(catalogue.value.ready),
+       missing:[...catalogue.value.missing]} : {checked:false,installed:false,missing:[]};
+  const searchCheck=search.status==='fulfilled'
+    ? {checked:true,installed:safeBoolean(search.value.ready),
+       missing:[...search.value.missing]} : {checked:false,installed:false,missing:[]};
+  const schemaReady=catalogueCheck.installed&&searchCheck.installed;
+  const flagSetup={forceLegacy:flags.forceLegacy,
+    queryApis:flags.features.queryApis.enabled,
+    searchApis:flags.features.searchApis.enabled,
+    fastHome:flags.features.fastHome.enabled};
+  return {
+    schema:1,release:'19.1.1a',checkType:'read-only',
+    database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck},
+    flags:flagSetup,
+    structureReadyForControlledTests:schemaReady,
+    activeFastHome:schemaReady&&flags.features.fastHome.enabled,
+    fullValidationComplete:false,
+    productionApproved:false,
+    remainingChecks:[
+      'Verified recoverable backup of the actual database and Docker deployment',
+      'Real query semantics and delist policy tests on the actual database',
+      'D1 or SQLite read limits, latency and index-backfill costs',
+      'Authenticated browser playback, queue restoration and HIVE fallback',
+      'Feature-disable and previous-image rollback rehearsal'
+    ]
+  };
+}
+
+// Reuses the already-established WASP session role (checked by caller).
+// A forbidden caller MUST NOT trigger even a schema query.
+export async function v19ActivationReadinessResponse(DB,env,{admin=false}={}){
+  if(!admin)return json({error:'Administrator required'},403);
+  if(!DB)return json({error:'Database unavailable'},503);
+  try{return json(await inspectV19Activation(DB,env));}
+  catch{return json({error:'Read-only readiness check unavailable'},503);}
+}
