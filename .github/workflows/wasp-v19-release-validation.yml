@@ -1,0 +1,43 @@
+name: WASP v19 release validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  safety-and-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Validate syntax and Docker entrypoint
+        run: |
+          node --check src/index.js
+          node --check src/v19-performance.js
+          node --check src/v19-catalogue.js
+          node --check src/v19-indexes.js
+          node --check scripts/v19_0_2_shadow_fixture.mjs
+          node --check public/app.js
+          node --check public/wasp-startup-performance.mjs
+          sh -n docker/start.sh
+      - name: Critical v19 and existing startup/profile tests (must pass)
+        run: node --test tests/v19_0_0_performance.test.mjs tests/v19_0_1_catalogue.test.mjs tests/v19_0_2_indexes.test.mjs tests/v18105_matrix_boot.test.mjs tests/v18105b_mobile_boot_trace.test.mjs tests/v18105c_guest_profile_search.test.mjs
+      - name: Offline 100k index/shadow parity fixture
+        run: node scripts/v19_0_2_shadow_fixture.mjs 100000
+      - name: Full regression gate (zero new failures relative to v18.10.5c)
+        run: node scripts/check-v19-regressions.mjs
+      - name: Validate version asset propagation
+        run: |
+          node scripts/sync-version.mjs
+          node scripts/build-docs.mjs
+          node scripts/write-build-sha.mjs
+          node --test tests/v19_0_0_performance.test.mjs tests/v19_0_1_catalogue.test.mjs tests/v19_0_2_indexes.test.mjs
+      - name: Show working tree build side effects
+        run: git status --short
