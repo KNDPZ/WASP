@@ -57,6 +57,8 @@ services:
       WASP_V19_QUERY_APIS: ${WASP_V19_QUERY_APIS:-0}
       # v19.0.2: GROUP queries require manually installed D1 expression indexes.
       WASP_V19_SEARCH_APIS: ${WASP_V19_SEARCH_APIS:-0}
+      # v19.1.1 fast Home + indexed search; requires staged FTS5 index, opt-in only.
+      WASP_V19_FAST_HOME: ${WASP_V19_FAST_HOME:-0}
       WASP_V19_GROUP_APIS: ${WASP_V19_GROUP_APIS:-0}
       # Optional fine-grained GitHub PAT with read-only access for a private Test repository.
       GITHUB_UPDATES_TOKEN: ${GITHUB_UPDATES_TOKEN:-}

@@ -1,20 +1,21 @@
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.1.0';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.1.1';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.1.1';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.1.0";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.1.1";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.1.0';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.1.0';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.1.0";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.1.1';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.1.1';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.1.1";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -506,6 +507,8 @@ let catalogueRevision = "";
 let lastCatalogueCheck = 0;
 let loadingCatalogue = false;
 let initialCatalogueFinished = false;
+let fastHomeActive=false, fastLegacyRequested=false, fastHomeData=null;
+let fastSearchRows=[],fastSearchCursor=null,fastSearchTerm='',fastSearchBusy=false,fastSearchError='',fastSearchToken=0,fastSearchAbort=null;
 let recentRefreshBusy = false;
 function setRecentRefreshBusy(busy){
   recentRefreshBusy=busy;
@@ -754,6 +757,138 @@ async function readPeerSnapshots(deadlineMs=5000,force=false){
   }
 }
 
+// v19.1.1: an independent, opt-in Home. The legacy catalogue path is not
+// requested here and remains available if any prerequisite fails.
+async function bootStart(){
+  try{
+    // Direct links to non-Home views use the full legacy catalogue for now.
+    if(parse().a!=='home')return void load();
+    const status=await fastJSON('/api/v19/status',{timeout:2200});
+    if(!status?.features?.fastHome?.enabled || new URLSearchParams(location.search).get('wasp_fast')==='0')
+      return void load();
+    window.__waspBoot?.status('Fast Home','Checking indexed search and current catalogue');
+    const capabilities=await fastJSON('/api/v19/capabilities',{timeout:4500});
+    if(!canStartFastHome(status,capabilities,location.search))return void load();
+    // Do not truncate any saved playback queue. A long queue is kept intact
+    // by the tested legacy restoration path until v19.2 adds lazy hydration.
+    let snapshot=null;
+    try{snapshot=parseQueueSnapshot(sessionStorage.getItem(QUEUE_KEY));}catch{}
+    const queueIds=fastQueueIds(snapshot);
+    if(queueIds===null)return void load();
+    window.__waspBoot?.status('Fast Home','Loading bounded local music and player metadata');
+    const [bootstrap,siteResponse,restored]=await Promise.all([
+      fastJSON('/api/v19/bootstrap?limit=12',{timeout:6500}),
+      fastJSON('/api/site',{timeout:6500}),
+      queueIds?.length?fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:6500}):Promise.resolve({items:[]})
+    ]);
+    if(bootstrap?.fullCatalogueLoaded!==false||!Array.isArray(bootstrap.tracks)||
+      !Array.isArray(bootstrap.playlists)||!Array.isArray(restored?.items))throw new Error('Invalid fast bootstrap');
+    const recent=normalizeFastTracks(bootstrap.tracks);
+    const restoredRows=normalizeFastTracks(restored.items);
+    if(queueIds?.length&&queueIds.some(id=>!restoredRows.some(row=>row.id===id)))
+      throw new Error('Restored queue changed; using complete catalogue');
+    // Apply the current instance policy BEFORE showing any music, and keep
+    // the audio element mounted. API results are also filtered on the server.
+    await refreshDelists();
+    fastHomeData={recent,playlists:bootstrap.playlists,revision:bootstrap.revision};
+    tracks=recent;playlists=[];byId=Object.fromEntries([...recent,...restoredRows].map(row=>[row.id,markDelistedTrack(row)]));
+    loadError='';
+    if(siteResponse&&typeof siteResponse.name==='string'){
+      site={...siteResponse,ad:siteResponse.ad||{enabled:false,html:'',height:340}};
+      store.set('site',site);applySite();
+    }
+    fastHomeActive=true;initialCatalogueFinished=true;
+    restorePlaybackQueue();
+    render(); // Every displayed song has an addressable ID and valid /audio route.
+    window.__waspBoot?.end('Fast Home','OK','Bounded local music ready; full catalogue deferred');
+    window.__waspBoot?.end('Initial catalogue','OK','Fast Home ready without /api/tracks');
+    window.__waspV19Perf?.mark('render-ready');window.__waspV19Perf?.ready();
+    window.__waspBoot?.ready('Fast Home playable; complete library on demand');hideBoot();
+  }catch(error){
+    window.__waspBoot?.end('Fast Home','WARN','Fast API unavailable; reverting to legacy');
+    fastHomeActive=false;initialCatalogueFinished=false;
+    void load();
+  }
+}
+async function enableFullLibrary(){
+  if(!fastHomeActive||fastLegacyRequested)return;
+  fastLegacyRequested=true;
+  ++fastSearchToken;fastSearchAbort?.abort();fastSearchAbort=null;
+  const current=$('#list');
+  if(current&&parse().a!=='home')current.innerHTML='<p class="muted" role="status">Loading the complete local and HIVE catalogue for this section. Music playback stays active…</p>';
+  const previous={tracks,byId,playlists,userPublicPlaylists,peerPlaylists};
+  // Keep the old player alive while the legacy loader fetches full metadata.
+  const success=await load({background:true});
+  if(success){fastHomeActive=false;fastHomeData=null;render();}
+  else{
+    // A failed late-stage peer request must never destroy Fast Home's last
+    // working player lookup, even if the legacy loader assigned partial state.
+    tracks=previous.tracks;byId=previous.byId;playlists=previous.playlists;
+    userPublicPlaylists=previous.userPublicPlaylists;peerPlaylists=previous.peerPlaylists;
+    if(current)current.innerHTML='<p class="muted" role="alert">Complete library unavailable. Your current music remains available. <a href="#home">Return to Fast Home</a>.</p>';
+  }
+  fastLegacyRequested=false;
+}
+function renderFastHome(el){
+  noView();
+  if(!fastHomeData){el.innerHTML=empty('Fast Home is not ready.');return;}
+  const latest=fastHomeData.recent.filter(t=>!t.delist_hidden);
+  const searching=!!query;
+  if(!searching&&fastSearchBusy){
+    ++fastSearchToken;fastSearchAbort?.abort();fastSearchAbort=null;
+    fastSearchBusy=false;fastSearchTerm='';fastSearchRows=[];fastSearchCursor=null;
+  }
+  if(searching && fastSearchTerm!==query){
+    // Supersede an in-flight search immediately; never wait 7 seconds for
+    // obsolete keystrokes before searching the newest user input.
+    fastSearchAbort?.abort();
+    fastSearchRows=[];fastSearchCursor=null;fastSearchError='';
+    void fetchFastSearch(query,false);
+  }
+  const items=(searching?(fastSearchTerm===query?fastSearchRows:[]):latest).filter(t=>!t.delist_hidden);
+  for(const t of items)if(!byId[t.id])byId[t.id]=markDelistedTrack(t);
+  const tile=(t)=>`<button class="tile sq song${t.delisted?' delisted-track':''}" type="button" data-id="${esc(t.id)}" aria-disabled="${t.delisted?'true':'false'}">${art(albumArt(t),t.title)}<b>${esc(t.title)}</b><span class="muted">${esc(artistLine(t))}</span></button>`;
+  const row=(label,html)=>`<section class="hsec"><h2>${esc(label)}</h2><div class="hscroll"><button class="hnav hnav-left" data-scroll="-1" aria-label="Scroll ${esc(label)} left">‹</button><div class="hrow">${html}</div><button class="hnav hnav-right" data-scroll="1" aria-label="Scroll ${esc(label)} right">›</button></div></section>`;
+  const intro=`<div class="fast-home-status"><span>Fast Home · Local catalogue</span><button type="button" class="btn ghost" data-v19-full>Load complete HIVE library</button></div>`;
+  const songs=row(searching?'Matching songs':'Recently added songs',items.map(tile).join('')+(searching?'':moreTile('#recent','View all songs')));
+  const albumKeys=new Set(),artistKeys=new Set(),albums=[],artists=[];
+  for(const t of latest){const a=artistLine(t),album=String(t.album||'').trim();
+    if(a&&!artistKeys.has(a)){artistKeys.add(a);artists.push({name:a,track:t});}
+    if(album){const key=a.toLowerCase()+'|'+album.toLowerCase();if(!albumKeys.has(key)){albumKeys.add(key);albums.push({name:album,artist:a,track:t});}}
+  }
+  const artistsRow=row('Artists from recent songs',artists.slice(0,12).map(x=>`<a class="tile" href="#artist/${enc(x.name)}">${art(artistArt(x.name),x.name)}<b>${esc(x.name)}</b></a>`).join('')+moreTile('#artists','Browse all artists'));
+  const albumsRow=row('Albums from recent songs',albums.slice(0,12).map(x=>`<a class="tile sq" href="#album/${enc(x.artist)}/${enc(x.name)}">${art(albumArt(x.track),x.name)}<b>${esc(x.name)}</b><span class="muted">${esc(x.artist)}</span></a>`).join('')+moreTile('#recent/albums','Browse all albums'));
+  const featured=searching?'':adSlot();
+  const playlistRows=searching?'':row('Playlists',fastHomeData.playlists.slice(0,8).map(p=>`<a class="tile sq" href="#playlist/${enc(p.id)}">${art('/nav-icons/playlists.png',p.name)}<b>${esc(p.name)}</b><span class="muted">${Number(p.track_count)||0} songs</span></a>`).join('')+moreTile('#playlists','All playlists'));
+  el.innerHTML=intro+(featured?`<div class="home-ad">${featured}</div>`:'')+
+    (searching?`<p class="muted" role="status">${fastSearchBusy?'Searching indexed local tracks…':fastSearchError?esc(fastSearchError):items.length?`${items.length} local results`:'No matching local songs.'} HIVE-wide search is available after loading the complete library.</p>`:'')+
+    songs+(searching?'':artistsRow+albumsRow+playlistRows)+
+    (searching&&fastSearchCursor?'<button class="btn" type="button" data-v19-more '+(fastSearchBusy?'disabled':'')+'>More search results</button>':'')+
+    (!searching&&site?.rss?.enabled?'<section id="homeRSS" aria-label="RSS feeds"></section>':'');
+  view={ids:items.map(t=>t.id),label:searching?'Local search results':'Recently added songs',pl:null};
+  if(!searching&&site?.rss?.enabled){const rss=el.querySelector('#homeRSS');if(rss)void mountHomeRSS(rss);}
+}
+async function fetchFastSearch(term,append){
+  if(!fastHomeActive || (!append&&term!==query) || fastSearchBusy&&append)return;
+  if([...term].length<2){fastSearchTerm=term;fastSearchRows=[];fastSearchCursor=null;fastSearchBusy=false;fastSearchError='Enter at least two characters to search.';render();return;}
+  const token=++fastSearchToken;
+  fastSearchAbort?.abort();
+  const controller=new AbortController();fastSearchAbort=controller;
+  if(!append){fastSearchRows=[];fastSearchCursor=null;}
+  const cursor=append?fastSearchCursor:null;
+  fastSearchTerm=term;fastSearchBusy=true;fastSearchError='';render();
+  try{
+    const path='/api/v19/search?q='+encodeURIComponent(term)+'&limit=25'+(cursor?'&cursor='+encodeURIComponent(cursor):'');
+    const data=await fastJSON(path,{timeout:7000,signal:controller.signal});
+    if(token!==fastSearchToken||term!==query||!fastHomeActive)return;
+    const next=normalizeFastTracks(data?.items);
+    fastSearchRows=append?[...fastSearchRows,...next.filter(t=>!fastSearchRows.some(old=>old.id===t.id))]:next;
+    fastSearchCursor=data?.nextCursor||null;
+    next.forEach(t=>{byId[t.id]=markDelistedTrack(t);});
+  }catch(error){if(token===fastSearchToken){fastSearchCursor=null;fastSearchError='Indexed search unavailable. Select Load complete HIVE library to search all tracks.';}}
+  finally{if(token===fastSearchToken){fastSearchBusy=false;fastSearchAbort=null;if(fastHomeActive&&parse().a==='home')render();}}
+}
+
 async function load({background=false,force=false}={}) {
   if(loadingCatalogue)return false;
   loadingCatalogue=true;
@@ -923,7 +1058,9 @@ async function refreshRecentlyAdded(){
 // Check a cheap one-row revision instead of continuously downloading tracks.
 // When a change is published, the next re-fetch uses a revision-keyed edge cache.
 async function pollCatalogueChanges() {
-  if(document.hidden || loadingCatalogue)return;
+  // The fast Home never silently downloads /api/tracks on a timer.
+  // Delist refresh independently enforces current playback restrictions.
+  if(fastHomeActive || document.hidden || loadingCatalogue)return;
   if(Date.now()-lastCatalogueCheck<20000)return;
   lastCatalogueCheck=Date.now();
   let updated=false;
@@ -949,6 +1086,7 @@ setInterval(pollCatalogueChanges,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollCatalogueChanges();});
 // An admin sync in another tab should refresh the open music view immediately.
 window.addEventListener("storage",event=>{if(event.key==="wasp_peer_sync"){
+  if(fastHomeActive)return; // peer federation backfill is deferred until full browsing
   lastCatalogueCheck=0;void load({background:true});
 }});
 window.addEventListener("hashchange",()=>{pollCatalogueChanges();});
@@ -1247,6 +1385,11 @@ function render() {
       return;
     }
   }
+  // Account-only routes are handled above, even while Fast Home is active.
+  if(fastHomeActive && parse().a!=='home'){
+    if(!fastLegacyRequested)void enableFullLibrary();
+    return;
+  }
   try { renderPage(); }
   catch (e) { console.error(e); $("#list").innerHTML = errorBox("This page couldn't be shown.", String((e && e.message) || e)); noView(); }
 }
@@ -1329,7 +1472,9 @@ function renderPage() {
       initOwnedTrackEditor(el,p,ids);
     })();return;
   }
-  if (a === "home") { renderNav(""); renderSub("", null); landing($("#list")); markRows(); return; }
+  if (a === "home") { renderNav(""); renderSub("", null);
+    if(fastHomeActive)renderFastHome($("#list"));else landing($("#list"));
+    markRows(); return; }
   const tab = a === "artist" || a === "similar" || a === "tag" ? "artists" : a === "playlist" ? "playlists" : a === "album" ? "recent" : has(TABS, a) ? a : "recent";
   const sm = SUBMAPS[tab];
   const head = arg.split("/")[0];
@@ -3495,7 +3640,7 @@ const step = (d) => {
 function shuffleIn(kind) {
   const t = cur();
   let ids, label;
-  if (kind === "all") { ids = tracks.map(x => x.id); label = "Shuffling all songs"; }
+  if (kind === "all") { ids = tracks.map(x => x.id); label = fastHomeActive?'Shuffling Fast Home songs':'Shuffling all songs'; }
   else if (kind === "artist") {
     if (!t) return;
     const artists = artistsOf(t);
@@ -3866,6 +4011,8 @@ $("#list").addEventListener("click", (e) => {
     else { const q = shuffled(view.ids); startQueue(q, q[0], `Shuffling ${view.label}`, view.pl, "list"); }
     return;
   }
+  const loadComplete=e.target.closest('[data-v19-full]');if(loadComplete){void enableFullLibrary();return;}
+  const fastMore=e.target.closest('[data-v19-more]');if(fastMore){void fetchFastSearch(query,true);return;}
   const expandAlbum=e.target.closest('[data-album-expand]');
   if(expandAlbum){e.preventDefault();openAlbumGridTile(expandAlbum);return;}
   const playAlbum=e.target.closest('[data-album-grid-play]');
@@ -4433,7 +4580,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.1.0').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.1.1').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5204,7 +5351,7 @@ window.addEventListener('hashchange',()=>{closeAccountMenu();syncAccountMenuRout
 refreshAccount();
 
 paintRepeat(); paintVol(); paintReact(); paintShuffle(); renderQueue();
-load();
+void bootStart();
 
 // The announcement feed remains active for guests and registered users alike.
 // A short public shared-edge cache keeps repeated checks from hitting D1 per user.

@@ -1,0 +1,194 @@
+{
+  "release": "v19.1.1",
+  "base": "v19.1.0",
+  "created": "2026-12-27",
+  "status": "source-tested candidate, staging pending",
+  "flagsDefault": {
+    "WASP_V19_FORCE_LEGACY": "1",
+    "WASP_V19_FAST_HOME": "0"
+  },
+  "compatibility": "Legacy routes and startup unchanged by default; indexed opt-in requires staging v19.0.2 and v19.1.0 migrations",
+  "changedFileCount": 30,
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "f54783478b1468fa0886e00699645fcc7481b90b986aa9cf78083b82fb1a544e",
+      "bytes": 915,
+      "change": "modified"
+    },
+    {
+      "path": ".github/workflows/wasp-v19-release-validation.yml",
+      "sha256": "ebff92875d0a3d032567fc94941bab60637ffafbada2a8105b9ae71c54a53e38",
+      "bytes": 2156,
+      "change": "modified"
+    },
+    {
+      "path": "README.md",
+      "sha256": "4e42662550e95eebabd693553b77430aa3b408784522b9e9cd3a7c9016e9df12",
+      "bytes": 31412,
+      "change": "modified"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "d7388cbaffeb63b54dede769883e42453fe746b8eb605a8a9616ce8067b49703",
+      "bytes": 6055,
+      "change": "modified"
+    },
+    {
+      "path": "docker/start.sh",
+      "sha256": "ea7d20fd166b266419f74e8cb8ffc6ec97791f59cccfbb9f1e18ab4eacf0c891",
+      "bytes": 2168,
+      "change": "modified"
+    },
+    {
+      "path": "docs/V19-1-1-FAST-HOME.md",
+      "sha256": "c005d01659ab76750f2caed633bfa45e48fce0023bebf292725acca19165bf71",
+      "bytes": 2297,
+      "change": "new"
+    },
+    {
+      "path": "docs/releases/v19.1.1/RELEASE-CHECKLIST.md",
+      "sha256": "9fed93d24ea6864fd5fe3fe1eb9b56c1302e9adc558e8365b00fad4f3b5fc53f",
+      "bytes": 4217,
+      "change": "new"
+    },
+    {
+      "path": "docs/releases/v19.1.1/UPDATE-MANIFEST.json",
+      "sha256": "58ef739e988e7a58eecd0db3ee3b9593f8ad3151b58065b55f09c85597d33d66",
+      "bytes": 5866,
+      "change": "new"
+    },
+    {
+      "path": "docs/releases/v19.1.1/V19-1-1-GITHUB-RELEASE-NOTES.md",
+      "sha256": "2d5bdea92e0c5fae0d92fdec44716e9cd9f7ccb3b67a1fe8088a105970ee3ba4",
+      "bytes": 6292,
+      "change": "new"
+    },
+    {
+      "path": "docs/releases/v19.1.1/V19-1-1-GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "sha256": "2a069db22da619e9d54c5f09d5e3328260751e02b30cc3c666013d81b06ded21",
+      "bytes": 2634,
+      "change": "new"
+    },
+    {
+      "path": "docs/releases/v19.1.1/VALIDATION-REPORT.md",
+      "sha256": "aaeba7429d6e0db9a38c9cefca77fb20ed7c78da05c0c230230a4eb22160222e",
+      "bytes": 3756,
+      "change": "new"
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "sha256": "1d45f030073029e41a247a9173aa73476fd5f9276c9688f7a46630b62c6b9d6f",
+      "bytes": 2997,
+      "change": "modified"
+    },
+    {
+      "path": "package.json",
+      "sha256": "c084d17ac50786dcb8b75e642aa52903b3e1ade6e7d021dd843f4391ffee31f2",
+      "bytes": 766,
+      "change": "modified"
+    },
+    {
+      "path": "public/admin.html",
+      "sha256": "624148ec0d3bbf048a50460fc79f16b517ac84fa8136c0ddfcf9942361f9e33e",
+      "bytes": 91387,
+      "change": "modified"
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "28b07072b468583d32edc9fb076f4c15e2604a76e2cf93f5bad21ca8c369815e",
+      "bytes": 382236,
+      "change": "modified"
+    },
+    {
+      "path": "public/index.html",
+      "sha256": "8853733f07244fef317a86dcb0f9c9e7c8bce234a31d270d71b56711c36bfcec",
+      "bytes": 28516,
+      "change": "modified"
+    },
+    {
+      "path": "public/style.css",
+      "sha256": "3e90ff4955892d0882c7d2d56dab5f610b94dc28e5ea0c5fba028cb5ff70a2a3",
+      "bytes": 219700,
+      "change": "modified"
+    },
+    {
+      "path": "public/telemetry.html",
+      "sha256": "d3f39b77ae9af8741d20fb76cc456c138eefcaf58ca45bfa479e23d00c2358e2",
+      "bytes": 308,
+      "change": "modified"
+    },
+    {
+      "path": "public/v19-fast-home.mjs",
+      "sha256": "8209670b79ea0073f662f96ad8197f2a9036674020a8910a2f168e113496f7c5",
+      "bytes": 1887,
+      "change": "new"
+    },
+    {
+      "path": "src/index.js",
+      "sha256": "f1ee9965d4fb27debe0d5c8c6500ca6dfff169f3582df4a6ae50874f032c8765",
+      "bytes": 427717,
+      "change": "modified"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "sha256": "3f0e3047cba3f11e77b53db5a87d5fd010c1e208c52edc16299ab2271197e89e",
+      "bytes": 52308,
+      "change": "modified"
+    },
+    {
+      "path": "src/release-docs.js",
+      "sha256": "4a26bc3c89545283fb43aadecf25a5df1ef17432c7b0bc68b86d63efb5b9c7b4",
+      "bytes": 584641,
+      "change": "modified"
+    },
+    {
+      "path": "src/v19-catalogue.js",
+      "sha256": "74d78669464a39b2e78ff40ad50c88ac3ce386f17848ad3191cc0133a2b6656c",
+      "bytes": 12758,
+      "change": "modified"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "sha256": "68161472f55fb26067b961fe130a4bc79e2139abd013ca049232ca2faa6f1369",
+      "bytes": 3234,
+      "change": "modified"
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "sha256": "1ea3b37b942c22c80a3061ec549ce4d5889147508fee0f5fcca820d46210c743",
+      "bytes": 5405,
+      "change": "modified"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "sha256": "223d376c773571cfeee56f7c5424aecceaedd7c67976b565034910d0da89ee9f",
+      "bytes": 2198,
+      "change": "modified"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "sha256": "2262b1ef6d94fcbdd53c1009a95419a5ca96fbeb3c0f913057861034302f24d7",
+      "bytes": 9168,
+      "change": "modified"
+    },
+    {
+      "path": "tests/v19_0_1_catalogue.test.mjs",
+      "sha256": "27d789828b4878e029ccc75d0c6450623b0bfdffa8f71c44138cdbc54335f33d",
+      "bytes": 14119,
+      "change": "modified"
+    },
+    {
+      "path": "tests/v19_1_0_search.test.mjs",
+      "sha256": "88c0edbe7e2f0a037a8132e1e5e11d11bf62c5b4fcedc2a5788ac44d01e27717",
+      "bytes": 10028,
+      "change": "modified"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "sha256": "650c6652dff428d2cafacd26d50983b146956138c20cfb153657c6bf9c550b4a",
+      "bytes": 10585,
+      "change": "new"
+    }
+  ]
+}

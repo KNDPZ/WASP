@@ -1,6 +1,6 @@
 // v19.0.0 safety foundation. Stateless and deliberately free of DB and I/O.
-// Future experimental code may only be entered through an explicit flag after
-// FORCE_LEGACY is disabled. Only additive read-only APIs ship in v19.1.0, disabled by default.
+// Future experimental code may only be entered through explicit feature flags
+// after FORCE_LEGACY is disabled. v19.1.1 ships fast Home behind opt-in only.
 export const V19_TIMED_ENDPOINTS = Object.freeze(new Set([
   '/api/catalog-version', '/api/tracks', '/api/playlists',
   '/api/site', '/api/entity-reactions'
@@ -23,12 +23,12 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.1.0',
-    mode: 'legacy',
+    release: '19.1.1',
+    mode: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) ? 'fast-home-opt-in' : 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
     forceLegacy,
     features: {
-      fastHome: { available: false, enabled: false },
+      fastHome: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) },
       indexedSearch: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) },
       progressiveBrowse: { available: false, enabled: false },
       browserDeltaCache: { available: false, enabled: false },

@@ -40,7 +40,9 @@ test('search is disabled by default; existing APIs and browser loader remain unc
   assert.match(src('docker/start.sh'),/WASP_V19_SEARCH_APIS:\$\{WASP_V19_SEARCH_APIS:-0\}/);
   assert.match(src('docker-compose.yml'),/WASP_V19_SEARCH_APIS: \$\{WASP_V19_SEARCH_APIS:-0\}/);
   assert.match(src('public/app.js'),/\/api\/tracks/);
-  assert.doesNotMatch(src('public/app.js'),/\/api\/v19\/search/);
+  assert.match(src('public/app.js'),/fastHomeActive/);
+  assert.match(src('public/app.js'),/\/api\/v19\/search/);
+  assert.equal(v19Configuration().features.fastHome.enabled,false);
 });
 
 test('FTS5 migration is explicitly separate and missing or partial installation fails closed',async()=>{

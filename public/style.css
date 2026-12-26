@@ -2433,3 +2433,11 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
   .app .stick .account-menu #gear .whoami{min-width:0;max-width:calc(38vw - 46px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .app .stick .account-menu #gear .account-avatar{flex-shrink:0}
 }
+
+/* v19.1.1 experimental Fast Home. Does not affect the legacy player layout. */
+.fast-home-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;
+  padding:9px 12px;border:1px solid var(--border, #2b3532);border-radius:12px;font-size:.86rem}
+.fast-home-status>span{color:var(--muted,#a2acaa)}
+.fast-home-status>.btn{flex-shrink:0;font-size:.8rem;min-height:34px}
+@media(max-width:560px){.fast-home-status{align-items:flex-start;flex-wrap:wrap}
+  .fast-home-status>.btn{width:100%;white-space:normal}}

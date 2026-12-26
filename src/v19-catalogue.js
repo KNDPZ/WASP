@@ -16,7 +16,7 @@ const response=(body,status=200)=>new Response(JSON.stringify(body),{status,head
 const encoded=value=>btoa(Array.from(textEncoder.encode(value),c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decoded=value=>textDecoder.decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-value.length%4)%4)),c=>c.charCodeAt(0)));
 const normalized=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en').trim();
-export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','artists','albums','search','capabilities']);
+export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','artists','albums','search','resolve','capabilities']);
 
 export function v19PageLimit(raw,kind){
   if(raw===null)return kind==='bootstrap'?12:Math.min(25,PAGE_LIMITS[kind]||25);
@@ -131,15 +131,15 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(!v19Resources.includes(kind))return error(404,'Not found');
   if(kind==='capabilities'){
-    const groupIndex=groupedEnabled?await inspectV19Indexes(DB):{ready:false};
+    const groupIndex=(groupedEnabled||fastHomeEnabled)?await inspectV19Indexes(DB):{ready:false};
     const searchIndex=searchEnabled?await inspectV19Search(DB):{ready:false};
     const groupsReady=groupedEnabled&&groupIndex.ready;
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{bootstrap:true,tracks:true,playlists:true,artists:groupsReady,albums:groupsReady,search:searchEnabled&&searchIndex.ready},
+      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,artists:groupsReady,albums:groupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
       search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
       pagination:'keyset',maxPageSizes:PAGE_LIMITS});
@@ -154,6 +154,20 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     if(!groupedEnabled)return error(404,'Grouped catalogue queries are disabled');
     const state=await inspectV19Indexes(DB);
     if(!state.ready)return error(503,'Grouped catalogue indexes are not installed');
+  }
+  if(kind==='resolve'){
+    // A bounded lookup for restoring a short player queue independently of
+    // the full catalogue. Query is intentionally read-only and policy-aware.
+    const keys=[...url.searchParams.keys()];
+    const ids=url.searchParams.getAll('id');
+    if(keys.some(key=>key!=='id')||ids.length<1||ids.length>12||
+      ids.some(id=>!id||id.length>256)||new Set(ids).size!==ids.length)
+      return error(400,'Specify between 1 and 12 distinct track IDs');
+    const policy=await readPolicy(DB);
+    const found=(await DB.prepare(`SELECT ${trackColumns} FROM tracks WHERE id IN (${ids.map(()=>'?').join(',')})`)
+      .bind(...ids).all()).results||[];
+    const lookup=new Map(found.map(row=>[row.id,projectTrack(row,policy)]));
+    return response({version:1,resource:'resolve',items:ids.map(id=>lookup.get(id)).filter(Boolean)});
   }
   if(url.searchParams.has('offset')||url.searchParams.has('sort')||url.searchParams.has('filter'))
     return error(400,'Unsupported pagination parameter');
