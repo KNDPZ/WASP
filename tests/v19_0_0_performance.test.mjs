@@ -8,14 +8,14 @@ const root=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const worker=root('src/index.js'),app=root('public/app.js'),html=root('public/index.html');
 const docker=root('docker-compose.yml'),boot=root('docker/start.sh'),pkg=JSON.parse(root('package.json'));
 
-test('v19.0.1 metadata is consistent and existing routes remain intact',()=>{
-  assert.equal(pkg.version,'19.0.1');assert.equal(pkg.waspVersion,'19.0.1');
-  assert.match(worker,/const BUILD_VERSION = "19\.0\.1"/);
-  assert.match(root('src/mobile-bridge.js'),/const WASP_VERSION = '19\.0\.1'/);
-  assert.match(html,/WASP v19\.0\.1 — Additive Paginated Catalogue APIs/);
-  assert.match(html,/\/app\.js\?v=19\.0\.1/);
-  assert.match(root('public/admin.html'),/\/admin\.js\?v=19\.0\.1/);
-  assert.match(root('public/telemetry.html'),/\/telemetry-view\.js\?v=19\.0\.1/);
+test('v19.0.2 metadata is consistent and existing routes remain intact',()=>{
+  assert.equal(pkg.version,'19.0.2');assert.equal(pkg.waspVersion,'19.0.2');
+  assert.match(worker,/const BUILD_VERSION = "19\.0\.2"/);
+  assert.match(root('src/mobile-bridge.js'),/const WASP_VERSION = '19\.0\.2'/);
+  assert.match(html,/WASP v19\.0\.2 — Catalogue Indexing & Shadow Validation/);
+  assert.match(html,/\/app\.js\?v=19\.0\.2/);
+  assert.match(root('public/admin.html'),/\/admin\.js\?v=19\.0\.2/);
+  assert.match(root('public/telemetry.html'),/\/telemetry-view\.js\?v=19\.0\.2/);
   assert.match(worker,/if \(path === "\/api\/tracks" && m === "GET"\)/);
   assert.match(app,/const results = await Promise\.all\(steps\.map/);
   assert.match(app,/if\(!background\&\&\(t\.fail\|\|!Array\.isArray\(t\.data\)/);
@@ -25,7 +25,7 @@ test('future experimental routes remain unavailable and legacy is the default',(
   const defaults=v19Configuration();
   assert.equal(defaults.mode,'legacy');assert.equal(defaults.forceLegacy,true);
   assert.equal(defaults.performanceHeaders,false);
-  assert.deepEqual(Object.values(defaults.features).map(x=>x.enabled),[false,false,false,false,false]);
+  assert.deepEqual(Object.values(defaults.features).map(x=>x.enabled),[false,false,false,false,false,false]);
   assert.equal(v19FeatureEnabled({},'FAST_HOME',['FAST_HOME']),false);
   assert.equal(v19FeatureEnabled({WASP_V19_FORCE_LEGACY:'0',WASP_V19_FAST_HOME:'1'},'FAST_HOME'),false);
   assert.equal(v19FeatureEnabled({WASP_V19_FORCE_LEGACY:'0',WASP_V19_FAST_HOME:'1'},'FAST_HOME',['FAST_HOME']),true);

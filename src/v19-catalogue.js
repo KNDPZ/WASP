@@ -1,6 +1,7 @@
-// WASP v19.0.1: opt-in, read-only query contracts. No changes to /api/tracks.
-// Grouping remains a shadow API until v19.0.2 adds measured indexes.
+// WASP v19.0.2: opt-in, read-only query contracts. No changes to /api/tracks.
+// Grouping remains opt-in and shadow-only even after indexes are applied.
 import {hiddenByDelist,markDelisted} from './delists.js';
+import {inspectV19Indexes} from './v19-indexes.js';
 
 const PREFIX='/api/v19/';
 const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,artists:25,albums:25});
@@ -83,9 +84,8 @@ async function playlistsPage(DB,{limit,after}){
   const scan=rows.slice(0,limit),last=scan.at(-1),hasMore=rows.length>limit;
   return {items:scan,hasMore,after:hasMore&&last?[Number(last.created_at),String(last.id)]:null};
 }
-// Grouped browsing is intentionally shadow-only until v19.0.2 indexes are ready.
-// Both queries return at most 26 groups. They scan the existing catalogue and
-// must not be enabled on production against huge datasets yet.
+// Grouped browsing remains shadow-only in v19.0.2. Index DDL is an explicit,
+// separately validated operator action; no runtime migration or scanning.
 async function groupsPage(DB,{kind,limit,after,policy}){
   const albums=kind==='albums';
   const key1='LOWER(TRIM(t.artist))',key2='LOWER(TRIM(t.album))';
@@ -128,12 +128,22 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(!v19Resources.includes(kind))return error(404,'Not found');
-  if(kind==='capabilities')return response({version:1,shadow:true,clientDefault:'legacy',
-    resources:{bootstrap:true,tracks:true,playlists:true,artists:true,albums:true},
-    search:{available:false,plannedFor:'19.1.0'},pagination:'keyset',maxPageSizes:PAGE_LIMITS});
+  if(kind==='capabilities'){
+    const groupIndex=groupedEnabled?await inspectV19Indexes(DB):{ready:false};
+    const groupsReady=groupedEnabled&&groupIndex.ready;
+    return response({version:1,shadow:true,clientDefault:'legacy',
+      resources:{bootstrap:true,tracks:true,playlists:true,artists:groupsReady,albums:groupsReady},
+      grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
+      search:{available:false,plannedFor:'19.1.0'},pagination:'keyset',maxPageSizes:PAGE_LIMITS});
+  }
+  if(kind==='artists'||kind==='albums'){
+    if(!groupedEnabled)return error(404,'Grouped catalogue queries are disabled');
+    const state=await inspectV19Indexes(DB);
+    if(!state.ready)return error(503,'Grouped catalogue indexes are not installed');
+  }
   if(url.searchParams.has('offset')||url.searchParams.has('sort')||url.searchParams.has('filter'))
     return error(400,'Unsupported pagination parameter');
   let limit;

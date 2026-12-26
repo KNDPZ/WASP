@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import worker from '../src/index.js';
 import {v19CatalogueResponse,v19PageLimit,encodeV19Cursor,decodeV19Cursor,v19Resources} from '../src/v19-catalogue.js';
 import {v19Configuration,v19FeatureEnabled} from '../src/v19-performance.js';
+import {V19_INDEX_SQL} from '../src/v19-indexes.js';
 
 function createFixture(){
   const sqlite=new DatabaseSync(':memory:');
@@ -27,7 +28,8 @@ function createFixture(){
   const playlist=sqlite.prepare('INSERT INTO playlists VALUES(?,?,?,?)');
   const link=sqlite.prepare('INSERT INTO playlist_tracks VALUES(?,?,?)');
   const policy={rules:[]};let revision='rev1';
-  const context={readPolicy:async()=>policy,revision:async()=>revision};
+  const context={readPolicy:async()=>policy,revision:async()=>revision,groupedEnabled:true};
+  for(const stmt of V19_INDEX_SQL)sqlite.exec(stmt+';');
   async function get(resource,params=''){
     const r=await v19CatalogueResponse(new URL('https://wasp.example/api/v19/'+resource+(params?'?'+params:'')),DB,context);
     return {status:r.status,headers:r.headers,body:await r.json()};
@@ -165,7 +167,7 @@ test('compatibility contract: legacy endpoint and startup/player path are untouc
   assert.match(source,/if \(path === "\/api\/tracks" && m === "GET"\)/);
   assert.match(source,/if \(path === "\/api\/playlists" && m === "GET"\)/);
   assert.match(source,/if\(path==="\/api\/catalog-version" && m==="GET"\)/);
-  assert.match(source,/v19CatalogueResponse\(url,DB,\{readPolicy:readDelists,revision:catalogueVersion\}\)/);
+  assert.match(source,/v19CatalogueResponse\(url,DB,\{readPolicy:readDelists,revision:catalogueVersion,/);
   assert.ok(!own('public/app.js').includes('/api/v19/tracks'));
   assert.ok(!own('src/v19-catalogue.js').includes('MUSIC_SCAN_PATHS'));
   assert.ok(!own('src/v19-catalogue.js').includes('ensureSchema'));

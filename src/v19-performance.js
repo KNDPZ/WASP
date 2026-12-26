@@ -1,6 +1,6 @@
 // v19.0.0 safety foundation. Stateless and deliberately free of DB and I/O.
 // Future experimental code may only be entered through an explicit flag after
-// FORCE_LEGACY is disabled. Only additive, read-only query APIs ship in v19.0.1, disabled by default.
+// FORCE_LEGACY is disabled. Only additive read-only APIs ship in v19.0.2, disabled by default.
 export const V19_TIMED_ENDPOINTS = Object.freeze(new Set([
   '/api/catalog-version', '/api/tracks', '/api/playlists',
   '/api/site', '/api/entity-reactions'
@@ -23,7 +23,7 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.0.1',
+    release: '19.0.2',
     mode: 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
     forceLegacy,
@@ -32,7 +32,8 @@ export function v19Configuration(env = {}) {
       indexedSearch: { available: false, enabled: false },
       progressiveBrowse: { available: false, enabled: false },
       browserDeltaCache: { available: false, enabled: false },
-      queryApis: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) }
+      queryApis: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) },
+      groupedApis: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_GROUP_APIS) }
     }
   };
 }

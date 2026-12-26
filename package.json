@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "19.0.1",
+  "version": "19.0.2",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -18,6 +18,6 @@
   "dependencies": {
     "music-metadata": "^11.0.0"
   },
-  "waspReleaseLabel": "Additive Paginated Catalogue APIs",
-  "waspVersion": "19.0.1"
+  "waspReleaseLabel": "Catalogue Indexing & Shadow Validation",
+  "waspVersion": "19.0.2"
 }
