@@ -13,7 +13,7 @@ COPY scripts ./scripts
 RUN npm run build:docs
 COPY public ./public
 # Single-source version synchronization after public assets have been copied.
-RUN node scripts/sync-version.mjs
+RUN node scripts/sync-version.mjs && node scripts/build-frontend.mjs
 COPY docker ./docker
 RUN mkdir -p /app/.wrangler/state /music /data/uploads && chmod +x /app/docker/start.sh
 COPY docker/Caddyfile /etc/caddy/Caddyfile

@@ -90,5 +90,5 @@ test('Stage 2 browser opt-in keeps rich detail on legacy fallback when Stage 3 i
  assert.equal(v19Configuration({}).features.progressiveBrowse.enabled,false);
  assert.equal(v19Configuration({WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1'}).features.progressiveGroups.enabled,false);
  assert.match(readFileSync(new URL('../docker-compose.yml',import.meta.url),'utf8'),/WASP_V19_PROGRESSIVE_GROUPS: \$\{WASP_V19_PROGRESSIVE_GROUPS:-0\}/);
- assert.equal(v19Configuration({WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1'}).release,'19.3.1a');
+ assert.equal(v19Configuration({WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1'}).release,'19.3.1b');
 });

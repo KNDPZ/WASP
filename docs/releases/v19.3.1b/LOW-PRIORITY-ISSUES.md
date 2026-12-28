@@ -1,0 +1,48 @@
+# WASP v19 — Deferred issue ledger (noncritical unless evidence changes)
+
+- **P2 UI/Loading:** Playlist detail can briefly show a large blank area and early 'Load more songs' while detail data fetches. Stage 1 production browser checks 8/8 passed; preserve roadmap priority.
+- **P2 Fallback:** HIVE/user playlists and unreconciled local playlist references still call full legacy catalogue. Federated search does not replace these paths.
+- **P2 Detail completeness:** Stage 3 local artist/album previews do not display complete BioScrapper/PollenForager data, aliases, gallery, HIVE discography, multi-artist soundtracks, or all-song album queues without using full view. Preserve original rich view until parity is safe.
+- **P2 Navigation polish:** Re-rendering progressive list after a page fetch may visibly repaint/placeholders before records arrive; improve skeletons and scroll restoration only after roadmap gates.
+- **P2 Search:** HIVE search was enabled on v19.2.1. Positive live search delist test wasn't completed while an active hidden artist rule existed (the owner intentionally removed rules for listening), though separate resolver delist test passed 5/5.
+- **P2 Operations:** Occasional Caddy broken-pipe log on cancelled large `/api/tracks` delivery; no evidence of database corruption and CPU spike later returned to normal. Monitor trends rather than treat one warning as a blocker.
+- **Safety escalation:** Any actual hidden track exposure, private data leak, missing playlist tracks, queue truncation, playback interruption, unexpected full rescan, persistent high CPU/OOM, or user data loss is **P0/P1** and halts canary activation.
+
+## v19.2.1 additions
+- P2: Saved snapshot results are partial. Existing legacy peer sync caps, unsynchronized peers, second-hop Mobile Bridge catalogues and rich HIVE detail/playlist coverage still use the full library. Source health is based on last observed probe, with a 24-hour cutoff; catalogue may change between syncs.
+- P2: A partially reindexed peer is deliberately omitted until all its shards are ready. Search pages alternate local and peer slots and may be short, especially for hidden or sparse peer matches. Window is capped at 500 candidates and 100 origins.
+- P2: Orphaned community snapshot metadata may remain in existing storage after permission removal; read authorization excludes it immediately. No destructive cleanup in this release.
+- P2: Need real browser and Worker/D1 measurements, DB growth and backfill costs. Existing 34 baseline failures remain tracked, including historical version assertions, older UI and scanner checks. Production acceptance requires separate evidence.
+
+## v19.3.0 follow-up
+
+- P2. AWS WASP showed Connected with zero songs despite a health error and roughly 616 hours since success. Verify the health indicator separately.
+- P2. The search sample showed one indexed peer. Later storage had two ready peers. Recheck eligibility, timing and distinct source identities before claiming both are served.
+- P2. Measure request headers, hashing CPU, storage eviction, long queues and full-library fallback. Warm savings may be small for compressed pages. The browser store does not purge expired data on a timer.
+- Stop activation for stale or unauthorized results, broken playback, lost queues or operational instability. Keep v19.3.1 artwork and bridge work separate.
+
+## v19.3.1 status
+
+- Mosaic play control. Reproduced with the old CSS and fixed in local browser tests. Confirm on the deployed Users playlists grid with real audio.
+- HIVE. Later v19.3.0 query returned two indexed peers. AWS WASP health display remains separate.
+- Repeated announcements and site settings. Candidate reduces request frequency. Verify arrival delay, focus and editing behavior.
+- External latency spikes. Individual API requests reached 6,359 ms in the supplied v19.3.0 capture. No attribution to AWS, Nginx or Tailscale yet.
+- Artwork. First downloads still use original images. Independent artwork changes without a catalogue revision may wait for normal cache expiry. Test slow connections and large image sets.
+- Keep 34 inherited suite failures visible. Stop rollout for privacy, delist, playback, missing tracks, stale settings affecting access or sustained resource regressions.
+
+## v19.3.1a
+
+- Playlist control issue closed by user confirmation on deployed v19.3.1. Retain regression coverage.
+- Slow-network startup remains open pending live verification. Trace the actual reason before attributing any full load to the bridge.
+- Single-attempt status discovery and automatic full-library routes can still trigger a large download. Repeated outages can lengthen startup. Check revision availability on the deployed instance.
+- Validate queue and HIVE behavior after peer sync. Do not suppress policy-driven reloads to meet transfer targets.
+- GitHub file uploads may omit .env.example. Check both NETWORK_POLISH and FAST_HOME_RESILIENCE lines. CI diagnostics retained. No known-failure additions.
+
+## v19.3.1b additions
+
+- High latency before HTML finishes is still open. A bundle cannot remove the first document round trip. Measure AWS ingress, upstream timing and Tailscale independently.
+- The linker targets the current named-import graph. Future syntax, new mutable exports, relative CSS URLs or new startup entries need review. The pack includes icons for hidden tabs and loads separately. Measure the trade-off on mobile.
+- Older embedded browsers may lack replaceChildren or Array.at. The local browser fixture provided those APIs. Verify real target browsers including transparent animation rendering.
+- Delayed tabs can reference a previous build. Unknown hashes return 404. Test the original frontend recovery path during deployment. Do not rely on a frontend retry to recover a runtime exception.
+- Static digest checks read each selected file into memory. Measure concurrent load and Worker CPU before wider activation. Confirm the bridge retains the intended response headers.
+- GitHub upload must preserve WASP_V19_FRONTEND_ASSETS=0 in .env.example. Prior Actions warnings and remote CI results remain separate from local test evidence.

@@ -1,3 +1,4 @@
+import {frontendResponse} from './frontend.js';
 import {deltaRequested,deltaResponse} from './v19-delta.js';
 import {indexHiveShard} from './v19-hive.js';
 import {recordUserListen} from './social-listening.js';
@@ -38,8 +39,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1a";
-const BUILD_LABEL = "Fast Home Resilience";
+const BUILD_VERSION = "19.3.1b";
+const BUILD_LABEL = "Frontend Delivery and Static Asset Optimization";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -5773,6 +5774,8 @@ export default {
     await telemetryScheduleTick(env,when,{skipTelemetry:peerDue});
   },
   async fetch(req, env, ctx) {
+    const delivery = frontendResponse(req, env);
+    if (delivery) return delivery;
     const url = new URL(req.url);
     // Report the version of this exact running Worker even if D1 initialization
     // is unavailable. Version identification must not depend on the music DB.
