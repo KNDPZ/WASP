@@ -158,15 +158,19 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(!v19Resources.includes(kind))return error(404,'Not found');
   if(kind==='capabilities'){
     const groupIndex=(groupedEnabled||fastHomeEnabled)?await inspectV19Indexes(DB):{ready:false};
     const searchIndex=searchEnabled?await inspectV19Search(DB):{ready:false};
     const groupsReady=groupedEnabled&&groupIndex.ready;
+    // Stage 2 lists are explicitly available under progressive browsing even
+    // while the separate exploratory GROUP_APIS switch stays OFF. Index and
+    // search readiness remain mandatory; neither flag causes a migration.
+    const progressiveGroupsReady=progressiveGroupsEnabled&&progressiveBrowseEnabled&&fastHomeEnabled&&searchEnabled&&groupIndex.ready&&searchIndex.ready;
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,artists:groupsReady,albums:groupsReady,search:searchEnabled&&searchIndex.ready},
+      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
       search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
       pagination:'keyset',maxPageSizes:PAGE_LIMITS});
@@ -201,9 +205,12 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     if([...url.searchParams.keys()].some(k=>!['q','limit','cursor'].includes(k)))return error(400,'Unsupported search parameter');
   }
   if(kind==='artists'||kind==='albums'){
-    if(!groupedEnabled)return error(404,'Grouped catalogue queries are disabled');
+    const progressiveGroups=progressiveGroupsEnabled&&progressiveBrowseEnabled&&fastHomeEnabled&&searchEnabled;
+    if(!groupedEnabled&&!progressiveGroups)return error(404,'Grouped catalogue queries are disabled');
     const state=await inspectV19Indexes(DB);
     if(!state.ready)return error(503,'Grouped catalogue indexes are not installed');
+    if(!groupedEnabled&&!(await inspectV19Search(DB)).ready)
+      return error(503,'Search index not initialized');
   }
   if(kind==='resolve'){
     // A bounded lookup for restoring a short player queue independently of

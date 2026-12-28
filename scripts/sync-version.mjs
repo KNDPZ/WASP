@@ -27,6 +27,15 @@ update('src/index.js',(before)=>{
  return before.replace(pattern,`const BUILD_VERSION = "${version}";\nconst BUILD_LABEL = "${label}";`);
 });
 
+update('src/v19-performance.js',(before)=>{
+ const pattern=/release: '[0-9]+\.[0-9]+\.[0-9]+[a-z]?'/;
+ return pattern.test(before)?before.replace(pattern,`release: '${version}'`):null;
+});
+update('src/v19-activation.js',(before)=>{
+ const pattern=/release:'[0-9]+\.[0-9]+\.[0-9]+[a-z]?'/;
+ return pattern.test(before)?before.replace(pattern,`release:'${version}'`):null;
+});
+
 update('src/mobile-bridge.js',(before)=>{
  const pattern=/^const WASP_VERSION = ['"][^'"\r\n]+['"];?/m;
  if(!pattern.test(before))return null;
