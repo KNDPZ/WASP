@@ -5,7 +5,7 @@ import {inspectV19Indexes} from './v19-indexes.js';
 import {inspectV19Search,v19SearchPage,v19SearchTerms} from './v19-search.js';
 
 const PREFIX='/api/v19/';
-const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,'playlist-tracks':50,artists:25,albums:25,search:50});
+const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,'playlist-tracks':50,'artist-tracks':25,'album-tracks':50,artists:25,albums:25,search:50});
 const textEncoder=new TextEncoder();
 const textDecoder=new TextDecoder('utf-8',{fatal:true});
 const error=(status,message,extra={})=>response({error:message,...extra},status);
@@ -16,7 +16,7 @@ const response=(body,status=200)=>new Response(JSON.stringify(body),{status,head
 const encoded=value=>btoa(Array.from(textEncoder.encode(value),c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decoded=value=>textDecoder.decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-value.length%4)%4)),c=>c.charCodeAt(0)));
 const normalized=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en').trim();
-export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','playlist-tracks','artists','albums','search','resolve','capabilities']);
+export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','playlist-tracks','artist-tracks','album-tracks','artists','albums','search','resolve','capabilities']);
 
 export function v19PageLimit(raw,kind){
   if(raw===null)return kind==='bootstrap'?12:Math.min(25,PAGE_LIMITS[kind]||25);
@@ -37,7 +37,7 @@ export function decodeV19Cursor(raw,{kind,revision,policy}){
      !Array.isArray(value.a)||value.a.length<1||value.a.length>2||
      value.a.some(x=>typeof x!=='string'&&(!Number.isSafeInteger(x)||x<0))||
      value.a.some(x=>typeof x==='string'&&x.length>300))throw new RangeError('Invalid cursor');
-  const numericPage=kind==='tracks'||kind==='playlists';
+  const numericPage=['tracks','playlists','artist-tracks','album-tracks'].includes(kind);
   const typesMatch=numericPage
     ? value.a.length===2&&Number.isSafeInteger(value.a[0])&&value.a[0]>=0&&typeof value.a[1]==='string'&&!!value.a[1]
     : kind==='search'
@@ -114,6 +114,23 @@ async function playlistTracksPage(DB,{id,limit,after,policy}){
     after:hasMore&&last?[String(last.added_at),String(last.link_rowid)]:null};
 }
 
+// Stage 3: bounded local-only detail previews. These are NOT full HIVE
+// artist identity merges or soundtrack/various-artist album aggregations.
+// UI must disclose this limitation and offer a full-library fallback.
+async function detailTracksPage(DB,{kind,artist,album,limit,after,policy}){
+  const albumMode=kind==='album-tracks';
+  const condition=albumMode?'LOWER(TRIM(artist))=LOWER(TRIM(?)) AND LOWER(TRIM(album))=LOWER(TRIM(?))':'LOWER(TRIM(artist))=LOWER(TRIM(?))';
+  const order=albumMode?'COALESCE(track_no,0) ASC,id ASC':'created_at DESC,id DESC';
+  const offset=after?(albumMode
+    ?' AND (COALESCE(track_no,0)>? OR (COALESCE(track_no,0)=? AND id>?))'
+    :' AND (created_at<? OR (created_at=? AND id<?))'):'';
+  const args=[artist,...(albumMode?[album]:[]),...(after?[after[0],after[0],after[1]]:[]),limit+1];
+  const rows=(await DB.prepare(`SELECT ${trackColumns} FROM tracks WHERE ${condition}${offset} ORDER BY ${order} LIMIT ?`).bind(...args).all()).results||[];
+  const scan=rows.slice(0,limit),last=scan.at(-1),hasMore=rows.length>limit;
+  return {items:scan.map(row=>projectTrack(row,policy)).filter(Boolean),hasMore,
+    after:hasMore&&last?[Number(albumMode?(last.track_no??0):last.created_at),String(last.id)]:null};
+}
+
 // Grouped browsing remains shadow-only as established in v19.0.2. Index DDL is an explicit,
 // separately validated operator action; no runtime migration or scanning.
 async function groupsPage(DB,{kind,limit,after,policy}){
@@ -158,7 +175,7 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false,progressiveDetailsEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(!v19Resources.includes(kind))return error(404,'Not found');
   if(kind==='capabilities'){
@@ -169,8 +186,9 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     // while the separate exploratory GROUP_APIS switch stays OFF. Index and
     // search readiness remain mandatory; neither flag causes a migration.
     const progressiveGroupsReady=progressiveGroupsEnabled&&progressiveBrowseEnabled&&fastHomeEnabled&&searchEnabled&&groupIndex.ready&&searchIndex.ready;
+    const progressiveDetailsReady=progressiveDetailsEnabled&&progressiveGroupsReady;
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
+      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveDetails:progressiveDetailsReady,artistTracks:progressiveDetailsReady,albumTracks:progressiveDetailsReady,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
       search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
       pagination:'keyset',maxPageSizes:PAGE_LIMITS});
@@ -197,6 +215,33 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     return response({version:1,resource:kind,revision:rev,policy:policyToken,
       playlist:page.playlist,items:page.items,limit,requiresLegacy:page.requiresLegacy,
       hasMore:page.hasMore,nextCursor:page.after?encodeV19Cursor({kind,revision:rev+':'+id,policy:policyToken,after:page.after}):null});
+  }
+  if(kind==='artist-tracks'||kind==='album-tracks'){
+    if(!progressiveDetailsEnabled||!progressiveGroupsEnabled||!progressiveBrowseEnabled||!fastHomeEnabled||!searchEnabled)
+      return error(404,'Progressive detail browsing is disabled');
+    if(!(await inspectV19Indexes(DB)).ready||!(await inspectV19Search(DB)).ready)
+      return error(503,'Progressive detail indexes are not ready');
+    const allowed=kind==='album-tracks'?['artist','album','limit','cursor']:['artist','limit','cursor'];
+    if([...url.searchParams.keys()].some(k=>!allowed.includes(k)))return error(400,'Unsupported detail parameter');
+    const artist=url.searchParams.get('artist');
+    const album=kind==='album-tracks'?url.searchParams.get('album'):null;
+    if(!artist||!artist.trim()||artist.length>200||url.searchParams.getAll('artist').length!==1||
+       (kind==='album-tracks'&&(!album||!album.trim()||album.length>200||url.searchParams.getAll('album').length!==1))||
+       url.searchParams.getAll('limit').length>1||url.searchParams.getAll('cursor').length>1)
+      return error(400,'Invalid detail identifier');
+    let limit;
+    try{limit=v19PageLimit(url.searchParams.get('limit'),kind);}catch(e){return error(400,e.message);}
+    const policy=await readPolicy(DB);
+    const [rev,policyToken,scope]=await Promise.all([revision(DB),policyFingerprint(policy),
+      policyFingerprint({rules:[{kind,key_artist:normalized(artist),key_title:normalized(album),hide_search:0}]})]);
+    const cursorRevision=rev+':'+scope;
+    let after;
+    try{after=decodeV19Cursor(url.searchParams.get('cursor'),{kind,revision:cursorRevision,policy:policyToken});}
+    catch(e){return e.message==='CATALOG_CHANGED'?error(409,'Catalogue or policy changed; restart pagination',{reset:true}):error(400,'Invalid detail cursor');}
+    const page=await detailTracksPage(DB,{kind,artist,album,limit,after,policy});
+    return response({version:1,resource:kind,revision:rev,policy:policyToken,
+      localOnly:true,items:page.items,limit,hasMore:page.hasMore,
+      nextCursor:page.after?encodeV19Cursor({kind,revision:cursorRevision,policy:policyToken,after:page.after}):null});
   }
   if(kind==='search'){
     if(!searchEnabled)return error(404,'Search API is disabled');

@@ -149,7 +149,7 @@ test('bootstrap and capabilities are bounded and do not claim that full catalogu
   assert.equal((await f.get('bootstrap','limit=13')).status,400);
   const cap=await f.get('capabilities');assert.equal(cap.body.search.available,true);assert.equal(cap.body.search.enabled,false);
   assert.equal(cap.body.shadow,true);assert.equal(cap.body.pagination,'keyset');
-  assert.deepEqual(v19Resources,['bootstrap','tracks','playlists','playlist-tracks','artists','albums','search','resolve','capabilities']);
+  assert.deepEqual(v19Resources,['bootstrap','tracks','playlists','playlist-tracks','artist-tracks','album-tracks','artists','albums','search','resolve','capabilities']);
 });
 
 test('100k-track fixture keeps track page row count bounded and does not require an all-tracks API fetch',async()=>{
@@ -168,7 +168,8 @@ test('compatibility contract: legacy endpoint and startup/player path are untouc
   assert.match(source,/if \(path === "\/api\/playlists" && m === "GET"\)/);
   assert.match(source,/if\(path==="\/api\/catalog-version" && m==="GET"\)/);
   assert.match(source,/v19CatalogueResponse\(url,DB,\{readPolicy:readDelists,revision:catalogueVersion,/);
-  assert.ok(!own('public/app.js').includes('/api/v19/tracks'));
+  assert.match(own('public/app.js'),/if\(fastDetailsAllowed && renderProgressiveDetails\(parse\(\)\)\)return/);
+  assert.match(own('public/app.js'),/fastHomeActive && parse\(\)\.a!=='home'/);
   assert.ok(!own('src/v19-catalogue.js').includes('MUSIC_SCAN_PATHS'));
   assert.ok(!own('src/v19-catalogue.js').includes('ensureSchema'));
 });

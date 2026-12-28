@@ -64,6 +64,8 @@ services:
       WASP_V19_PROGRESSIVE_BROWSE: ${WASP_V19_PROGRESSIVE_BROWSE:-0}
       # v19.2.0a: separate opt-in for artists/albums; existing playlists stay as-is.
       WASP_V19_PROGRESSIVE_GROUPS: ${WASP_V19_PROGRESSIVE_GROUPS:-0}
+      # Stage 3: local artist/album detail and recently-added paging (OFF on image upgrade).
+      WASP_V19_PROGRESSIVE_DETAILS: ${WASP_V19_PROGRESSIVE_DETAILS:-0}
       # Optional fine-grained GitHub PAT with read-only access for a private Test repository.
       GITHUB_UPDATES_TOKEN: ${GITHUB_UPDATES_TOKEN:-}
       # Optional explicitly authorized PC metadata feed (set as deployment secrets).

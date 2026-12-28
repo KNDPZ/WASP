@@ -1,21 +1,21 @@
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.2.0a';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.2.0a';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.2.0b';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.2.0b';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.2.0a";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.2.0b";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.2.0a';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.2.0a';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.2.0a";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.2.0b';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.2.0b';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.2.0b";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -511,7 +511,8 @@ let fastHomeActive=false, fastLegacyRequested=false, fastHomeData=null;
 // v19.2.0: first progressive milestone, opt-in local server playlists only.
 // Peer/user playlists and unreconciled references continue to use the complete
 // catalogue fallback. No player/audio element is recreated.
-let fastBrowseAllowed=false, fastGroupsAllowed=false, fastPlaylistListState=null, fastPlaylistDetailState=null;
+let fastBrowseAllowed=false, fastGroupsAllowed=false, fastDetailsAllowed=false, fastPlaylistListState=null, fastPlaylistDetailState=null;
+let fastLocalDetailState=null,fastRecentSongsState=null;
 let fastLocalGroupStates={artists:null,albums:null};
 let fastSearchRows=[],fastSearchCursor=null,fastSearchTerm='',fastSearchBusy=false,fastSearchError='',fastSearchToken=0,fastSearchAbort=null;
 let recentRefreshBusy = false;
@@ -769,7 +770,7 @@ async function bootStart(){
     // Direct server playlist bookmarks may start without /api/tracks when the
     // separate progressive-browse canary is opted in; other pages stay legacy.
     const entryRoute=parse();
-    if(!['home','playlists','playlist','artists','recent'].includes(entryRoute.a))return void load();
+    if(!['home','playlists','playlist','artists','recent','artist','album'].includes(entryRoute.a))return void load();
     const status=await fastJSON('/api/v19/status',{timeout:2200});
     if(!status?.features?.fastHome?.enabled || new URLSearchParams(location.search).get('wasp_fast')==='0')
       return void load();
@@ -780,11 +781,16 @@ async function bootStart(){
       capabilities?.resources?.progressiveBrowse===true);
     fastGroupsAllowed=!!(status?.features?.progressiveGroups?.enabled===true&&
       capabilities?.resources?.artists===true&&capabilities?.resources?.albums===true);
+    fastDetailsAllowed=!!(status?.features?.progressiveDetails?.enabled===true&&
+      capabilities?.resources?.progressiveDetails===true&&fastGroupsAllowed);
     const fastDirectRoute=entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
       entryRoute.a==='playlist'||entryRoute.a==='artists'&&!entryRoute.arg||
-      entryRoute.a==='recent'&&entryRoute.arg==='albums';
+      entryRoute.a==='recent'&&entryRoute.arg==='albums'||
+      fastDetailsAllowed&&(entryRoute.a==='artist'&&!entryRoute.arg.endsWith('/discography')||
+        entryRoute.a==='album'||entryRoute.a==='recent'&&['','songs'].includes(entryRoute.arg));
     if(entryRoute.a!=='home' && (!fastBrowseAllowed || !fastDirectRoute ||
-      (['artists','recent'].includes(entryRoute.a)&&!fastGroupsAllowed)))return void load();
+      (entryRoute.a==='artists'&&!fastGroupsAllowed ||
+       entryRoute.a==='recent'&&entryRoute.arg==='albums'&&!fastGroupsAllowed)))return void load();
     // Do not truncate any saved playback queue. A long queue is kept intact
     // by the tested legacy restoration path until v19.2 adds lazy hydration.
     let snapshot=null;
@@ -835,7 +841,7 @@ async function enableFullLibrary(){
   const previous={tracks,byId,playlists,userPublicPlaylists,peerPlaylists};
   // Keep the old player alive while the legacy loader fetches full metadata.
   const success=await load({background:true});
-  if(success){fastHomeActive=false;fastBrowseAllowed=false;fastGroupsAllowed=false;fastHomeData=null;fastPlaylistListState=null;fastPlaylistDetailState=null;fastLocalGroupStates={artists:null,albums:null};render();}
+  if(success){fastHomeActive=false;fastBrowseAllowed=false;fastGroupsAllowed=false;fastDetailsAllowed=false;fastHomeData=null;fastPlaylistListState=null;fastPlaylistDetailState=null;fastLocalDetailState=null;fastRecentSongsState=null;fastLocalGroupStates={artists:null,albums:null};render();}
   else{
     // A failed late-stage peer request must never destroy Fast Home's last
     // working player lookup, even if the legacy loader assigned partial state.
@@ -915,6 +921,116 @@ async function fetchFastLocalGroups(kind){
       renderFastLocalGroups(kind);
   }
 }
+// v19.2.0b Stage 3: explicit LOCAL-only detail previews and recent-song pages.
+// Rich bio, PollenForager gallery, artist merges, complete album/HIVE queues and
+// account/peer data remain available via the unchanged legacy rendering path.
+// This opt-in is independent of Stage 1 Playlists and Stage 2 local grids.
+function renderProgressiveDetails(route){
+  if(route.a==='recent'&&['','songs'].includes(route.arg)){renderFastRecentSongs();return true;}
+  if(route.a==='artist'&&route.arg&&!route.arg.endsWith('/discography')){
+    const name=dec(route.arg);if(!name||name.length>200)return false;
+    renderFastLocalDetail('artist-tracks',name,'');return true;
+  }
+  if(route.a==='album'){
+    const parts=route.arg.split('/');if(parts.length!==2)return false;
+    const [artist,album]=parts.map(dec);if(!artist||!album||artist.length>200||album.length>200)return false;
+    renderFastLocalDetail('album-tracks',artist,album);return true;
+  }
+  return false;
+}
+function renderFastRecentSongs(){
+  renderNav('recent');renderSub('recent','songs');noView();
+  const el=$('#list');
+  if(!fastRecentSongsState)fastRecentSongsState={items:[],cursor:null,hasMore:true,loading:false,initialized:false,error:''};
+  const state=fastRecentSongsState;
+  const visible=state.items.filter(t=>!query||[t.title,t.artist,t.album].join(' ').toLowerCase().includes(query.toLowerCase()));
+  view={ids:visible.map(t=>t.id),label:'Recently added local songs (loaded pages)',pl:null};
+  el.innerHTML=`<div class="fast-home-status"><span>Progressive Recently Added · Local songs</span><button type="button" class="btn ghost" data-v19-full>Open complete HIVE catalogue</button></div>
+    <p class="muted">Newest local tracks, 25 per page. Search filters loaded songs only; HIVE and complete sorting remain in the full catalogue.</p>
+    ${songTiles(visible)}
+    ${!state.initialized&&state.loading?'<p class="muted" role="status">Loading recent songs…</p>':''}
+    ${state.error?`<p class="muted" role="alert">${esc(state.error)}</p>`:''}
+    ${!state.loading&&(state.hasMore||state.error)?'<div class="artist-more-holder"><button type="button" class="btn" data-v19-recent-next>'+
+      (state.error?'Retry':'Load more songs')+'</button></div>':''}
+    ${state.initialized&&!state.items.length&&!state.hasMore?empty('No local songs available.'):''}`;
+  el.querySelector('[data-v19-full]')?.addEventListener('click',()=>void enableFullLibrary());
+  el.querySelector('[data-v19-recent-next]')?.addEventListener('click',()=>void fetchFastRecentSongs());
+  markRows();
+  if(!state.initialized&&!state.loading&&!state.error&&!fastLegacyRequested)void fetchFastRecentSongs();
+}
+async function fetchFastRecentSongs(){
+  const state=fastRecentSongsState;
+  if(!state||state.loading||!state.hasMore||!fastDetailsAllowed||!fastHomeActive)return;
+  state.loading=true;state.error='';
+  try{
+    const params=new URLSearchParams({limit:'25'});if(state.cursor)params.set('cursor',state.cursor);
+    const data=await fastJSON('/api/v19/tracks?'+params,{timeout:9000});
+    if(!Array.isArray(data?.items)||typeof data.hasMore!=='boolean'||data.hasMore&&!data.nextCursor)throw new Error('Invalid recent page');
+    const seen=new Set(state.items.map(t=>t.id));
+    for(const t of normalizeFastTracks(data.items))if(!seen.has(t.id)){seen.add(t.id);byId[t.id]=markDelistedTrack(t);state.items.push(byId[t.id]);}
+    state.cursor=data.nextCursor||null;state.hasMore=data.hasMore;state.initialized=true;
+  }catch(e){
+    if(String(e?.message||'').includes('409')){state.items=[];state.cursor=null;state.initialized=false;state.hasMore=true;}
+    state.error='Recent songs unavailable. Retry or open complete HIVE catalogue.';
+  }finally{state.loading=false;if(fastHomeActive&&parse().a==='recent'&&['','songs'].includes(parse().arg))renderFastRecentSongs();}
+}
+function renderFastLocalDetail(kind,artist,album){
+  const albumMode=kind==='album-tracks',key=JSON.stringify([kind,artist,album]);
+  renderNav(albumMode?'recent':'artists');renderSub(albumMode?'recent':'artists',albumMode?'albums':null);noView();
+  const el=$('#list');
+  if(!fastLocalDetailState||fastLocalDetailState.key!==key)fastLocalDetailState={key,kind,artist,album,items:[],cursor:null,hasMore:true,loading:false,initialized:false,error:''};
+  const state=fastLocalDetailState;
+  const shown=state.items.filter(t=>!query||[t.title,t.artist,t.album].join(' ').toLowerCase().includes(query.toLowerCase()));
+  view={ids:shown.map(t=>t.id),label:albumMode?album:artist,pl:null};
+  const back=albumMode?'#recent/albums':'#artists';
+  const header=albumMode
+    ?`<div class="hero">${art(albumArt({artist,artists:[artist],album}),album)}<div><h1>${esc(album)}</h1><span class="muted">${esc(artist)} · local tracks only</span></div></div>`
+    :`<div class="hero">${art(artistArt(artist),artist,'round')}<div><h1>${esc(artist)}</h1><span class="muted">Local artist preview · ${state.items.length} loaded tracks</span></div></div>`;
+  const extra=albumMode?'This preview groups the selected local artist and album only. Soundtracks, other performers, reactions and complete album queues use full view.':
+    'This is not the full artist identity merge, discography, bio or gallery. Full view preserves PollenForager and HIVE metadata.';
+  el.innerHTML=`<a class="back" href="${back}">← ${albumMode?'Albums':'Artists'}</a>
+    <div class="fast-home-status"><span>Progressive ${albumMode?'Album':'Artist'} Details · Local catalogue</span><button type="button" class="btn ghost" data-v19-full>Open complete ${albumMode?'album':'artist'} and HIVE view</button></div>
+    ${header}<p class="muted">${extra}</p>
+    <p class="muted">Loaded ${state.items.length} visible local tracks. ${state.hasMore?'Additional tracks available.':'End of local preview.'} Search filters loaded rows only.</p>
+    <div class="playlist-consistent-table" aria-label="Local ${albumMode?'album':'artist'} tracks">${shown.map((t,i)=>row(t,albumMode?(Number(t.track_no)||i+1):i+1,'',true)).join('')}</div>
+    ${state.loading&&!state.initialized?'<p role="status" class="muted">Loading local tracks…</p>':''}
+    ${state.error?`<p role="alert" class="muted">${esc(state.error)}</p>`:''}
+    ${!state.loading&&(state.hasMore||state.error)?'<div class="artist-more-holder"><button type="button" class="btn" data-v19-detail-next>'+
+       (state.error?'Retry': 'Load more local tracks')+'</button></div>':''}
+    ${state.initialized&&!state.items.length&&!state.hasMore?empty('No visible local tracks for this selection. Open complete HIVE view to check other identities.'):''}`;
+  el.querySelector('[data-v19-full]')?.addEventListener('click',()=>void enableFullLibrary());
+  el.querySelector('[data-v19-detail-next]')?.addEventListener('click',()=>void fetchFastLocalDetail());
+  markRows();
+  if(!state.initialized&&!state.loading&&!state.error&&!fastLegacyRequested)void fetchFastLocalDetail();
+}
+async function fetchFastLocalDetail(){
+  const state=fastLocalDetailState;
+  if(!state||state.loading||!state.hasMore||!fastHomeActive||!fastDetailsAllowed)return;
+  state.loading=true;state.error='';
+  try{
+    const params=new URLSearchParams({artist:state.artist,limit:state.kind==='album-tracks'?'50':'25'});
+    if(state.kind==='album-tracks')params.set('album',state.album);
+    if(state.cursor)params.set('cursor',state.cursor);
+    const data=await fastJSON('/api/v19/'+state.kind+'?'+params.toString(),{timeout:10000});
+    if(data?.localOnly!==true||!Array.isArray(data?.items)||typeof data?.hasMore!=='boolean'||data.hasMore&&!data.nextCursor)
+      throw new Error('Invalid detail response');
+    const seen=new Set(state.items.map(t=>t.id));
+    for(const t of normalizeFastTracks(data.items))if(!seen.has(t.id)){seen.add(t.id);byId[t.id]=markDelistedTrack(t);state.items.push(byId[t.id]);}
+    state.cursor=data.nextCursor||null;state.hasMore=data.hasMore;state.initialized=true;
+  }catch(e){
+    if(String(e?.message||'').includes('409')){state.items=[];state.cursor=null;state.initialized=false;state.hasMore=true;}
+    state.error='Local details unavailable. Retry or open the complete HIVE view.';
+  }finally{
+    state.loading=false;
+    const route=parse();
+    if(fastHomeActive&&!fastLegacyRequested&&fastLocalDetailState===state&&
+      (state.kind==='artist-tracks'&&route.a==='artist'&&dec(route.arg)===state.artist||
+       state.kind==='album-tracks'&&route.a==='album'&&route.arg.split('/').length===2&&
+         dec(route.arg.split('/')[0])===state.artist&&dec(route.arg.split('/')[1])===state.album))
+      renderFastLocalDetail(state.kind,state.artist,state.album);
+  }
+}
+
 // Fast server-playlist browsing. Never promote a summary to a complete playlist
 // and never silently drop unknown/HIVE track references from a saved queue.
 function renderProgressiveServerPlaylists(route){
@@ -1578,6 +1694,7 @@ function render() {
   if(fastHomeActive && parse().a!=='home'){
     if(fastBrowseAllowed && renderProgressiveServerPlaylists(parse()))return;
     if(fastGroupsAllowed && renderProgressiveLocalGroups(parse()))return;
+    if(fastDetailsAllowed && renderProgressiveDetails(parse()))return;
     if(!fastLegacyRequested)void enableFullLibrary();
     return;
   }
@@ -4771,7 +4888,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.2.0a').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.2.0b').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

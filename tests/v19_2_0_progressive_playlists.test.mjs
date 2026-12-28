@@ -103,6 +103,6 @@ test('browser routes preserve HIVE fallback; no initial full tracks fetch for pr
  assert.match(app,/fetchFastPlaylistTracks/);
  assert.match(app,/if\(data\?\.requiresLegacy===true\)/);
  assert.match(app,/void enableFullLibrary\(\)/);
- assert.match(app,/\['home','playlists','playlist','artists','recent'\]/);
+ assert.match(app,/\['home','playlists','playlist','artists','recent','artist','album'\]/);
  assert.match(app,/fastBrowseAllowed/);
 });

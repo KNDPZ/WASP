@@ -30,8 +30,8 @@ test('boot log remains scrollable without a visible scrollbar',()=>{
   assert.match(css,/\.boot-events::-webkit-scrollbar\{width:0;height:0;display:none\}/);
 });
 test('version metadata and asset references align',()=>{
-  assert.equal(pkg.version,'19.2.0a');
-  assert.equal(pkg.waspVersion,'19.2.0a');
-  assert.match(html,/\/style\.css\?v=19\.2\.0a/);
-  assert.match(html,/WASP v19\.2\.0a — Progressive Artists & Albums \(Stage 2\)/);
+  assert.equal(pkg.version,'19.2.0b');
+  assert.equal(pkg.waspVersion,'19.2.0b');
+  assert.match(html,/\/style\.css\?v=19\.2\.0b/);
+  assert.match(html,/WASP v19\.2\.0b — Progressive Details & Recent Songs \(Stage 3\)/);
 });

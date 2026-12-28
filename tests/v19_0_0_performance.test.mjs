@@ -9,13 +9,13 @@ const worker=root('src/index.js'),app=root('public/app.js'),html=root('public/in
 const docker=root('docker-compose.yml'),boot=root('docker/start.sh'),pkg=JSON.parse(root('package.json'));
 
 test('v19.1.1 metadata is consistent and existing routes remain intact',()=>{
-  assert.equal(pkg.version,'19.2.0a');assert.equal(pkg.waspVersion,'19.2.0a');
-  assert.match(worker,/const BUILD_VERSION = "19\.2\.0a"/);
-  assert.match(root('src/mobile-bridge.js'),/const WASP_VERSION = '19\.2\.0a'/);
-  assert.match(html,/WASP v19\.2\.0a — Progressive Artists & Albums \(Stage 2\)/);
-  assert.match(html,/\/app\.js\?v=19\.2\.0a/);
-  assert.match(root('public/admin.html'),/\/admin\.js\?v=19\.2\.0a/);
-  assert.match(root('public/telemetry.html'),/\/telemetry-view\.js\?v=19\.2\.0a/);
+  assert.equal(pkg.version,'19.2.0b');assert.equal(pkg.waspVersion,'19.2.0b');
+  assert.match(worker,/const BUILD_VERSION = "19\.2\.0b"/);
+  assert.match(root('src/mobile-bridge.js'),/const WASP_VERSION = '19\.2\.0b'/);
+  assert.match(html,/WASP v19\.2\.0b — Progressive Details & Recent Songs \(Stage 3\)/);
+  assert.match(html,/\/app\.js\?v=19\.2\.0b/);
+  assert.match(root('public/admin.html'),/\/admin\.js\?v=19\.2\.0b/);
+  assert.match(root('public/telemetry.html'),/\/telemetry-view\.js\?v=19\.2\.0b/);
   assert.match(worker,/if \(path === "\/api\/tracks" && m === "GET"\)/);
   assert.match(app,/const results = await Promise\.all\(steps\.map/);
   assert.match(app,/if\(!background\&\&\(t\.fail\|\|!Array\.isArray\(t\.data\)/);

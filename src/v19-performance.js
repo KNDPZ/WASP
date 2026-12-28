@@ -23,7 +23,7 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.2.0a',
+    release: '19.2.0b',
     mode: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) ? 'fast-home-opt-in' : 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
     forceLegacy,
@@ -34,6 +34,8 @@ export function v19Configuration(env = {}) {
       // Stage 2 is a separate default-off gate: existing playlist deployments
       // must not activate artist/album grids automatically on image upgrade.
       progressiveGroups: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_PROGRESSIVE_BROWSE) && enabled(env.WASP_V19_PROGRESSIVE_GROUPS) },
+      // Stage 3 is independent of existing Stage 1/2 switches on upgrade.
+      progressiveDetails: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_PROGRESSIVE_BROWSE) && enabled(env.WASP_V19_PROGRESSIVE_GROUPS) && enabled(env.WASP_V19_PROGRESSIVE_DETAILS) },
       browserDeltaCache: { available: false, enabled: false },
       queryApis: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) },
       searchApis: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) },
