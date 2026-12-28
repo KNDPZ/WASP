@@ -43,7 +43,7 @@ export async function inspectV19Activation(DB,env={}){
     }catch{hive.checked=false;}
   }
   return {
-    schema:1,release:'19.2.1',checkType:'read-only',
+    schema:1,release:'19.3.0',checkType:'read-only',
     database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck,hiveIndex:hive},
     flags:flagSetup,
     structureReadyForControlledTests:schemaReady,

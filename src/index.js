@@ -1,3 +1,4 @@
+import {deltaRequested,deltaResponse} from './v19-delta.js';
 import {indexHiveShard} from './v19-hive.js';
 import {recordUserListen} from './social-listening.js';
 import {v19Configuration,v19FeatureEnabled,v19ServerTiming,V19_TIMED_ENDPOINTS} from './v19-performance.js';
@@ -37,8 +38,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.2.1";
-const BUILD_LABEL = "HIVE Fast and Federated Indexing";
+const BUILD_VERSION = "19.3.0";
+const BUILD_LABEL = "Revision-Aware Browser Delta Cache";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2809,14 +2810,21 @@ async function api(req, env, url, ctx) {
   if(path.startsWith('/api/v19/') && m==='GET'){
     if(!v19FeatureEnabled(env,'QUERY_APIS',['QUERY_APIS']))
       return json({error:'Experimental v19 query APIs are disabled'},404,{'cache-control':'no-store'});
-    try{return await v19CatalogueResponse(url,DB,{readPolicy:readDelists,revision:catalogueVersion,
+    try{
+      const deltaEnabled=v19Configuration(env).features.browserDeltaCache.enabled;
+      const result=await v19CatalogueResponse(url,DB,{readPolicy:readDelists,revision:catalogueVersion,deltaEnabled,
       groupedEnabled:v19FeatureEnabled(env,'GROUP_APIS',['GROUP_APIS']),
       searchEnabled:v19FeatureEnabled(env,'SEARCH_APIS',['SEARCH_APIS']),
       fastHomeEnabled:v19FeatureEnabled(env,'FAST_HOME',['FAST_HOME']),
       progressiveBrowseEnabled:v19FeatureEnabled(env,'PROGRESSIVE_BROWSE',['PROGRESSIVE_BROWSE']),
       progressiveGroupsEnabled:v19FeatureEnabled(env,'PROGRESSIVE_GROUPS',['PROGRESSIVE_GROUPS']),
       progressiveDetailsEnabled:v19FeatureEnabled(env,'PROGRESSIVE_DETAILS',['PROGRESSIVE_DETAILS']),
-      hiveEnabled:v19Configuration(env).features.hiveSearch.enabled});}
+      hiveEnabled:v19Configuration(env).features.hiveSearch.enabled});
+      if(!deltaEnabled||!result.ok||!deltaRequested(req,path))return result;
+      // A transport failure can only fall back to the fresh, filtered page.
+      try{return await deltaResponse(result,req,await sessionInfo(req,env));}
+      catch{return result;}
+    }
     catch(error){
       // Never expose database SQL, delist contents or origin credentials.
       return json({error:error?.message==='GROUP_POLICY_UNVERIFIED'

@@ -1,5 +1,6 @@
 // WASP v19.1.1: bounded, opt-in startup contracts, no global catalogue download.
-// These helpers never write cache or mutate the audio element.
+// Optional page validation leaves audio and saved queue restoration untouched.
+import {pageRequest} from './v19-delta.mjs?v=19.3.0';
 export const FAST_HOME_LIMIT=12;
 export const FAST_QUEUE_LIMIT=12;
 export function canStartFastHome(status,capabilities,query=''){
@@ -27,8 +28,10 @@ export async function fastJSON(url,{timeout=5500,signal}={}){
   const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
   const clock=setTimeout(abort,timeout);
   try{
-    const response=await fetch(url,{cache:'no-store',credentials:'same-origin',signal:controller.signal,headers:{accept:'application/json'}});
-    if(!response.ok)throw new Error('Fast API unavailable (HTTP '+response.status+')');
-    return await response.json();
+    return await pageRequest(url,async headers=>{
+      const response=await fetch(url,{cache:'no-store',credentials:'same-origin',signal:controller.signal,headers:{accept:'application/json',...headers}});
+      if(!response.ok)throw new Error('Fast API unavailable (HTTP '+response.status+')');
+      return response.json();
+    });
   }finally{clearTimeout(clock);signal?.removeEventListener('abort',abort);}
 }

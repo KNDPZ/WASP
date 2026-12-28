@@ -1,21 +1,22 @@
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.2.1';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.2.1';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.0';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.0';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.0';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.2.1";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.0";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.2.1';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.2.1';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.2.1";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.0';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.0';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.0";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -199,7 +200,7 @@ async function refreshDelists({rerender=false}={}){
     const changed=JSON.stringify(localDelists)!==JSON.stringify(next);
     localDelists=next;applyDelists();
     if(changed&&cur()?.delisted){routingIntent=false;clearRouteTimer();audio.pause();audio.removeAttribute('src');audio.load();routeNotice('This track has been delisted on this server.');}
-    if(changed)invalidateArtistIndex();
+    if(changed){if(rerender)resetDelta();invalidateArtistIndex();}
     if(changed&&rerender)render();
   }catch{}
 }
@@ -778,6 +779,7 @@ async function bootStart(){
     window.__waspBoot?.status('Fast Home','Checking indexed search and current catalogue');
     const capabilities=await fastJSON('/api/v19/capabilities',{timeout:4500});
     if(!canStartFastHome(status,capabilities,location.search))return void load();
+    configureDelta(status.features.browserDeltaCache?.enabled===true&&capabilities.resources.browserDeltaCache===true&&new URLSearchParams(location.search).get('wasp_delta')!=='0');
     fastBrowseAllowed=!!(status?.features?.progressiveBrowse?.enabled===true&&
       capabilities?.resources?.progressiveBrowse===true);
     fastGroupsAllowed=!!(status?.features?.progressiveGroups?.enabled===true&&
@@ -4708,7 +4710,7 @@ $("#lcancel").addEventListener("click", () => $("#dlg").close());
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lid").value, password: $("#lpw").value }) });
-  if (r.ok) { const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
+  if (r.ok) { resetDelta();const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
 });
 
 
@@ -4911,7 +4913,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.2.1').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.0').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5141,6 +5143,7 @@ async function logOutWithoutReload(){
   try{
     const response=await fetch('/api/logout',{method:'POST'});
     if(!response.ok)throw Error('Could not log out.');
+    resetDelta();
     $('#accountDrop')?.classList.add('hidden');
     await refreshAccount();
     // Replace only the browsing view; audio is a sibling of #list and keeps playing.
@@ -5659,7 +5662,7 @@ $("#registerForm").onsubmit=async e=>{
  // New users may sign in immediately; neither operation reloads #audio.
  const session=await postJSON('/api/login',{id:username,password}).catch(()=>null);
  $("#registerDlg").close();$("#regPw").value='';$("#regPw2").value='';$("#regErr").textContent='';
- if(session?.ok){await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
+ if(session?.ok){resetDelta();await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
  else{$("#dlg").showModal();$("#lid").value=username;}
 };
 $("#accountMenu").addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)setAccountMenuOpen(true);});

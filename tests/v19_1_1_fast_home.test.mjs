@@ -101,10 +101,10 @@ test('Fast Home never replaces mounted audio or silently switches legacy API glo
 });
 test('docker, local Worker, release flag and revision are aligned',()=>{
   const docker=source('docker-compose.yml'),sh=source('docker/start.sh'),pkg=JSON.parse(source('package.json'));
-  assert.equal(pkg.version,'19.2.1');assert.equal(pkg.waspVersion,'19.2.1');
+  assert.equal(pkg.version,'19.3.0');assert.equal(pkg.waspVersion,'19.3.0');
   assert.match(docker,/WASP_V19_FAST_HOME: \$\{WASP_V19_FAST_HOME:-0\}/);
   assert.match(sh,/--var "WASP_V19_FAST_HOME:\$\{WASP_V19_FAST_HOME:-0\}"/);
-  assert.match(source('src/v19-performance.js'),/release: '19.2.1'/);
+  assert.match(source('src/v19-performance.js'),/release: '19.3.0'/);
 });
 
 test('Worker entrypoint enforces server-side feature flags and read-only lookup',async()=>{

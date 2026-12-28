@@ -1,0 +1,194 @@
+{
+  "release": "19.3.0",
+  "base_release": "19.2.1",
+  "base_zip_sha256": "27bf7dd875a9ecf558b1af2d854e0d5c8d43a4e4d4b9fd8d8285e24a528fffb0",
+  "required_flag": "WASP_V19_BROWSER_DELTA_CACHE=0 on initial deploy",
+  "changed_paths": [
+    {
+      "path": ".env.example",
+      "sha256": "85ebb9dc116c7dcdfb09714a2fce6279885c68d0261a0ad25599f75f58353cd2",
+      "previous_sha256": "ecb0d8d092eaf86689250e7d0c1ccb6cc22c55507af8fb5f78d08b1dde8ab05e"
+    },
+    {
+      "path": "README.md",
+      "sha256": "3787b1f0473cfbef4e7c760e007e89719c1bea5ff18461dbdf4a996d5e0cd721",
+      "previous_sha256": "cabc4f968e4d8fd7d5b500b5e8893501518c2174dca7a3b0224e3c5ef626c3fe"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "d35b3b09b81c93be0ecacb92651c56961a40589629cd5241b1213fc46d6f580e",
+      "previous_sha256": "fc0035d44752c98ea31be95bf7d80cf72392acb2ce80eaac13da749ee5452769"
+    },
+    {
+      "path": "docker/start.sh",
+      "sha256": "907cdd42845858435f9689d1f7a37ce2443620ba8cdae673cac0874234ebfeec",
+      "previous_sha256": "ca30d700a6999c6e9a8fc32b563580eb85dfb5d561d944569bfca972dba12f7c"
+    },
+    {
+      "path": "docs/V19-3-0-BROWSER-DELTA-CACHE.md",
+      "sha256": "a5455d6d3b9686e5a8e5278ead9c91cffbc056413902b896a08fa83efeb18de3",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.0/DEPLOYMENT-INSTRUCTIONS.md",
+      "sha256": "dfda8965ab80523d98775db7d26e9ac8152563cec91f4cef5f020c358e8c78c8",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.0/GITHUB-RELEASE-NOTES.md",
+      "sha256": "f66fc98f3b9b85c0c4fbffcd82a93878da54ffa1b1b65835e2bb564c9e3d0e8d",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.0/LOW-PRIORITY-ISSUES.md",
+      "sha256": "461569576622c49c0e8e7394aa4dc03f2b450fe0ca262495ad8d41f502983ac5",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.0/RELEASE-CHECKLIST.md",
+      "sha256": "b108dddc07251c7afb1777face36798f31c0db6d22bdba347f883b942700d7a6",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.0/VALIDATION-REPORT.md",
+      "sha256": "8655befdb8084926133e003a8f6b71748c454e51c25cb7820b118f5713dc3a7b",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "sha256": "009de1eff1e41fbbee360d1b7448765af14a982020f44c230c1e1bb01768b1ab",
+      "previous_sha256": "9fc10f494c60196f6142dc47c6707359a6455f92d34fd6d9d0188834fe2a5827"
+    },
+    {
+      "path": "package.json",
+      "sha256": "3c420bdf1786bb7b7ac9611509132e2fe8e1c3a334a4b92a61a740cc557a393d",
+      "previous_sha256": "ea234dc68207156a74d98b9dbec416387275bded25dd569939d3b00f3495a774"
+    },
+    {
+      "path": "public/admin.html",
+      "sha256": "a778c28addc22be767c0876bf78dd5599f38dc27c069490210a439fd5abc2dd3",
+      "previous_sha256": "7e9b6d8efc14fc44a19cc03ba437c66436335de714886b69420b17d857d991c5"
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "f274954fdc244a727b522182d96bc587bb3dadcc771308ba1df2ff2c28cf1624",
+      "previous_sha256": "1764a6a4fde0ef7174640437add9f17f87ca761343f01482da0ddbee911d498f"
+    },
+    {
+      "path": "public/index.html",
+      "sha256": "fe490595eeda01f944aa3e942ed56aa0cc5ff50687cfc3e3c8376f70e60dfa2c",
+      "previous_sha256": "88b0ffd7d6a60f65b54a08bc98212ae98f96184e582db7b5710c6eb85df3740f"
+    },
+    {
+      "path": "public/telemetry.html",
+      "sha256": "173d7c882a5b002ed87b73051361cc3f43316d6ec9c26b2eac54ad8fc5c17223",
+      "previous_sha256": "9324c91e8f3e730e08cf2ddbff386bb14e5154aa982a4640f28dcefd116439fb"
+    },
+    {
+      "path": "public/v19-delta.mjs",
+      "sha256": "9d43509c2e9cfd72a9e7c66f9ec6f5d24511c010ac9f29189055439e22568072",
+      "previous_sha256": null
+    },
+    {
+      "path": "public/v19-fast-home.mjs",
+      "sha256": "b03f759fb3b55a6f13da278b622da7d0f205d1a31c37289e2ccc80b470052a32",
+      "previous_sha256": "8209670b79ea0073f662f96ad8197f2a9036674020a8910a2f168e113496f7c5"
+    },
+    {
+      "path": "scripts/sync-version.mjs",
+      "sha256": "0ec611d8d571cb380002eb1f621ef3a00eda98c530c77678160a0866aa373a33",
+      "previous_sha256": "88a9f390e5ad7f3ddc3e38a8f05fbf1200c02cfe5020b4916f65a5e7ce792b53"
+    },
+    {
+      "path": "src/index.js",
+      "sha256": "e0afa5383dc06e165ee919639e035993b16d90cbb75901149cadfe4805047ac3",
+      "previous_sha256": "70eb9185ef548ffb1c794e053b850bb9a4ee1116f89c595b7b43872b212988cc"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "sha256": "6dee31df9186e66dd976ce2bc99a22a61e4a0ad3a4343702f525b6ab26c0d55a",
+      "previous_sha256": "8b7d8973ee7ee0e6277df41711358a3777fc43ff3e3c1d978015e36a9f87be02"
+    },
+    {
+      "path": "src/release-docs.js",
+      "sha256": "17d68c6b4cfcf60bca55d69abca828e27f5a0f4a009acea06df4b4a79756c58e",
+      "previous_sha256": "5cf8a432397f6994b6c8ff3e8b99e1d68a9543a39914795a32a7550d1f1ea2b8"
+    },
+    {
+      "path": "src/v19-activation.js",
+      "sha256": "41cde73b3071784ea2f70ba9e289c4e9604db421338442c3d24e8e70234266f8",
+      "previous_sha256": "f976a5c74f5cac73a8b38a45b494c12a2a6ea71d08591a7e3aca3f3cabbefdf2"
+    },
+    {
+      "path": "src/v19-catalogue.js",
+      "sha256": "071b4a226f9bd7a281f42362b68ced1db7c5afdef2f9359ad23f12258cc52ced",
+      "previous_sha256": "c57079115915dcac99b73c882e1987adbf830fee81912458459dd17c4fcb0ad9"
+    },
+    {
+      "path": "src/v19-delta.js",
+      "sha256": "af7fb57d9c1287f6b3eb6de8bf4e462a40b71ec829770d49a3ba6e8e7194b1da",
+      "previous_sha256": null
+    },
+    {
+      "path": "src/v19-performance.js",
+      "sha256": "3e3934e6e0dac343c664aea9153c87b75db20557eba383ddbf4dac68a7c3bd46",
+      "previous_sha256": "388a2b21c7c659e12e1691962fdb1406886e53585129f14b2776d3ccc705ddeb"
+    },
+    {
+      "path": "tests/delta-browser-server.mjs",
+      "sha256": "cc9e2c34a388bfaa23b0c0888675ccff382f941b2adce1bcb1128a232ba0f6cf",
+      "previous_sha256": null
+    },
+    {
+      "path": "tests/delta-fixture.mjs",
+      "sha256": "1b45116b0209084e5e3e7fc8e05451059df0ac759d01fa1cb8f9f367a72d6e0d",
+      "previous_sha256": null
+    },
+    {
+      "path": "tests/ui_v19_3_0_delta.py",
+      "sha256": "41d50abe2039a3f4937b4b9851cc00fe07851fe99f2dcf7337c8d922baee9458",
+      "previous_sha256": null
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "sha256": "8d16381dab0489398e6e311ac6a79a2d1ec9c868e64c44fe7513fb0d71958f6c",
+      "previous_sha256": "e1d83a1eeebf14a92872e380bde3ca47d8a2b3f46681cf071f1d3d5edfee6557"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "sha256": "c32130f579861ee3707268592d4b9e46ae6440097edcf5ec9e76fc5d2d268c4d",
+      "previous_sha256": "2594905f8d245b05574f5b1fdef8fd5bf7ade44aec698ecb838bce25c883388f"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "sha256": "d04c7597cb115ab6b337abdb981193e25e0a3c87286dbe58e129bcbf1b9113dc",
+      "previous_sha256": "ffa2be7c522c4110a3a2dc43bc8877b602d52a756d3e7ffbeb558c6bebfae297"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "sha256": "a97778e9276329d0629c03330d6e30d6455a7704192607d5b8329e16836db979",
+      "previous_sha256": "bc5bdf0b96205bf8a76de1446ca371c33d8d5669c3b39689cee016839cb2c01b"
+    },
+    {
+      "path": "tests/v19_1_1a_readiness.test.mjs",
+      "sha256": "89f5a34c801f09ce07bcd15f73fd92453c5daa03f3995a30d0ea1b8aa55d54a7",
+      "previous_sha256": "a1da34de2d70dc04d831f34b6e3a80a61a748cb3041e658c4394f7fa89db5b02"
+    },
+    {
+      "path": "tests/v19_2_0a_progressive_groups.test.mjs",
+      "sha256": "36a44edbbd46cb3b2051b1259637225f9808eb0bdd8f7e0ba5d97ac74fac39b9",
+      "previous_sha256": "4e7293a1979cb765f52d963bac168a1526f8213e87340be94d53125ec5fd160d"
+    },
+    {
+      "path": "tests/v19_2_0b_progressive_details.test.mjs",
+      "sha256": "e7f1bce146fc056d565b0b9412d318d36f15c574a59d5d44bab6cde2a25c5414",
+      "previous_sha256": "d64239fd9724ff66395081c3d3defee0e316138f2d3a0bf07ecf94c3af54e8ad"
+    },
+    {
+      "path": "tests/v19_3_0_delta.test.mjs",
+      "sha256": "e331f601550850a6671db01e78818b8dc0aa89e611ab835eb01b38fdd5fe8989",
+      "previous_sha256": null
+    }
+  ],
+  "excluded_self": "docs/releases/v19.3.0/UPDATE-MANIFEST.json"
+}

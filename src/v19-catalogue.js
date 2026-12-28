@@ -177,7 +177,7 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false,progressiveDetailsEnabled=false,hiveEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false,progressiveDetailsEnabled=false,hiveEnabled=false,deltaEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(kind==='hive-search'){
     if(!hiveEnabled||!searchEnabled)return error(404,'HIVE search disabled');
@@ -213,7 +213,7 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     const progressiveDetailsReady=progressiveDetailsEnabled&&progressiveGroupsReady;
     const hiveReady=hiveEnabled&&searchIndex.ready&&await hiveSchemaReady(DB);
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{hiveSearch:!!hiveReady,bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveDetails:progressiveDetailsReady,artistTracks:progressiveDetailsReady,albumTracks:progressiveDetailsReady,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
+      resources:{browserDeltaCache:!!(deltaEnabled&&fastHomeEnabled&&groupIndex.ready&&searchIndex.ready),hiveSearch:!!hiveReady,bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveDetails:progressiveDetailsReady,artistTracks:progressiveDetailsReady,albumTracks:progressiveDetailsReady,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
       search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
       pagination:'keyset',maxPageSizes:PAGE_LIMITS});
