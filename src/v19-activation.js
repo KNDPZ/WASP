@@ -1,5 +1,6 @@
 // WASP v19.1.1b: ADMIN-ONLY, READ-ONLY production activation diagnostics.
 // No DDL, DML, scans, index backfill, network calls, secrets, or cache writes.
+import {hiveSchemaReady,hiveState} from './v19-hive.js';
 import {inspectV19Indexes} from './v19-indexes.js';
 import {inspectV19Search} from './v19-search.js';
 import {v19Configuration} from './v19-performance.js';
@@ -30,9 +31,20 @@ export async function inspectV19Activation(DB,env={}){
     queryApis:flags.features.queryApis.enabled,
     searchApis:flags.features.searchApis.enabled,
     fastHome:flags.features.fastHome.enabled};
+  let hive={enabled:flags.features.hiveSearch.enabled,installed:false,indexedPeers:0};
+  if(flags.features.hiveSearch.enabled){
+    try{
+      hive.installed=await hiveSchemaReady(DB);
+      if(hive.installed){
+        const state=await hiveState(DB);
+        const counts=await DB.prepare('SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN ready=0 THEN 1 ELSE 0 END),0) AS pending FROM v19_hive_shards').first();
+        hive={...hive,indexedPeers:state.peers.length,totalShards:Number(counts.total),pendingShards:Number(counts.pending)};
+      }
+    }catch{hive.checked=false;}
+  }
   return {
-    schema:1,release:'19.2.0b',checkType:'read-only',
-    database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck},
+    schema:1,release:'19.2.1',checkType:'read-only',
+    database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck,hiveIndex:hive},
     flags:flagSetup,
     structureReadyForControlledTests:schemaReady,
     activeFastHome:schemaReady&&flags.features.fastHome.enabled,

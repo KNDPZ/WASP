@@ -4,6 +4,8 @@ import {hiddenByDelist,markDelisted} from './delists.js';
 import {inspectV19Indexes} from './v19-indexes.js';
 import {inspectV19Search,v19SearchPage,v19SearchTerms} from './v19-search.js';
 
+import {hiveSchemaReady,hiveState,hiveSearchPage} from './v19-hive.js';
+
 const PREFIX='/api/v19/';
 const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,'playlist-tracks':50,'artist-tracks':25,'album-tracks':50,artists:25,albums:25,search:50});
 const textEncoder=new TextEncoder();
@@ -175,8 +177,30 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false,progressiveDetailsEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false,progressiveGroupsEnabled=false,progressiveDetailsEnabled=false,hiveEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
+  if(kind==='hive-search'){
+    if(!hiveEnabled||!searchEnabled)return error(404,'HIVE search disabled');
+    if(!await inspectV19Search(DB).then(s=>s.ready)||!await hiveSchemaReady(DB))return error(503,'HIVE search indexes not installed');
+    if([...url.searchParams.keys()].some(k=>!['q','limit','cursor'].includes(k)||url.searchParams.getAll(k).length!==1))
+      return error(400,'Invalid HIVE search parameter');
+    const query=url.searchParams.get('q')||'';
+    let limit;try{v19SearchTerms(query);limit=v19PageLimit(url.searchParams.get('limit'),'search');}catch(e){return error(400,e.message);}
+    const policy=await readPolicy(DB),state=await hiveState(DB);
+    const fingerprint=await policyFingerprint({rules:[{kind:'hive',key_artist:JSON.stringify([state.revision,state.peers.map(p=>[p.id,p.url]),limit,query]),key_title:'',hide_search:0}]});
+    const rev=await revision(DB),policyToken=await policyFingerprint(policy),cursorRevision=rev+':'+fingerprint;
+    let after;
+    try{after=decodeV19Cursor(url.searchParams.get('cursor'),{kind:'search',revision:cursorRevision,policy:policyToken});}
+    catch(e){return e.message==='CATALOG_CHANGED'?error(409,'HIVE catalogue or policy changed; restart search',{reset:true}):error(400,'Invalid cursor');}
+    const page=await hiveSearchPage(DB,{query,limit,offset:after?.[0]||0,policy,state});
+    const current=await hiveState(DB);
+    if(current.revision!==state.revision||JSON.stringify(current.peers.map(p=>[p.id,p.url]))!==JSON.stringify(state.peers.map(p=>[p.id,p.url]))||
+       await revision(DB)!==rev||await policyFingerprint(await readPolicy(DB))!==policyToken)
+      return error(409,'HIVE catalogue or policy changed; restart search',{reset:true});
+    return response({version:1,resource:kind,scope:'local-and-saved-peers',indexedPeers:state.peers.length,peerLimitReached:state.capped,
+      coverage:'partial-cached-snapshots',revision:rev,policy:policyToken,items:page.items,limit,hasMore:page.hasMore,
+      nextCursor:page.after?encodeV19Cursor({kind:'search',revision:cursorRevision,policy:policyToken,after:page.after}):null});
+  }
   if(!v19Resources.includes(kind))return error(404,'Not found');
   if(kind==='capabilities'){
     const groupIndex=(groupedEnabled||fastHomeEnabled)?await inspectV19Indexes(DB):{ready:false};
@@ -187,8 +211,9 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     // search readiness remain mandatory; neither flag causes a migration.
     const progressiveGroupsReady=progressiveGroupsEnabled&&progressiveBrowseEnabled&&fastHomeEnabled&&searchEnabled&&groupIndex.ready&&searchIndex.ready;
     const progressiveDetailsReady=progressiveDetailsEnabled&&progressiveGroupsReady;
+    const hiveReady=hiveEnabled&&searchIndex.ready&&await hiveSchemaReady(DB);
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveDetails:progressiveDetailsReady,artistTracks:progressiveDetailsReady,albumTracks:progressiveDetailsReady,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
+      resources:{hiveSearch:!!hiveReady,bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveDetails:progressiveDetailsReady,artistTracks:progressiveDetailsReady,albumTracks:progressiveDetailsReady,artists:groupsReady||progressiveGroupsReady,albums:groupsReady||progressiveGroupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
       search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
       pagination:'keyset',maxPageSizes:PAGE_LIMITS});

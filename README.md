@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V18-9-4-MOUNT-LOCATIONS.md">Latest feature guide (v18.9.4)</a>
+    <a href="docs/V19-2-1-HIVE-FAST-INDEX.md">Latest feature guide (v19.2.1)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source release candidate: v19.2.0b — Progressive Details & Recently Added Songs (Stage 3).** The live v19.2.0a baseline has user-verified Fast Home, indexed search, Progressive Playlists, and Artists/Albums grids. Stage 3 provides a new independently gated **local-only** artist/album detail preview and paginated recent song browsing, preserving the mature HIVE, PollenForager/biography/gallery and full-queue detail pages via legacy fallback. `WASP_V19_PROGRESSIVE_DETAILS=0` by default: upgrading the image does not activate Stage 3. See [v19.2.0b release checklist](docs/releases/v19.2.0b/RELEASE-CHECKLIST.md), [GitHub release notes](docs/releases/v19.2.0b/GITHUB-RELEASE-NOTES.md), and [original roadmap](docs/roadmap/V19-PROGRESS.md). Source tests are **not** production approval.
+**Current source release candidate: v19.2.1 — HIVE Fast and Federated Indexing.** Stage 3 v19.2.0b live API canary passed on ZimaOS; browser acceptance remains pending. v19.2.1 adds optional bounded search over local metadata and indexed saved peer snapshots. It requires the additive operator SQL and `WASP_V19_HIVE_SEARCH=1`; the default is off. See [release checklist](docs/releases/v19.2.1/RELEASE-CHECKLIST.md), [GitHub release notes](docs/releases/v19.2.1/GITHUB-RELEASE-NOTES.md), and [roadmap](docs/roadmap/V19-PROGRESS.md). Source tests do not establish production approval.
 
 **Previous profile release: v18.10.3 — Seamless Profiles & Playback-Safe Accounts.** Regular users register/login into the in-page `/#profile` workspace without reloading the player; logging out preserves playback and the in-memory queue. The main sidebar now says **Profile**, with Bio, Find users, Account settings (including profile-picture uploads), Publish & connection, Playlist settings and Log Out. Playlist creator links open guest-accessible public member profiles under Find users. The 10-slide user-supplied featured presentation is the updated sample for administrators; existing saved custom slides are preserved. See [v18.10.3 release notes](docs/V18-10-3-SEAMLESS-PROFILES.md). Personal and public listening profiles now feature 13 artists and albums, compact scrollable top songs and recent listening lists (20 items each), and a circular 24-hour listening clock. Bio shows the owner's listening statistics automatically. Biography and privacy controls are under Account settings, and clicking a username on a public user's playlist opens a shareable, guest-accessible public profile. See [v18.10.2 release notes](docs/V18-10-2-LISTENING-PROFILE-LAYOUT.md). The last 30-day window and the privacy-first, per-section opt-in of v18.10.1 are unchanged.
 

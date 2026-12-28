@@ -1,3 +1,4 @@
+import {indexHiveShard} from './v19-hive.js';
 import {recordUserListen} from './social-listening.js';
 import {v19Configuration,v19FeatureEnabled,v19ServerTiming,V19_TIMED_ENDPOINTS} from './v19-performance.js';
 import {v19CatalogueResponse} from './v19-catalogue.js';
@@ -36,8 +37,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.2.0b";
-const BUILD_LABEL = "Progressive Details & Recent Songs (Stage 3)";
+const BUILD_VERSION = "19.2.1";
+const BUILD_LABEL = "HIVE Fast and Federated Indexing";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -1118,15 +1119,25 @@ async function refreshSpotifyPeerCatalogue(env,{max=4,offset=null}={}){
     try{
       if(approved.some(p=>p.id===peer.id) && !(await publicPeerDNS(new URL(peer.url).hostname)))continue;
       const version=requireNoRedirect(await fetch(peer.url+'/api/catalog-version',{signal:AbortSignal.timeout(6000),redirect:'manual'}));
-      if(!version.ok)continue;
+      const hive=v19Configuration(env).features.hiveSearch.enabled;
+      if(!version.ok&&!(hive&&version.status===404)){
+        if(hive)await DB.prepare("UPDATE peers SET last_error='Catalogue check failed' WHERE id=?").bind(peer.id).run();
+        continue;
+      }
       reachable++;
-      const rev=clean((await version.json()).revision,80);
+      const rev=version.ok?clean((await version.json()).revision,80):'';
       const cached=await DB.prepare('SELECT revision,synced_at FROM peer_catalogue_cache WHERE peer_id=?').bind(peer.id).first();
-      if(cached?.synced_at && cached.revision===rev){await DB.prepare('UPDATE peers SET last_ok=?,last_error=NULL WHERE id=? AND last_error IS NOT NULL').bind(Date.now(),peer.id).run();continue;}
+      if(cached?.synced_at && (!hive||rev) && cached.revision===rev){await DB.prepare(hive?'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=?':'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=? AND last_error IS NOT NULL').bind(Date.now(),peer.id).run();continue;}
       await syncPeerPhase(env,peer,'tracks');
       if(rev)await DB.prepare('UPDATE peer_catalogue_cache SET revision=? WHERE peer_id=?').bind(rev,peer.id).run();
       updated++;
-    }catch{/* Disconnected peer is retried next run without deleting data. */}
+    }catch{
+      // Keep legacy cache, but fast search must omit failed admin sources.
+      if(v19Configuration(env).features.hiveSearch.enabled)
+        await DB.prepare("UPDATE peers SET last_error='Catalogue sync failed' WHERE id=?").bind(peer.id).run().catch(()=>{});
+      if(v19Configuration(env).features.hiveSearch.enabled&&approved.some(p=>p.id===peer.id))
+        await DB.prepare("UPDATE user_published_peers SET last_error='Catalogue sync failed' WHERE id=?").bind(peer.id).run().catch(()=>{});
+    }
   }
   if(offset===null&&candidates.length)await DB.prepare("INSERT INTO settings(key,value) VALUES('spotify_peer_cursor',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
     .bind(String((pos+checked)%candidates.length)).run();
@@ -2146,8 +2157,13 @@ async function syncPeerPhase(env,peer,phase){
   }
   if(segment.length)chunks.push(JSON.stringify(segment));
   await env.DB.prepare("INSERT OR IGNORE INTO peer_catalogue_cache(peer_id) VALUES(?)").bind(peer.id).run();
-  const statements=[env.DB.prepare("DELETE FROM peer_catalogue_chunks WHERE peer_id=? AND kind=?").bind(peer.id,phase)];
-  for(let i=0;i<chunks.length;i++)statements.push(env.DB.prepare("INSERT INTO peer_catalogue_chunks(peer_id,kind,shard,body) VALUES(?,?,?,?)").bind(peer.id,phase,i,chunks[i]));
+  const incremental=phase==="tracks"&&v19Configuration(env).features.hiveSearch.enabled;
+  const statements=[incremental
+    ?env.DB.prepare("DELETE FROM peer_catalogue_chunks WHERE peer_id=? AND kind=? AND shard>=?").bind(peer.id,phase,chunks.length)
+    :env.DB.prepare("DELETE FROM peer_catalogue_chunks WHERE peer_id=? AND kind=?").bind(peer.id,phase)];
+  for(let i=0;i<chunks.length;i++)statements.push(env.DB.prepare(incremental
+    ?"INSERT INTO peer_catalogue_chunks(peer_id,kind,shard,body) VALUES(?,?,?,?) ON CONFLICT(peer_id,kind,shard) DO UPDATE SET body=excluded.body WHERE body<>excluded.body"
+    :"INSERT INTO peer_catalogue_chunks(peer_id,kind,shard,body) VALUES(?,?,?,?)").bind(peer.id,phase,i,chunks[i]));
   statements.push(env.DB.prepare("UPDATE peer_catalogue_cache SET synced_at=? WHERE peer_id=?").bind(Date.now(),peer.id));
   await env.DB.batch(statements);
   if(phase==="tracks")await env.DB.prepare("UPDATE peers SET track_count=?,last_ok=?,last_error=NULL WHERE id=?")
@@ -2291,6 +2307,8 @@ async function executeManualCron(env,kind,runId){
 }
 async function telemetryScheduleTick(env,when=Date.now(),{skipTelemetry=false}={}){
   const minute=Math.floor(when/60000), slot=((minute%5)+5)%5;
+  if(v19Configuration(env).features.hiveSearch.enabled)
+    await indexHiveShard(env.DB).catch(()=>{});
   // Separate expensive operations across invocations. Each branch does one
   // kind of work; a catalogue deadline cannot prevent telemetry ingestion.
   if(slot===1){await ensureTelemetrySchemaForMetadata(env);return {metadata:await runMetadata(env).catch(e=>({error:String(e.message)}))};}
@@ -2299,7 +2317,7 @@ async function telemetryScheduleTick(env,when=Date.now(),{skipTelemetry=false}={
   if(slot===4){
     const queued=await env.DB.prepare("SELECT 1 FROM requests WHERE status='active' LIMIT 1").first();
     const drafts=await env.DB.prepare("SELECT 1 FROM spotify_user_imports WHERE state='draft' LIMIT 1").first().catch(()=>null);
-    return {catalogues:queued||drafts?await refreshSpotifyPeerCatalogue(env,{max:1}).catch(e=>({error:String(e.message)})):{checked:0}};
+    return {catalogues:queued||drafts||v19Configuration(env).features.hiveSearch.enabled?await refreshSpotifyPeerCatalogue(env,{max:1}).catch(e=>({error:String(e.message)})):{checked:0}};
   }
   // Existing five-minute housekeeping is shared by Workers and Docker.
   // Public expiry itself is immediate via the feed predicate below.
@@ -2797,7 +2815,8 @@ async function api(req, env, url, ctx) {
       fastHomeEnabled:v19FeatureEnabled(env,'FAST_HOME',['FAST_HOME']),
       progressiveBrowseEnabled:v19FeatureEnabled(env,'PROGRESSIVE_BROWSE',['PROGRESSIVE_BROWSE']),
       progressiveGroupsEnabled:v19FeatureEnabled(env,'PROGRESSIVE_GROUPS',['PROGRESSIVE_GROUPS']),
-      progressiveDetailsEnabled:v19FeatureEnabled(env,'PROGRESSIVE_DETAILS',['PROGRESSIVE_DETAILS'])});}
+      progressiveDetailsEnabled:v19FeatureEnabled(env,'PROGRESSIVE_DETAILS',['PROGRESSIVE_DETAILS']),
+      hiveEnabled:v19Configuration(env).features.hiveSearch.enabled});}
     catch(error){
       // Never expose database SQL, delist contents or origin credentials.
       return json({error:error?.message==='GROUP_POLICY_UNVERIFIED'
