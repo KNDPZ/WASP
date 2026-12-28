@@ -1,4 +1,14 @@
-import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1a';
+const startup=bootTrace();
+window.__waspStartupTrace=startup.read;
+let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
+function legacy(reason){
+ startup.add('legacy',reason);
+ window.__waspBoot?.status('Fast Home','Full catalogue: '+reason);
+ bootPending=false;
+ return load();
+}
+import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1a';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -6,25 +16,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1a';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1a';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1a';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1a";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1a';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1a';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1a";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -201,15 +211,16 @@ function applyDelists(){
   for(const t of Object.values(byId))markDelistedTrack(t);
   for(const t of peerReactionTracks.values())markDelistedTrack(t);
 }
-async function refreshDelists({rerender=false}={}){
+async function refreshDelists({rerender=false,signal}={}){
   try{
-    const r=await fetch('/api/delists',{cache:'no-store'});if(!r.ok)return;
+    const r=await fetch('/api/delists',{cache:'no-store',signal});if(!r.ok)return;
     const next=await r.json();if(!Array.isArray(next.rules))return;
     const changed=JSON.stringify(localDelists)!==JSON.stringify(next);
     localDelists=next;applyDelists();
     if(changed&&cur()?.delisted){routingIntent=false;clearRouteTimer();audio.pause();audio.removeAttribute('src');audio.load();routeNotice('This track has been delisted on this server.');}
     if(changed){if(rerender)resetDelta();invalidateArtistIndex();}
     if(changed&&rerender)render();
+    return true;
   }catch{}
 }
 setInterval(()=>{if(!document.hidden)void refreshDelists({rerender:true});},30000);
@@ -748,10 +759,11 @@ async function loadPeerListeningCounts(peers,remote){
 let recentPeerRegistry=null,peerRegistryReadAt=0,peerSnapshotsReadAt=0;
 let startupPeerRefreshQueued=false;
 function schedulePostBootPeerRefresh(){
+  const seed=peerSeed;peerSeed=null;
   if(startupPeerRefreshQueued)return;
   startupPeerRefreshQueued=true;
   // A task boundary allows the initial screen to paint before network work.
-  setTimeout(()=>{startupPeerRefreshQueued=false;if(!loadingCatalogue)void load({background:true});},350);
+  setTimeout(()=>{startupPeerRefreshQueued=false;if(!loadingCatalogue)void load({background:true,seed});},350);
 }
 async function readPeerRegistry(deadlineMs=5000,force=false){
   if(!force&&recentPeerRegistry&&Date.now()-peerRegistryReadAt<10000)return recentPeerRegistry;
@@ -777,24 +789,39 @@ async function readPeerSnapshots(deadlineMs=5000,force=false){
 
 // v19.1.1: an independent, opt-in Home. The legacy catalogue path is not
 // requested here and remains available if any prerequisite fails.
+async function checkBootPolicy(){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500);
+  try{
+    if(!await refreshDelists({signal:ctrl.signal})){
+      startup.add('policy',ctrl.signal.aborted?'failed-timeout':'failed-unavailable');
+      throw Error('Policy unavailable');
+    }
+  }finally{clearTimeout(timer);}
+}
 async function bootStart(){
   try{
     // Direct server playlist bookmarks may start without /api/tracks when the
     // separate progressive-browse canary is opted in; other pages stay legacy.
     const entryRoute=parse();
-    const networkStatus=fastJSON('/api/v19/status',{timeout:2200});
+    const networkStatus=startupRead('status',()=>fastJSON('/api/v19/status',{timeout:2200}),false,startup);
     window.__waspNetworkReady=networkStatus.then(config=>{
+      resilient=config?.features?.fastHomeResilience?.enabled===true&&!config.forceLegacy&&new URLSearchParams(location.search).get('wasp_resilience')!=='0';
       if(configureNetwork(config,location.search)){
         try{window.__waspArtworkStats=installArt();}catch{/* native lazy loading */}
       }
     },()=>{});
-    if(!['home','playlists','playlist','artists','recent','artist','album'].includes(entryRoute.a))return void load();
+    if(!['home','playlists','playlist','artists','recent','artist','album'].includes(entryRoute.a))return void legacy('entry-route');
     const status=await networkStatus;
-    if(!status?.features?.fastHome?.enabled || new URLSearchParams(location.search).get('wasp_fast')==='0')
-      return void load();
+    if(new URLSearchParams(location.search).get('wasp_fast')==='0')return void legacy('tab-bypass');
+    if(status?.forceLegacy)return void legacy('force-legacy');
+    if(!status?.features?.fastHome?.enabled)return void legacy('fast-home-disabled');
     window.__waspBoot?.status('Fast Home','Checking indexed search and current catalogue');
-    const capabilities=await fastJSON('/api/v19/capabilities',{timeout:4500});
-    if(!canStartFastHome(status,capabilities,location.search))return void load();
+    const read=(step,fn)=>startupRead(step,fn,resilient,startup);
+    // Settings are public. Overlap their first request with capability discovery.
+    // A failed speculative read is only retried if this route enters Fast Home.
+    const settings=resilient?readSite().then(value=>({value}),error=>({error})):null;
+    const capabilities=await read('capabilities',attempt=>fastJSON('/api/v19/capabilities',{timeout:attempt?3500:4500}));
+    if(!canStartFastHome(status,capabilities,location.search))return void legacy('capability-unavailable');
     configureDelta(status.features.browserDeltaCache?.enabled===true&&capabilities.resources.browserDeltaCache===true&&new URLSearchParams(location.search).get('wasp_delta')!=='0');
     fastBrowseAllowed=!!(status?.features?.progressiveBrowse?.enabled===true&&
       capabilities?.resources?.progressiveBrowse===true);
@@ -810,19 +837,24 @@ async function bootStart(){
         entryRoute.a==='album'||entryRoute.a==='recent'&&['','songs'].includes(entryRoute.arg));
     if(entryRoute.a!=='home' && (!fastBrowseAllowed || !fastDirectRoute ||
       (entryRoute.a==='artists'&&!fastGroupsAllowed ||
-       entryRoute.a==='recent'&&entryRoute.arg==='albums'&&!fastGroupsAllowed)))return void load();
+       entryRoute.a==='recent'&&entryRoute.arg==='albums'&&!fastGroupsAllowed)))return void legacy('route-requires-library');
     // Do not truncate any saved playback queue. A long queue is kept intact
     // by the tested legacy restoration path until v19.2 adds lazy hydration.
     let snapshot=null;
     try{snapshot=parseQueueSnapshot(sessionStorage.getItem(QUEUE_KEY));}catch{}
     const queueIds=fastQueueIds(snapshot);
-    if(queueIds===null)return void load();
+    if(queueIds===null)return void legacy('saved-queue-requires-library');
     window.__waspBoot?.status('Fast Home','Loading bounded local music and player metadata');
     const [bootstrap,siteResponse,restored]=await Promise.all([
-      fastJSON('/api/v19/bootstrap?limit=12',{timeout:6500}),
-      readSite(),
-      queueIds?.length?fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:6500}):Promise.resolve({items:[]}),
-      optimized?refreshDelists():null
+      read('bootstrap',attempt=>fastJSON('/api/v19/bootstrap?limit=12',{timeout:attempt?3500:6500})),
+      read('site',async attempt=>{
+        if(!settings||attempt)return readSite();
+        const first=await settings;
+        if('error' in first)throw first.error;
+        return first.value;
+      }),
+      queueIds?.length?read('resolve',attempt=>fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:attempt?3500:6500})):Promise.resolve({items:[]}),
+      resilient?checkBootPolicy():optimized?refreshDelists():null
     ]);
     if(bootstrap?.fullCatalogueLoaded!==false||!Array.isArray(bootstrap.tracks)||
       !Array.isArray(bootstrap.playlists)||!Array.isArray(restored?.items))throw new Error('Invalid fast bootstrap');
@@ -832,7 +864,7 @@ async function bootStart(){
       throw new Error('Restored queue changed; using complete catalogue');
     // Apply the current instance policy BEFORE showing any music, and keep
     // the audio element mounted. API results are also filtered on the server.
-    if(!optimized)await refreshDelists();
+    if(!optimized&&!resilient)await refreshDelists();
     fastHomeData={recent,playlists:bootstrap.playlists,revision:bootstrap.revision};
     tracks=recent;playlists=[];byId=Object.fromEntries([...recent,...restoredRows].map(row=>[row.id,markDelistedTrack(row)]));
     loadError='';
@@ -840,7 +872,8 @@ async function bootStart(){
       site={...siteResponse,ad:siteResponse.ad||{enabled:false,html:'',height:340}};
       store.set('site',site);applySite();
     }
-    fastHomeActive=true;initialCatalogueFinished=true;
+    bootPending=false;fastHomeActive=true;initialCatalogueFinished=true;
+    startup.add('home','bootstrap-ready');
     restorePlaybackQueue();
     render(); // Every displayed song has an addressable ID and valid /audio route.
     window.__waspBoot?.end('Fast Home','OK','Bounded local music ready; full catalogue deferred');
@@ -851,12 +884,15 @@ async function bootStart(){
   }catch(error){
     window.__waspBoot?.end('Fast Home','WARN','Fast API unavailable; reverting to legacy');
     fastHomeActive=false;initialCatalogueFinished=false;
-    void load();
+    const failure=startup.read().reverse().find(e=>e.outcome.startsWith('failed-'));
+    void legacy(failure?failure.step+'-'+failure.outcome:
+      error?.message==='Invalid fast bootstrap'?'invalid-bootstrap':
+      error?.message?.startsWith('Restored queue changed')?'queue-mismatch':'startup-exception');
   }
 }
-async function enableFullLibrary(){
+async function enableFullLibrary(reason='explicit-full-view'){
   if(!fastHomeActive||fastLegacyRequested)return;
-  fastLegacyRequested=true;
+  fastLegacyRequested=true;startup.add('library',reason);
   ++fastSearchToken;fastSearchAbort?.abort();fastSearchAbort=null;
   const current=$('#list');
   if(current&&parse().a!=='home')current.innerHTML='<p class="muted" role="status">Loading the complete local and HIVE catalogue for this section. Music playback stays active…</p>';
@@ -877,7 +913,7 @@ async function enableFullLibrary(){
 async function playFullServerPlaylistFromPreview(id){
   // Preserve the existing all-tracks playlist queue semantics. A preview must
   // never start a truncated first-50 queue as though it were the full playlist.
-  const ok=fastHomeActive?await enableFullLibrary():true;
+  const ok=fastHomeActive?await enableFullLibrary('play-whole-playlist'):true;
   if(!ok)return;
   const p=playlists.find(item=>item.id===id);
   const ids=arr(p?.tracks).filter(trackId=>byId[trackId]&&!byId[trackId].delisted);
@@ -1135,7 +1171,7 @@ async function fetchFastPlaylistTracks(){
     const data=await fastJSON('/api/v19/playlist-tracks?'+params.toString(),{timeout:9500});
     if(data?.requiresLegacy===true){
       // Existing HIVE resolver is authoritative for mixed-origin playlists.
-      state.loading=false;void enableFullLibrary();return;
+      state.loading=false;void enableFullLibrary('playlist-source');return;
     }
     if(data?.playlist?.id!==state.id||!Array.isArray(data?.items)||typeof data?.hasMore!=='boolean'||
        data.hasMore&&!data.nextCursor)throw new Error('Invalid playlist response');
@@ -1148,7 +1184,7 @@ async function fetchFastPlaylistTracks(){
     state.hasMore=data.hasMore;state.cursor=data.nextCursor||null;state.initialized=true;
   }catch(error){
     if(String(error?.message||'').includes('404')){
-      state.loading=false;void enableFullLibrary();return;
+      state.loading=false;void enableFullLibrary('playlist-404');return;
     }
     state.error='Playlist detail unavailable. Retry or open the complete library.';
   }finally{
@@ -1237,9 +1273,14 @@ async function fetchFastSearch(term,append){
   finally{if(token===fastSearchToken){fastSearchBusy=false;fastSearchAbort=null;if(fastHomeActive&&parse().a==='home')render();}}
 }
 
-async function load({background=false,force=false}={}) {
+async function load({background=false,force=false,seed=null}={}) {
   if(loadingCatalogue)return false;
   loadingCatalogue=true;
+  const epoch=accountEpoch;
+  const eligible=()=>resilient&&!force&&(!background||!!seed);
+
+  let verifiedRevision='';
+  startup.add('catalogue',seed?'peer-pass':force?'forced':background?'refresh':'foreground');
   const showRecentSpinner=background&&parse().a==='recent';
   if(showRecentSpinner)setRecentRefreshBusy(true);
   try {
@@ -1248,14 +1289,17 @@ async function load({background=false,force=false}={}) {
   if(!background)window.__waspBoot?.status('Delist policy','Reading server filters (max 2.5s)');
   let policyCompleted=false;
   await Promise.race([
-    Promise.resolve().then(()=>refreshDelists()).then(()=>{policyCompleted=true;}).catch(()=>{}),
+    Promise.resolve().then(()=>refreshDelists()).then(ok=>{policyCompleted=ok===true;}).catch(()=>{}),
     new Promise(resolve=>setTimeout(resolve,2500))
   ]);
   if(!background){window.__waspV19Perf?.mark('policy-checked');window.__waspBoot?.end('Delist policy',policyCompleted?'OK':'WARN',policyCompleted?'Policy checked':'Time limit reached; continuing');}
   if(!background)window.__waspBoot?.status('Catalogue revision','GET /api/catalog-version');
-  try {const r=await fetch("/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(r.ok){catalogueRevision=(await r.json()).revision||"";if(!background)window.__waspBoot?.end('Catalogue revision','OK','Revision received');}else if(!background)window.__waspBoot?.end('Catalogue revision','WARN','HTTP '+r.status);}catch(e){if(!background)window.__waspBoot?.end('Catalogue revision','WARN',e?.name==='TimeoutError'?'Timed out':'Unavailable');}
+  try {const r=await fetch("/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(r.ok){catalogueRevision=verifiedRevision=(await r.json()).revision||"";if(!background)window.__waspBoot?.end('Catalogue revision','OK','Revision received');}else if(!background)window.__waspBoot?.end('Catalogue revision','WARN','HTTP '+r.status);}catch(e){if(!background)window.__waspBoot?.end('Catalogue revision','WARN',e?.name==='TimeoutError'?'Timed out':'Unavailable');}
 
   if(!background)window.__waspV19Perf?.mark('revision-checked');
+  const policy=(!background||seed)&&policyCompleted?JSON.stringify(localDelists):'';
+  const reuse=eligible()&&reuseLocal(seed,verifiedRevision,policy,accountEpoch,force);
+  if(seed)startup.add('peer-pass',reuse?'reuse-local':'reload-local');
   const steps = [
     ["/api/tracks", "Songs"],
     ["/api/playlists", "Playlists"],
@@ -1272,6 +1316,8 @@ async function load({background=false,force=false}={}) {
     const began=Date.now();
     if(!background)window.__waspBoot?.status(label,'GET '+url);
     try {
+      if(reuse&&url==='/api/tracks')return {data:seed.tracks.slice(0,seed.count)};
+      if(reuse&&url==='/api/playlists')return {data:seed.playlists};
       const resolved=["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url;
       const target=force&&["/api/tracks","/api/playlists"].includes(url)
         ?resolved+(resolved.includes('?')?'&':'?')+'_refresh='+Date.now():resolved;
@@ -1289,6 +1335,7 @@ async function load({background=false,force=false}={}) {
     }
   }));
   const [t, p, s, en] = results;
+  const seedTime=Date.now(),localCount=t.data?.length;
   // The catalogue and server playlists are required for an actually usable
   // library. A backend error must not be misrepresented as "ready / 0 songs".
   if(!background&&(t.fail||!Array.isArray(t.data)||p.fail||!Array.isArray(p.data))){
@@ -1385,6 +1432,10 @@ async function load({background=false,force=false}={}) {
   }
   render(); // only current browse content is replaced, never #audio or player controls
   if(!artistMergeFetched)void refreshArtistMergeMap();
+  if(!background)peerSeed=null;
+  if(eligible()&&!background&&policy&&verifiedRevision&&epoch===accountEpoch&&policy===JSON.stringify(localDelists)){
+    peerSeed={tracks:t.data,count:localCount,playlists:p.data,policy,revision:verifiedRevision,epoch,at:seedTime};
+  }
   if(!background){window.__waspV19Perf?.mark('render-ready');window.__waspV19Perf?.ready();window.__waspBoot?.end('Rendering player','OK','View rendered');window.__waspBoot?.end('Initial catalogue','OK','Initial requests completed');window.__waspBoot?.ready();hideBoot();schedulePostBootPeerRefresh();}
   return true;
   } catch (e) {
@@ -1410,7 +1461,7 @@ async function refreshRecentlyAdded(){
 async function pollCatalogueChanges() {
   // The fast Home never silently downloads /api/tracks on a timer.
   // Delist refresh independently enforces current playback restrictions.
-  if(fastHomeActive || document.hidden || loadingCatalogue)return;
+  if(bootPending||!initialCatalogueFinished||fastHomeActive || document.hidden || loadingCatalogue)return;
   if(Date.now()-lastCatalogueCheck<20000)return;
   lastCatalogueCheck=Date.now();
   let updated=false;
@@ -1436,7 +1487,7 @@ setInterval(pollCatalogueChanges,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollCatalogueChanges();});
 // An admin sync in another tab should refresh the open music view immediately.
 window.addEventListener("storage",event=>{if(event.key==="wasp_peer_sync"){
-  if(fastHomeActive)return; // peer federation backfill is deferred until full browsing
+  if(bootPending||fastHomeActive)return; // peer federation backfill is deferred until full browsing
   lastCatalogueCheck=0;void load({background:true});
 }});
 window.addEventListener("hashchange",()=>{pollCatalogueChanges();});
@@ -1714,6 +1765,7 @@ let lastBrowseHash = location.hash && !/^#settings(?:\/|$)/.test(location.hash) 
 function render() {
   // The full-screen boot trace owns initial loading. Do not reveal a
   // partially populated page beneath it when profile/auth state changes.
+  if(bootPending)return;
   if(loadingCatalogue && !initialCatalogueFinished)return;
   // Legacy thumbs-up and thumbs-down bookmarks now show star-vote rankings.
   if(["likes","dislikes"].includes(parse().a)){location.hash="#stars";return;}
@@ -1740,7 +1792,7 @@ function render() {
     if(fastBrowseAllowed && renderProgressiveServerPlaylists(parse()))return;
     if(fastGroupsAllowed && renderProgressiveLocalGroups(parse()))return;
     if(fastDetailsAllowed && renderProgressiveDetails(parse()))return;
-    if(!fastLegacyRequested)void enableFullLibrary();
+    if(!fastLegacyRequested)void enableFullLibrary('navigation');
     return;
   }
   try { renderPage(); }
@@ -4730,7 +4782,7 @@ $("#lcancel").addEventListener("click", () => $("#dlg").close());
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lid").value, password: $("#lpw").value }) });
-  if (r.ok) { resetDelta();const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
+  if (r.ok) { accountEpoch++;resetDelta();const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
 });
 
 
@@ -4784,10 +4836,12 @@ function syncAccountMenuRoute(){
   });
 }
 async function refreshAccount(){
+  const priorUser=currentAccount?.username;
   const beforeAuth=Boolean(currentAccount?.authenticated),wasReady=accountStateReady;
   try {const r=await fetch("/api/me");currentAccount=r.ok?await r.json():null;}catch{currentAccount=null;}
   accountStateReady=true;
   const nowAuth=Boolean(currentAccount?.authenticated);
+  if(wasReady&&(priorUser!==currentAccount?.username||beforeAuth!==nowAuth))accountEpoch++;
   if(beforeAuth!==nowAuth){
     const {a}=parse();
     renderNav(a==='home'?'':a==='artist'||a==='similar'?'artists':a==='playlist'?'playlists':a==='album'?'recent':a);
@@ -4938,7 +4992,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1a').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5168,7 +5222,7 @@ async function logOutWithoutReload(){
   try{
     const response=await fetch('/api/logout',{method:'POST'});
     if(!response.ok)throw Error('Could not log out.');
-    resetDelta();
+    accountEpoch++;resetDelta();
     $('#accountDrop')?.classList.add('hidden');
     await refreshAccount();
     // Replace only the browsing view; audio is a sibling of #list and keeps playing.
@@ -5687,7 +5741,7 @@ $("#registerForm").onsubmit=async e=>{
  // New users may sign in immediately; neither operation reloads #audio.
  const session=await postJSON('/api/login',{id:username,password}).catch(()=>null);
  $("#registerDlg").close();$("#regPw").value='';$("#regPw2").value='';$("#regErr").textContent='';
- if(session?.ok){resetDelta();await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
+ if(session?.ok){accountEpoch++;resetDelta();await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
  else{$("#dlg").showModal();$("#lid").value=username;}
 };
 $("#accountMenu").addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)setAccountMenuOpen(true);});

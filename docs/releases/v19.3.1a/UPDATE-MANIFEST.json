@@ -1,0 +1,184 @@
+{
+  "release": "19.3.1a",
+  "base_release": "19.3.1",
+  "base_zip_sha256": "3c565553b85bc21da7ac44672999138f9271ea48b5b29c36cc307af96a2c007f",
+  "required_flag": "WASP_V19_FAST_HOME_RESILIENCE=0 on initial deploy",
+  "changed_paths": [
+    {
+      "path": ".env.example",
+      "sha256": "43e466e420bf16f2904384aa10071b72f503a5e66bce38a98a8cded588002882",
+      "previous_sha256": "d946b5d6f115ea117f049cd4ad46a2015d429ef90f259da08983338114a856bb"
+    },
+    {
+      "path": "README.md",
+      "sha256": "234893e7b4e4d46df66a6242f41b0727b2e45b742c045122c29be7b27e79c8e1",
+      "previous_sha256": "a64c6c8c0aec9fcf7c7d62be79873567f2a02258869701861f8ddadc20d47941"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "bcb8f804c2daee628b8955e594284d9e0e66cf20edeef39797e64897656999a4",
+      "previous_sha256": "bd5546f184c6ed94625bdef4031ebd813d5f4be191336557db5f9d85e30bac27"
+    },
+    {
+      "path": "docker/start.sh",
+      "sha256": "be1c255b1f44b668602a3668e3537e1abab9de6dcfe22960d9af7bd9355a3439",
+      "previous_sha256": "82e8a798fb2b87197d87e2626a925e842be11321b8880d36ac1e82ea14164229"
+    },
+    {
+      "path": "docs/V19-3-1A-FAST-HOME-RESILIENCE.md",
+      "sha256": "60a616b281a1026816a2ab1f6c7aafa6ada0990a1ca4a25c9a60f3fd4ab4896f",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1a/DEPLOYMENT-INSTRUCTIONS.md",
+      "sha256": "a6c0d142ef444b14fc001da30ca4b2c89d5e0178ef4ac78fd853830c67569760",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1a/GITHUB-RELEASE-NOTES.md",
+      "sha256": "a21a0d818cb991370f7eb908724d94b335155e0d7a45dcc264c1153d1648ffef",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1a/LOW-PRIORITY-ISSUES.md",
+      "sha256": "bee6d829c5f4b0f5be6ceae758a6133b8733ca73ee3bdb9a49392b4513b8775d",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1a/RELEASE-CHECKLIST.md",
+      "sha256": "2bad72e6a74b8a9bc548446b310905cb415b9c6bd249b4921fb66085ee60ee16",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1a/VALIDATION-REPORT.md",
+      "sha256": "16a695874ee2cb6702a77900752f560ed85292846ef8820f2a13c1abfa0119a2",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "sha256": "33fb0de90567c564b93229b739b5fed2479c3f4a25c9887749a9f74dff5ae244",
+      "previous_sha256": "28be340642b70b51146948f987bce8b16c90a179c9fc70938b968508ee6030e0"
+    },
+    {
+      "path": "package.json",
+      "sha256": "c9913989b1239f0eaf0741247bd66f683bebe594964f4677778e85161473ea8d",
+      "previous_sha256": "aa129ee205a5b6f9a16547029e4753032ae9b8d3414e917dfe6bc7bdfe31bbcb"
+    },
+    {
+      "path": "public/admin.html",
+      "sha256": "04b2aee1f78c826bc05e28fea8e353df215fb5341cf0ac9a5f561692ed5e2fe3",
+      "previous_sha256": "29dda2e683e71368093cc3db65dd859141375fbd05b6e54f0319ebd75da367db"
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "874386c4de9ce92c37793fb55aa147b07469bb929bc91ba26e9c41b10c5a37fc",
+      "previous_sha256": "e05422b3f9204e330150285b1212b5a28ec36a5f083b5c2396bc62db31d326f7"
+    },
+    {
+      "path": "public/index.html",
+      "sha256": "4d442449d3afa188a4740b3442a3348870cd3c6a0538b0cffbf320e54cc141fd",
+      "previous_sha256": "6c5f9d92c108cf4ed9292ef0313ca7ae801849742dac990ef5c0baf7b74a01e4"
+    },
+    {
+      "path": "public/telemetry.html",
+      "sha256": "877a45024dc5be4f347b551aee97ecee200d6b223152383b8534532bb66f4a36",
+      "previous_sha256": "290a6b0026f55e6c52f2630b0f4362dc38df9c1a5462ce07b8dbf7cce29fde1c"
+    },
+    {
+      "path": "public/v19-fast-home.mjs",
+      "sha256": "8e41fe690384e9bb1cefe9dd90afdb7fb9f05d3b53ebdfd451501c1f6e34c56d",
+      "previous_sha256": "4c45c733f8228033610d10ac746621a81763bc6284edec014141bc5f76310124"
+    },
+    {
+      "path": "public/v19-resilience.mjs",
+      "sha256": "a928042f217abca86e5d326e65927726e57e136ed543c62ff079d3336dbcef6f",
+      "previous_sha256": null
+    },
+    {
+      "path": "public/wasp-marque-home.mjs",
+      "sha256": "a5fbfdcd3c6eade8ce92c5bde1fe92d315de74643dde13372eb6efa9b28126df",
+      "previous_sha256": "e683b4e4af3b6a6bd7fbabdb177eda250a47bc275cb7091579591eba6b6db86b"
+    },
+    {
+      "path": "scripts/check-v19-regressions.mjs",
+      "sha256": "dbd516357180a4f753981002ed17a846ea236256e396f0e59852accbdbfce22f",
+      "previous_sha256": "f35de1e47a3a00de24f4af07a9620e57db8980c3297e637acbd6097bf1771a97"
+    },
+    {
+      "path": "scripts/sync-version.mjs",
+      "sha256": "1b4fca65c35c8a9300fe4b1978574be0b87e1866f4f77796d957cbd359098a14",
+      "previous_sha256": "beb8f28f6ea618d004b906dbe465c51ba8fb12d263a01a1276de1285ddae80cf"
+    },
+    {
+      "path": "src/index.js",
+      "sha256": "dfaaff85ea413e9f8439fe6a793b42d8201cd1e5c64e1548aba938e5338d6876",
+      "previous_sha256": "3574e9852b426e9b9861c2d59217f24d30a0b207795ccbd7dbead32241d0b462"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "sha256": "52139b96209dfe47525d9fa1c585cd974c1bc0abbce3d207736214efd8b66302",
+      "previous_sha256": "1382c1165dde65c4728ce3db7b5260982832aca47d6cbbb8294ed5c322ace4ff"
+    },
+    {
+      "path": "src/release-docs.js",
+      "sha256": "91834c9bcc5436aa9ea3624d545131fc1c68061c17aa0631f7796d07b78d487d",
+      "previous_sha256": "46028c90f397a954810f1ec4eb3d9c0b519c000499248ca96e9ebb843bdda9d6"
+    },
+    {
+      "path": "src/v19-activation.js",
+      "sha256": "9c8fe3d6a10d8bc06290eb1af8e1152816aa951fc61392492cb2706f71890f94",
+      "previous_sha256": "324084cb8e5eac4121c561f5bd7ebcdf4dd5db9939e8db1bbe966852392c7c9b"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "sha256": "3108dbd155bf70614dbd5c679f9f85e4771dd8b7f5e3da72a15c26b25ae94267",
+      "previous_sha256": "82a31e7bee7d916d2ffef729c0629cf66b06f9d041ed198853d622471c8b4b28"
+    },
+    {
+      "path": "tests/ui_v19_3_0_delta.py",
+      "sha256": "d79d8e2eac031c301bab7510de8d37288bee2bf799718590384c1706650d78b3",
+      "previous_sha256": "44c2dd8e2921a66a549e7e2640652ba385ebd84712cd3d4094fb47b158574d41"
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "sha256": "d0420bc25acd41e9cf89efb21c15b9d34248d227236874ac3713f5dd7d28bbfe",
+      "previous_sha256": "8f2860525bf22087a528de50df353ea3bd5bcacecbb50d66e61554afb59b41ab"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "sha256": "52406e52848865acae551941ea560db05d68e33d27f55e8a6b72b8e18521344a",
+      "previous_sha256": "d97a3f3deaaf852af27159eb41bb7278df7318fcae7fd1a57094c54aa88fed7e"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "sha256": "499b89d4ac1d337e0f2ca7002b8b8d0239f0cfbc888cd75ef47791b3c85eac00",
+      "previous_sha256": "808418afa93b4258c79d844bc0f18ec3e04db5d344d9ca6cd155db29dcf3c720"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "sha256": "079304770ddd18a964ff3bf1d6c68f4177b9697d148fc7920bacf062224d1bb5",
+      "previous_sha256": "03518e59265c1ca0356ec2febc2850f5b6f39019844ad811d150be1ba052a146"
+    },
+    {
+      "path": "tests/v19_1_1a_readiness.test.mjs",
+      "sha256": "4ea825ce144f91c85768492bbaf6ee73c6a355b4472565a76d6ce562c0cbbd2b",
+      "previous_sha256": "4f654f6bbc8839d12a38c87693ceb4a6aaa34841dabb466ec5dd26e11b7cba41"
+    },
+    {
+      "path": "tests/v19_2_0a_progressive_groups.test.mjs",
+      "sha256": "1befd9c6f5d48dee682d3a7c876e118280fad05eec5082362f7aa57ef70164fa",
+      "previous_sha256": "3ca765e5da25f348c960f6a95b57c37761d7a5d04cb21ca5fb668582d2df3b84"
+    },
+    {
+      "path": "tests/v19_2_0b_progressive_details.test.mjs",
+      "sha256": "7639f11c8ead537d8e86d13df5f106e8ea1efbb7cd06104c3a89aa56bdfd9bcc",
+      "previous_sha256": "bdbea7c0d98cd90a2387ee6d2015ff13f8551264c6e08dc8aa187e3c8e7a724b"
+    },
+    {
+      "path": "tests/v19_3_1a_resilience.test.mjs",
+      "sha256": "d9fafef1d25b7c1edb78694ef834991a82df114d2afb76f620426910e3a74d63",
+      "previous_sha256": null
+    }
+  ],
+  "excluded_self": "docs/releases/v19.3.1a/UPDATE-MANIFEST.json"
+}
