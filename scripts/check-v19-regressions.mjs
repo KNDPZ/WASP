@@ -1,33 +1,44 @@
-// v19 release safety gate: run the entire native Node test suite and
-// reject failures not present on the reviewed v18.10.5c baseline.
-// Legacy baseline failures remain visible and cannot be mistaken for success.
+// Keep the reviewed failure list fixed. Never infer success from a child exit alone.
 import {spawnSync} from 'node:child_process';
 import {readFileSync,readdirSync} from 'node:fs';
-import {resolve} from 'node:path';
-const root=process.cwd();
-const fixtures=JSON.parse(readFileSync(resolve(root,'tests/v19_0_0_known_failures.json'),'utf8'));
-const tests=readdirSync(resolve(root,'tests')).filter(x=>x.endsWith('.test.mjs')).sort().map(x=>'tests/'+x);
-const res=spawnSync(process.execPath,['--test',...tests],{
-  cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,timeout:180000
-});
-const output=(res.stdout||'')+'\n'+(res.stderr||'');
-const failures=[...output.matchAll(/^not ok \d+ - (.+)$/gm)].map(m=>m[1].trim());
+const fixtures=JSON.parse(readFileSync('tests/v19_0_0_known_failures.json','utf8'));
+const tests=readdirSync('tests').filter(x=>x.endsWith('.test.mjs')).sort().map(x=>'tests/'+x);
+if(!tests.length)throw Error('No test files found');
+console.log('WASP v19 regression gate',process.version,tests.length,'test files');
+console.log('Source baseline:',fixtures.baseline);
+const run=spawnSync(process.execPath,[
+ '--import','./scripts/v19-offline-test-guard.mjs','--test','--test-reporter=tap',
+ '--test-timeout=30000',...tests
+],{encoding:'utf8',maxBuffer:32*1024*1024,timeout:300000});
+const tap=run.stdout||'';
+const result=Object.fromEntries([...tap.matchAll(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)\r?$/gm)]
+ .map(m=>[m[1],Number(m[2])]));
 const known=new Set(fixtures.knownFailureNames);
-const unexpected=failures.filter(x=>!known.has(x));
-const expectedFailures=failures.filter(x=>known.has(x));
-const result=Object.fromEntries([...output.matchAll(/^# (tests|pass|fail) (\d+)$/gm)].map(x=>[x[1],Number(x[2])]));
-console.log('WASP v19 test regression gate');
-console.log('Source baseline:',fixtures.baseline,'| expected known failures:',known.size);
-console.log('Tests:',result.tests??'unknown','passed:',result.pass??'unknown','failed:',result.fail??'unknown');
-console.log('Legacy failures still present:',expectedFailures.length);
-for(const x of expectedFailures)console.log('  KNOWN:',x);
-if(unexpected.length){for(const x of unexpected)console.error('  NEW FAILURE:',x);}
-if(!('tests' in result)||res.error||res.signal){
-  console.error('Full regression test runner failed:',res.error?.message||res.signal||'summary missing');process.exit(1);
+const seen=new Set(),unexpected=[];
+const failures=[...tap.matchAll(/^not ok \d+ - (.+)$/gm)];
+for(const row of failures){
+ const name=row[1].trim();
+ if(known.has(name)&&!seen.has(name))seen.add(name);
+ else unexpected.push(row);
 }
-// All failures must have been pre-classified on the old baseline. Newly
-// introduced test failures, including v19 tests, always fail the gate.
-if(result.fail!==failures.length||unexpected.length){
-  console.error('FAIL: unsafe or unexplained regression, do not deploy.');process.exit(1);
+console.log('Summary:',JSON.stringify(result));
+console.log('Legacy failures:',seen.size,'of',known.size,'| NEW:',unexpected.length);
+for(const name of seen)console.log('  KNOWN:',name);
+const problems=[];
+if(run.error||run.signal)problems.push(run.error?.message||run.signal);
+if(!result.tests||result.tests!==result.pass+result.fail+result.skipped+result.todo||
+   result.cancelled!==0||result.fail!==failures.length)
+ problems.push('Incomplete TAP results or inconsistent totals. Parsed failures: '+failures.length);
+if(run.status!==(result.fail?1:0))problems.push('Unexpected runner status '+run.status);
+for(const row of unexpected){
+ const detail=tap.slice(row.index,row.index+3000).split('\n  ...')[0];
+ console.log('NEW FAILURE:',row[1]);
+ // Keep output short even when an assertion includes an entire source file.
+ for(const line of detail.split('\n').slice(1,17))console.log('  |',line.slice(0,250));
+ problems.push(row[1]);
 }
-console.log('PASS (relative to baseline only). The known legacy failures are NOT resolved.');
+if(problems.length){
+ if(!unexpected.length)console.log('Runner diagnostics:',(run.stderr||tap.slice(-900)).slice(0,900));
+ console.log('FAIL: '+problems.join(' | '));
+ process.exitCode=1;
+}else console.log('PASS relative to baseline only. Known failures remain unresolved.');
