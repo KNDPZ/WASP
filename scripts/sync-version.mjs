@@ -71,7 +71,7 @@ update('public/app.js',(before)=>{
  // Bump all of them so no stale cached script survives an upgrade.
  after=after.replace(/(from\s+['"]\/(?:artists-sort|artist-merges|artist-name|playlist-rail)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
  // Bump the Fast Home and performance helper modules with the same build.
- after=after.replace(/(from\s+['"]\/(?:v19-fast-home|v19-delta|wasp-startup-performance)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
+ after=after.replace(/(from\s+['"]\/(?:v19-network|v19-fast-home|v19-delta|wasp-startup-performance)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
  // The social UI loads lazily, so keep its URL synchronized too.
  after=after.replace(/(import\(['"]\/social-profile\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
  return after;
@@ -82,3 +82,5 @@ function bumpAssetVersion(input){
  // Only top-level HTML asset URLs. Never rewrite music or external URLs.
  return input.replace(/((?:href|src)="\/(?:style\.css|app\.js|admin\.js|wasp-marque(?:-home|-admin|-config)?\.(?:mjs|css)|artist-listening-trend\.(?:css|mjs)|telemetry\.css|telemetry-view\.js|admin-mount-locations\.mjs)\?v=)[^"&]+/g,(_,prefix)=>prefix+version);
 }
+
+update('public/wasp-marque-home.mjs',before=>before.replace(/((?:v19-network|v19-fast-home)\.mjs\?v=)[^'"]+/g,(_,prefix)=>prefix+version));

@@ -1,22 +1,30 @@
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.0';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.0';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.0';
+import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1';
+function imageSource(src){
+ if(!deferArt())return 'src="'+esc(src)+'"';
+ return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
+}
+function readSite(fresh=false){
+ return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
+}
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.0";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.0';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.0';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.0";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -438,7 +446,7 @@ void refreshDeployedBuildLabel();
 
 
 const art = (src, label, cls = "") =>
-  `<span class="art ${cls}" data-i="${esc((label || "?").trim().charAt(0).toUpperCase())}">${src ? `<img loading="lazy" alt="" src="${esc(src)}">` : ""}</span>`;
+  `<span class="art ${cls}" data-i="${esc((label || "?").trim().charAt(0).toUpperCase())}">${src ? `<img loading="lazy" alt="" ${imageSource(src)}>` : ""}</span>`;
 // If external album/artist art is missing, walk matching MP3 embedded-cover
 // endpoints before giving up. Peer URLs are kept source-aware so browsers
 // behind a private Tailscale bridge never have to access the peer directly.
@@ -485,9 +493,11 @@ function artworkForMatchingTracks(kind,params,failedUrl){
 }
 document.addEventListener("error",e=>{
  const img=e.target;if(img.tagName!=="IMG")return;
+ // Keep the element attached until the custom cover's inline fallback runs.
+ if(img.matches('.owned-cover-image > img.playlist-cover'))return;
+ const src=new URL(img.src,location.href),kind=src.pathname.split("/").pop();
  let candidates=artworkFallbacks.get(img);
  if(!candidates){
-  const src=new URL(img.src,location.href),kind=src.pathname.split("/").at(-1);
   if(src.pathname==='/api/bioscrapper/photo'){
     const id=src.searchParams.get('artist_id');const master=appliedArtistMerges.find(g=>g.master_artist_id===id);
     img.src=master?_artistArt(master.primary_wasp_name||master.wasp_aliases?.[0]||master.master_name):'/wasp-icon.png';return;
@@ -772,8 +782,14 @@ async function bootStart(){
     // Direct server playlist bookmarks may start without /api/tracks when the
     // separate progressive-browse canary is opted in; other pages stay legacy.
     const entryRoute=parse();
+    const networkStatus=fastJSON('/api/v19/status',{timeout:2200});
+    window.__waspNetworkReady=networkStatus.then(config=>{
+      if(configureNetwork(config,location.search)){
+        try{window.__waspArtworkStats=installArt();}catch{/* native lazy loading */}
+      }
+    },()=>{});
     if(!['home','playlists','playlist','artists','recent','artist','album'].includes(entryRoute.a))return void load();
-    const status=await fastJSON('/api/v19/status',{timeout:2200});
+    const status=await networkStatus;
     if(!status?.features?.fastHome?.enabled || new URLSearchParams(location.search).get('wasp_fast')==='0')
       return void load();
     window.__waspBoot?.status('Fast Home','Checking indexed search and current catalogue');
@@ -804,8 +820,9 @@ async function bootStart(){
     window.__waspBoot?.status('Fast Home','Loading bounded local music and player metadata');
     const [bootstrap,siteResponse,restored]=await Promise.all([
       fastJSON('/api/v19/bootstrap?limit=12',{timeout:6500}),
-      fastJSON('/api/site',{timeout:6500}),
-      queueIds?.length?fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:6500}):Promise.resolve({items:[]})
+      readSite(),
+      queueIds?.length?fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:6500}):Promise.resolve({items:[]}),
+      optimized?refreshDelists():null
     ]);
     if(bootstrap?.fullCatalogueLoaded!==false||!Array.isArray(bootstrap.tracks)||
       !Array.isArray(bootstrap.playlists)||!Array.isArray(restored?.items))throw new Error('Invalid fast bootstrap');
@@ -815,7 +832,7 @@ async function bootStart(){
       throw new Error('Restored queue changed; using complete catalogue');
     // Apply the current instance policy BEFORE showing any music, and keep
     // the audio element mounted. API results are also filtered on the server.
-    await refreshDelists();
+    if(!optimized)await refreshDelists();
     fastHomeData={recent,playlists:bootstrap.playlists,revision:bootstrap.revision};
     tracks=recent;playlists=[];byId=Object.fromEntries([...recent,...restoredRows].map(row=>[row.id,markDelistedTrack(row)]));
     loadError='';
@@ -830,6 +847,7 @@ async function bootStart(){
     window.__waspBoot?.end('Initial catalogue','OK','Fast Home ready without /api/tracks');
     window.__waspV19Perf?.mark('render-ready');window.__waspV19Perf?.ready();
     window.__waspBoot?.ready('Fast Home playable; complete library on demand');hideBoot();
+    if(optimized)window.requestAnimationFrame(()=>performance.mark('wasp-fast-home-frame'));
   }catch(error){
     window.__waspBoot?.end('Fast Home','WARN','Fast API unavailable; reverting to legacy');
     fastHomeActive=false;initialCatalogueFinished=false;
@@ -1257,7 +1275,9 @@ async function load({background=false,force=false}={}) {
       const resolved=["/api/tracks","/api/playlists"].includes(url)?catalogueURL(url):url;
       const target=force&&["/api/tracks","/api/playlists"].includes(url)
         ?resolved+(resolved.includes('?')?'&':'?')+'_refresh='+Date.now():resolved;
-      const result=await getJson(target,force,!background?(phase)=>window.__waspBoot?.status(label,phase):null);
+      const result=optimized&&target==='/api/site'
+        ?await readSite(force).then(data=>({data}),()=>getJson(target,force))
+        :await getJson(target,force,!background?(phase)=>window.__waspBoot?.status(label,phase):null);
       if(!background){
         const count=Array.isArray(result.data)?' · '+result.data.length.toLocaleString()+' entries':'';
         const status=result.fail?'ERROR':'OK';
@@ -3352,7 +3372,7 @@ function albumCollage9(p) {
     if (covers.length===9) break;
   }
   if (!covers.length) return `<span class="playlist-cover-empty" aria-label="No album artwork"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2M5 21a4 3 0 1 0 0-6 4 3 0 0 0 0 6zm12-2a4 3 0 1 0 0-6 4 3 0 0 0 0 6z" fill="currentColor"/></svg></span>`;
-  return `<span class="playlist-album-collage" aria-label="Nine album covers from playlist songs">${Array.from({length:9},(_,i)=>{const cover=covers[i%covers.length];return `<i class="album-grid-tile" data-letter="${esc(cover.label.charAt(0).toUpperCase())}"><img loading="lazy" alt="" src="${esc(cover.url)}"></i>`;}).join('')}</span>`;
+  return `<span class="playlist-album-collage" aria-label="Nine album covers from playlist songs">${Array.from({length:9},(_,i)=>{const cover=covers[i%covers.length];return `<i class="album-grid-tile" data-letter="${esc(cover.label.charAt(0).toUpperCase())}"><img loading="lazy" alt="" ${imageSource(cover.url)}></i>`;}).join('')}</span>`;
 }
 function ownedPlaylistCover(p){
   const fallback=albumCollage9(p);
@@ -4809,6 +4829,7 @@ function announcementIsActive(notice,now=Date.now()){
   const expiry=announcementExpiresAt(notice);
   return !!notice?.id&&expiry>now&&Number(notice.created_at)<=now+60000;
 }
+let announcementInterval=2000;
 let announcementTimer=null,announcementPollTime=0,announcementPolling=false;
 let announcementQueue=[],announcementVisible=false,announcementCurrent=null;
 let announcementAudio=null;
@@ -4879,10 +4900,13 @@ function showNextServerAnnouncement(){
 }
 async function pollServerAnnouncements(force=false){
   if(announcementPolling||document.hidden)return;
+  if(optimized&&Date.now()-announcementPollTime<(force?1000:announcementInterval))return;
   if(!force&&Date.now()-announcementPollTime<2000)return;
   announcementPolling=true;announcementPollTime=Date.now();
+  let state='error';
+  const controller=new AbortController(),deadline=optimized?setTimeout(()=>controller.abort(),12000):null;
   try{
-    const r=await fetch('/api/announcements',{cache:'no-store'});
+    const r=await fetch('/api/announcements',{cache:'no-store',signal:controller.signal});
     if(!r.ok)return;
     const data=await r.json(),handled=announcementHandled(),now=Date.now();
     // A tab can remain open during expiry or receive a stale edge response.
@@ -4901,9 +4925,10 @@ async function pollServerAnnouncements(force=false){
     }
     // The feed is newest-first, so place new messages ahead of old backlog.
     announcementQueue=[...incoming,...announcementQueue];
+    state=incoming.length||announcementCurrent||announcementQueue.length?'active':'idle';
     showNextServerAnnouncement();
   }catch{/* Temporary network errors do not interrupt the music player. */}
-  finally{announcementPolling=false;}
+  finally{clearTimeout(deadline);announcementPolling=false;if(optimized)announcementInterval=nextInterval(announcementInterval,state);}
 }
 window.addEventListener('focus',()=>void pollServerAnnouncements(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollServerAnnouncements(true);});
@@ -4913,7 +4938,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.0').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

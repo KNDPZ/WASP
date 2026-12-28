@@ -1,3 +1,5 @@
+import {optimized,siteSettings} from '/v19-network.mjs?v=19.3.1';
+import {fastJSON} from '/v19-fast-home.mjs?v=19.3.1';
 import {splitMarqueHtml,makeMarque} from '/wasp-marque-config.mjs?v=18.9.5a';
 let config=null;
 let latestFetch=0;
@@ -21,12 +23,12 @@ function paint(){
  tape.classList.add('wasp-marque-home');tape.dataset.position=config.position;tape.dataset.signature=JSON.stringify(config);
  if(where==='after')anchor.after(tape);else anchor.before(tape);
 }
-async function load(){
+async function load(fresh=false){
  const seq=++latestFetch;
  try {
-  const response=await fetch('/api/site',{cache:'no-store',credentials:'same-origin'});
-  if(!response.ok)throw Error('site unavailable');
-  const site=await response.json();
+  await window.__waspNetworkReady;
+  if(optimized&&!isHome())return;
+  const site=await siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
   if(seq!==latestFetch)return;
   config=splitMarqueHtml(site.ad?.html).config;
   paint();
@@ -40,7 +42,7 @@ if(list){
  });
  observer.observe(list,{childList:true,subtree:false});
  window.addEventListener('hashchange',()=>{void load();paint();});
- window.addEventListener('pageshow',()=>void load());
+ window.addEventListener('pageshow',event=>{if(event.persisted)void load(true);});
  document.getElementById('q')?.addEventListener('input',()=>requestAnimationFrame(paint));
  void load();
 }

@@ -1,6 +1,6 @@
 // WASP v19.1.1: bounded, opt-in startup contracts, no global catalogue download.
 // Optional page validation leaves audio and saved queue restoration untouched.
-import {pageRequest} from './v19-delta.mjs?v=19.3.0';
+import {pageRequest} from './v19-delta.mjs?v=19.3.1';
 export const FAST_HOME_LIMIT=12;
 export const FAST_QUEUE_LIMIT=12;
 export function canStartFastHome(status,capabilities,query=''){

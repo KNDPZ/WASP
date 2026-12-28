@@ -2441,3 +2441,11 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 .fast-home-status>.btn{flex-shrink:0;font-size:.8rem;min-height:34px}
 @media(max-width:560px){.fast-home-status{align-items:flex-start;flex-wrap:wrap}
   .fast-home-status>.btn{width:100%;white-space:normal}}
+
+/* Keep the nine positioned images inside the cover's own stacking context.
+   The surrounding area still opens the playlist. Only the button takes clicks. */
+.pltile .covwrap{isolation:isolate}
+.pltile .covwrap>.covlink{position:relative;z-index:0}
+.pltile .covwrap>.fabcell{z-index:2;pointer-events:none}
+.pltile .covwrap>.fabcell>.fab{pointer-events:auto}
+.pltile:focus-within .fab,.pltile:hover .fab{opacity:1;transform:none}

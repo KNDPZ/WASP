@@ -1,6 +1,6 @@
-# WASP v19 — Roadmap and activation tracker (2026-12-28)
+# WASP v19 — Roadmap and activation tracker (2026-12-29)
 
-The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.0/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
+The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
 
 | Milestone | Scope | Evidence / status |
 | --- | --- | --- |
@@ -9,9 +9,9 @@ The v19 original roadmap remains in order. Noncritical issues are logged in `doc
 | v19.2.0a Stage 2 | Paginated local Artists and Albums grids (25) | User-confirmed v19.2.0a and 25/25 API pages with browser grids working. |
 | **v19.2.0b Stage 3** | Local artist/album track detail previews and 25-at-a-time Recently Added songs | User-reported live API canary PASS (24 artist, 4 album, 25 recent); later browser checks reported passing on v19.2.1. |
 | v19.2.x completion | Rich details, soundtrack/artist alias identity parity and full HIVE fallback acceptance | Continue if needed after Stage 3 canary; don't claim missing rich metadata has been made progressive. |
-| v19.2.1 | HIVE peer indexing and fast federated search | User reported migration, activation, five bounded searches and browser checks passed. Six shards ready across two peers. Peer count discrepancy, live revocations, rollback and soak remain open. |
-| v19.3.0 | Revision-aware browser cache, deltas and tombstones | Candidate implemented, local Worker and browser module tests passed. Live acceptance and latency targets pending. |
-| v19.3.1 | Artwork, Tailscale/AWS bridge and network optimizations | Planned; measure LAN vs `nullsec.site`, memory/CPU/WAL and peer stability. |
+| v19.2.1 | HIVE peer indexing and fast federated search | User reported migration, activation, five bounded searches and browser checks passed. Six shards ready across two peers. Later search showed two indexed peers. Revocation, rollback and soak evidence remains open. |
+| v19.3.0 | Revision-aware browser cache, deltas and tombstones | User confirmed live canary, snapshot and delta in Chrome, IndexedDB usage and functional checks. Mosaic hover issue carried to v19.3.1. P95 pending. |
+| v19.3.1 | Artwork, Tailscale/AWS bridge and network optimizations | Release candidate with mosaic fix, bounded artwork, settings reuse, adaptive polling and diagnostics. M4 remains open for real route comparisons, resource soak and rollback. |
 
 ## Release safety discipline
 

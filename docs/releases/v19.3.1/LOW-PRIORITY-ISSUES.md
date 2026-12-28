@@ -1,0 +1,31 @@
+# WASP v19 — Deferred issue ledger (noncritical unless evidence changes)
+
+- **P2 UI/Loading:** Playlist detail can briefly show a large blank area and early 'Load more songs' while detail data fetches. Stage 1 production browser checks 8/8 passed; preserve roadmap priority.
+- **P2 Fallback:** HIVE/user playlists and unreconciled local playlist references still call full legacy catalogue. Federated search does not replace these paths.
+- **P2 Detail completeness:** Stage 3 local artist/album previews do not display complete BioScrapper/PollenForager data, aliases, gallery, HIVE discography, multi-artist soundtracks, or all-song album queues without using full view. Preserve original rich view until parity is safe.
+- **P2 Navigation polish:** Re-rendering progressive list after a page fetch may visibly repaint/placeholders before records arrive; improve skeletons and scroll restoration only after roadmap gates.
+- **P2 Search:** HIVE search was enabled on v19.2.1. Positive live search delist test wasn't completed while an active hidden artist rule existed (the owner intentionally removed rules for listening), though separate resolver delist test passed 5/5.
+- **P2 Operations:** Occasional Caddy broken-pipe log on cancelled large `/api/tracks` delivery; no evidence of database corruption and CPU spike later returned to normal. Monitor trends rather than treat one warning as a blocker.
+- **Safety escalation:** Any actual hidden track exposure, private data leak, missing playlist tracks, queue truncation, playback interruption, unexpected full rescan, persistent high CPU/OOM, or user data loss is **P0/P1** and halts canary activation.
+
+## v19.2.1 additions
+- P2: Saved snapshot results are partial. Existing legacy peer sync caps, unsynchronized peers, second-hop Mobile Bridge catalogues and rich HIVE detail/playlist coverage still use the full library. Source health is based on last observed probe, with a 24-hour cutoff; catalogue may change between syncs.
+- P2: A partially reindexed peer is deliberately omitted until all its shards are ready. Search pages alternate local and peer slots and may be short, especially for hidden or sparse peer matches. Window is capped at 500 candidates and 100 origins.
+- P2: Orphaned community snapshot metadata may remain in existing storage after permission removal; read authorization excludes it immediately. No destructive cleanup in this release.
+- P2: Need real browser and Worker/D1 measurements, DB growth and backfill costs. Existing 34 baseline failures remain tracked, including historical version assertions, older UI and scanner checks. Production acceptance requires separate evidence.
+
+## v19.3.0 follow-up
+
+- P2. AWS WASP showed Connected with zero songs despite a health error and roughly 616 hours since success. Verify the health indicator separately.
+- P2. The search sample showed one indexed peer. Later storage had two ready peers. Recheck eligibility, timing and distinct source identities before claiming both are served.
+- P2. Measure request headers, hashing CPU, storage eviction, long queues and full-library fallback. Warm savings may be small for compressed pages. The browser store does not purge expired data on a timer.
+- Stop activation for stale or unauthorized results, broken playback, lost queues or operational instability. Keep v19.3.1 artwork and bridge work separate.
+
+## v19.3.1 status
+
+- Mosaic play control. Reproduced with the old CSS and fixed in local browser tests. Confirm on the deployed Users playlists grid with real audio.
+- HIVE. Later v19.3.0 query returned two indexed peers. AWS WASP health display remains separate.
+- Repeated announcements and site settings. Candidate reduces request frequency. Verify arrival delay, focus and editing behavior.
+- External latency spikes. Individual API requests reached 6,359 ms in the supplied v19.3.0 capture. No attribution to AWS, Nginx or Tailscale yet.
+- Artwork. First downloads still use original images. Independent artwork changes without a catalogue revision may wait for normal cache expiry. Test slow connections and large image sets.
+- Keep 34 inherited suite failures visible. Stop rollout for privacy, delist, playback, missing tracks, stale settings affecting access or sustained resource regressions.
