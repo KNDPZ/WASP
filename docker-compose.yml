@@ -60,6 +60,8 @@ services:
       # v19.1.1 fast Home + indexed search; requires staged FTS5 index, opt-in only.
       WASP_V19_FAST_HOME: ${WASP_V19_FAST_HOME:-0}
       WASP_V19_GROUP_APIS: ${WASP_V19_GROUP_APIS:-0}
+      # v19.2.0: local server playlists, progressive page/track queries; opt-in.
+      WASP_V19_PROGRESSIVE_BROWSE: ${WASP_V19_PROGRESSIVE_BROWSE:-0}
       # Optional fine-grained GitHub PAT with read-only access for a private Test repository.
       GITHUB_UPDATES_TOKEN: ${GITHUB_UPDATES_TOKEN:-}
       # Optional explicitly authorized PC metadata feed (set as deployment secrets).

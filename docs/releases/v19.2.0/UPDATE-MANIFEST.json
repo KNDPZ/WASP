@@ -1,0 +1,187 @@
+{
+  "release": "v19.2.0",
+  "scope": "Stage 1: progressive local server playlists",
+  "source_baseline": "WASP-v19.1.1b-FULL-GITHUB-ROOT-READY.zip",
+  "activation_default": "WASP_V19_PROGRESSIVE_BROWSE=0",
+  "production_deployed": false,
+  "changes": [
+    {
+      "path": ".env.example",
+      "operation": "update",
+      "sha256": "226a5ab44a09b204c88d712cfb4b861ef7ecefbd3e576b914c4335da39ee73c6",
+      "base_sha256": "f54783478b1468fa0886e00699645fcc7481b90b986aa9cf78083b82fb1a544e"
+    },
+    {
+      "path": "docker-compose.yml",
+      "operation": "update",
+      "sha256": "a9659a82b6707f0ee03e85a3a2c7cd71a6b994b02fd56198d15f5fe754c88daa",
+      "base_sha256": "d7388cbaffeb63b54dede769883e42453fe746b8eb605a8a9616ce8067b49703"
+    },
+    {
+      "path": "docker/start.sh",
+      "operation": "update",
+      "sha256": "206c3d5b2653abede99cee21068570ffb27f5ed35e2808b3cedd88f251db15d5",
+      "base_sha256": "ea7d20fd166b266419f74e8cb8ffc6ec97791f59cccfbb9f1e18ab4eacf0c891"
+    },
+    {
+      "path": "docs/V19-2-0-PROGRESSIVE-PLAYLISTS.md",
+      "operation": "add",
+      "sha256": "2fe4e208e6da091e96da1275a34baaf7ff9450f5db19dc253dfb3b99d3b44ce4",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.2.0/GITHUB-RELEASE-NOTES.md",
+      "operation": "add",
+      "sha256": "692ebaede44411c04128d1da985fbce8582ed5e1caff770a040c59a392b066bc",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.2.0/GITHUB-UPLOAD-INSTRUCTIONS.md",
+      "operation": "add",
+      "sha256": "0e0d14130d7e83925c9fe05de174ce6f298d36aee9593d63d6abeda56f4b4e1b",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.2.0/RELEASE-CHECKLIST.md",
+      "operation": "add",
+      "sha256": "268b52f5e132a3433dd501556761f05af92fdc975f479e138f6ccc7ad53d3d7f",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.2.0/VALIDATION-REPORT.md",
+      "operation": "add",
+      "sha256": "2f6e45b3ad69ea21a4989967648ca54391fa6c87d3a5a71067aecf18c5d5420a",
+      "base_sha256": null
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "operation": "update",
+      "sha256": "072882812ff9be263fa1c3c5929c322049cad104fca4da746e382ebf910f4423",
+      "base_sha256": "e5b5691476761679aadc0c722fcc827704e98be728447667353b8ffffaf08ede"
+    },
+    {
+      "path": "package.json",
+      "operation": "update",
+      "sha256": "f236455edb8bb7c81c3923e0ddf33d8dcce54c3494620877f7a9b4042fc450ff",
+      "base_sha256": "33ef399e1f422ac4ed6302605eaa0c940ac7efdf358b106f2afb55768a248f97"
+    },
+    {
+      "path": "public/admin.html",
+      "operation": "update",
+      "sha256": "38de0366df3a34eadb27c38fc87ffc853e75b2102f2c3cba3b6bea25572b0941",
+      "base_sha256": "c59d2042d227d431204dea1fed0066590d0ada61a4ac6f9e994d61886af82006"
+    },
+    {
+      "path": "public/app.js",
+      "operation": "update",
+      "sha256": "2e4e4e18acd44a5d0c17d177d2dca62f0cfe3a481eea20d7165328f78e6fbd17",
+      "base_sha256": "47f35cfc900a982f44b4afb861e5f9423676c8ffb62b9cb31cadf80c20d92851"
+    },
+    {
+      "path": "public/index.html",
+      "operation": "update",
+      "sha256": "20a374692caa426cf10e4b7ad72acaa6d685145cb1767732bb51e28303896173",
+      "base_sha256": "8687f67c856cbcbc3a2b068b40bd3d1314d39793f4cbf087ebb183c0c9b954e8"
+    },
+    {
+      "path": "public/telemetry.html",
+      "operation": "update",
+      "sha256": "a62c320ac4bb9e71c00f2c6e67f431688e3628baa2154cf417665989c7b87ccc",
+      "base_sha256": "9e462059c6dea5c31a6f19642f279ffae0bc7e8b1a01481dcae7c3e30ef17e89"
+    },
+    {
+      "path": "scripts/sync-version.mjs",
+      "operation": "update",
+      "sha256": "216c1861f41f646570a7969380d2c33700b5cca41635e061c3f12f805cbdaeab",
+      "base_sha256": "6a1066ead2dbf9bb1e695acf32e95b5eccdc307f94a92996da8807f37fd7f76e"
+    },
+    {
+      "path": "src/index.js",
+      "operation": "update",
+      "sha256": "1a1c781eb80474adf70a66126669408df125f2458e0aa8a36199121d92d608b4",
+      "base_sha256": "58be4e991d55fcb8c8795bc3a69d2ba0ab526d6c5ac1124b2631b94d0666422c"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "operation": "update",
+      "sha256": "b2a2a6934604149fe6df2697d85f3f042f0fd455ca17aa82e9d11a672f5ecb51",
+      "base_sha256": "4559683ac132431c835ae1a3917e693aeb441ebdae456b81b2b78339643223bc"
+    },
+    {
+      "path": "src/release-docs.js",
+      "operation": "update",
+      "sha256": "4b962a1339a12b2dda65df75bd8adb2063712d4c8939db50d5eca8cf698fdcde",
+      "base_sha256": "515b65f7b066596370374da00105a83ebfcec907d9584d273a1a5f599e218668"
+    },
+    {
+      "path": "src/v19-activation.js",
+      "operation": "update",
+      "sha256": "a3b381a823bb6ddb6cd97d4438c23f7d058d74298451c4e57791206d28c0cfaf",
+      "base_sha256": "956155ceafd37abba9747cb4f35206d2772c4e056d772df5759cd1286f7e7f7e"
+    },
+    {
+      "path": "src/v19-catalogue.js",
+      "operation": "update",
+      "sha256": "50081631f94bf672f7ef3d6fe1b97031cb738e38dfa5ed276075ef01f40be473",
+      "base_sha256": "74d78669464a39b2e78ff40ad50c88ac3ce386f17848ad3191cc0133a2b6656c"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "operation": "update",
+      "sha256": "3d4b8ee39928c5602fa8eb070eed33c693f34dd3fbcb27a630b1f1bc5288a8bc",
+      "base_sha256": "723b50d34deb152360ec7c3645a393793aac77177800667af0d2fd07d316d57b"
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "operation": "update",
+      "sha256": "4bb6778c85cca46bb44fbb8f011962a05ad2db6284ca299367bc86129f86bf9a",
+      "base_sha256": "9bc2191f8afbf6814e0aac767408b3fd6b138b745b1e365090bcb0afa2cf3f5c"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "operation": "update",
+      "sha256": "1ace51e86e661a2c0d2b09f7f852cbe5d0d2adc30dedf73a78349c14f34286b8",
+      "base_sha256": "fad47fcb27deee1e8be91917f8ae3b0123e05ba0e910a6f39be7eeb5cd17fa8d"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "operation": "update",
+      "sha256": "b4ac0af570be28ebaa773cbf818831fc31b708ac0f0d0aa64dcd12ba772ee408",
+      "base_sha256": "70b8096ae7e5bed222fd2405dc86822cba8c46e0f3c7ac98be3e31ed5970e592"
+    },
+    {
+      "path": "tests/v19_0_1_catalogue.test.mjs",
+      "operation": "update",
+      "sha256": "45a0ec27f62aea38f36ddace45a2d2132d1995b3b928c7c34fd4d8aea4c941ac",
+      "base_sha256": "27d789828b4878e029ccc75d0c6450623b0bfdffa8f71c44138cdbc54335f33d"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "operation": "update",
+      "sha256": "44199a05682e93e20b680ef0c27e130695dde60a753f9cacb2e8703097a6a17d",
+      "base_sha256": "78271ede91e793a3c390e089a28b08dcf066e3c79bbb74ad32eafaf5d2438d59"
+    },
+    {
+      "path": "tests/v19_1_1a_readiness.test.mjs",
+      "operation": "update",
+      "sha256": "892e3e1996e023107f0b074312365310d7e136292cae9df02b29551418fb0d9e",
+      "base_sha256": "e64a599f7072cd488a5a32b7bf1f2da6b8753d0d3b24f89c8b9874179489d921"
+    },
+    {
+      "path": "tests/v19_2_0_progressive_playlists.test.mjs",
+      "operation": "add",
+      "sha256": "f926268918eaae92965e4cd15a5b254ca64227e6e14e385b79a35da5203843bd",
+      "base_sha256": null
+    }
+  ],
+  "deleted": [],
+  "tests": {
+    "total": 637,
+    "passed": 603,
+    "known_inherited_failures": 34,
+    "unexpected_failures": 0,
+    "focused_new_tests": 7,
+    "browser_test": "blocked by local administrator policy"
+  },
+  "notes": "Source-tested only. Do not deploy without controlled live verification, backup and rollback review."
+}

@@ -1,21 +1,21 @@
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.1.1b';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.1.1b';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.2.0';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.2.0';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.1.1b";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.2.0";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.1.1b';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.1.1b';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.1.1b";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.2.0';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.2.0';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.2.0";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -508,6 +508,10 @@ let lastCatalogueCheck = 0;
 let loadingCatalogue = false;
 let initialCatalogueFinished = false;
 let fastHomeActive=false, fastLegacyRequested=false, fastHomeData=null;
+// v19.2.0: first progressive milestone, opt-in local server playlists only.
+// Peer/user playlists and unreconciled references continue to use the complete
+// catalogue fallback. No player/audio element is recreated.
+let fastBrowseAllowed=false, fastPlaylistListState=null, fastPlaylistDetailState=null;
 let fastSearchRows=[],fastSearchCursor=null,fastSearchTerm='',fastSearchBusy=false,fastSearchError='',fastSearchToken=0,fastSearchAbort=null;
 let recentRefreshBusy = false;
 function setRecentRefreshBusy(busy){
@@ -761,14 +765,20 @@ async function readPeerSnapshots(deadlineMs=5000,force=false){
 // requested here and remains available if any prerequisite fails.
 async function bootStart(){
   try{
-    // Direct links to non-Home views use the full legacy catalogue for now.
-    if(parse().a!=='home')return void load();
+    // Direct server playlist bookmarks may start without /api/tracks when the
+    // separate progressive-browse canary is opted in; other pages stay legacy.
+    const entryRoute=parse();
+    if(!['home','playlists','playlist'].includes(entryRoute.a))return void load();
     const status=await fastJSON('/api/v19/status',{timeout:2200});
     if(!status?.features?.fastHome?.enabled || new URLSearchParams(location.search).get('wasp_fast')==='0')
       return void load();
     window.__waspBoot?.status('Fast Home','Checking indexed search and current catalogue');
     const capabilities=await fastJSON('/api/v19/capabilities',{timeout:4500});
     if(!canStartFastHome(status,capabilities,location.search))return void load();
+    fastBrowseAllowed=!!(status?.features?.progressiveBrowse?.enabled===true&&
+      capabilities?.resources?.progressiveBrowse===true);
+    if(entryRoute.a!=='home' && (!fastBrowseAllowed ||
+      (entryRoute.a==='playlists' && !['','server'].includes(entryRoute.arg))))return void load();
     // Do not truncate any saved playback queue. A long queue is kept intact
     // by the tested legacy restoration path until v19.2 adds lazy hydration.
     let snapshot=null;
@@ -819,7 +829,7 @@ async function enableFullLibrary(){
   const previous={tracks,byId,playlists,userPublicPlaylists,peerPlaylists};
   // Keep the old player alive while the legacy loader fetches full metadata.
   const success=await load({background:true});
-  if(success){fastHomeActive=false;fastHomeData=null;render();}
+  if(success){fastHomeActive=false;fastBrowseAllowed=false;fastHomeData=null;fastPlaylistListState=null;fastPlaylistDetailState=null;render();}
   else{
     // A failed late-stage peer request must never destroy Fast Home's last
     // working player lookup, even if the legacy loader assigned partial state.
@@ -828,6 +838,120 @@ async function enableFullLibrary(){
     if(current)current.innerHTML='<p class="muted" role="alert">Complete library unavailable. Your current music remains available. <a href="#home">Return to Fast Home</a>.</p>';
   }
   fastLegacyRequested=false;
+  return success;
+}
+async function playFullServerPlaylistFromPreview(id){
+  // Preserve the existing all-tracks playlist queue semantics. A preview must
+  // never start a truncated first-50 queue as though it were the full playlist.
+  const ok=fastHomeActive?await enableFullLibrary():true;
+  if(!ok)return;
+  const p=playlists.find(item=>item.id===id);
+  const ids=arr(p?.tracks).filter(trackId=>byId[trackId]&&!byId[trackId].delisted);
+  if(ids.length)startQueue(ids,ids[0],`Playlist “${p.name}”`,p.id);
+  else popup('Playlist unavailable','No playable tracks are available in this server playlist.');
+}
+// Fast server-playlist browsing. Never promote a summary to a complete playlist
+// and never silently drop unknown/HIVE track references from a saved queue.
+function renderProgressiveServerPlaylists(route){
+  if(route.a==='playlists' && (!route.arg||route.arg==='server')){
+    renderFastServerPlaylistList();return true;
+  }
+  if(route.a==='playlist' && route.arg){
+    renderFastServerPlaylistDetail(dec(route.arg));return true;
+  }
+  return false;
+}
+function renderFastServerPlaylistList(){
+  renderNav('playlists');renderSub('playlists','server');noView();
+  const el=$('#list');
+  if(!fastPlaylistListState)fastPlaylistListState={items:[],cursor:null,hasMore:true,loading:false,initialized:false,error:''};
+  const state=fastPlaylistListState;
+  const visible=state.items.filter(p=>!query||String(p.name||'').toLowerCase().includes(query));
+  const card=p=>`<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#playlist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${ownedPlaylistCover({...p,tracks:[]})}</a><span class="fabcell"><button type="button" class="fab" data-v19-playpl="${esc(p.id)}" aria-label="Play full ${esc(p.name)} playlist"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button></span></div><a class="ttl" href="#playlist/${enc(p.id)}"><b>${esc(p.name)}</b><span class="muted">${plural(Number(p.track_count)||0,'song')}</span></a></div>`;
+  el.innerHTML=`<div class="fast-home-status"><span>Progressive Playlists · Local server</span><button class="btn ghost" type="button" data-v19-full>Browse complete HIVE library</button></div>
+    <p class="muted">Browse server playlists without downloading the entire catalogue. Peer and user playlists remain available through the complete HIVE library.${query?' Search filters only playlists loaded so far.':''}</p>
+    <div class="grid s browse-page-grid">${visible.map(card).join('')}</div>
+    ${state.error?`<p role="alert" class="muted">${esc(state.error)}</p>`:''}
+    ${state.hasMore?'<div class="artist-more-holder"><button class="btn" type="button" data-v19-pl-next>Load more playlists</button></div>':''}
+    ${!visible.length&&!state.hasMore?empty('No matching server playlists.'):''}`;
+  el.querySelector('[data-v19-full]')?.addEventListener('click',()=>void enableFullLibrary());
+  el.querySelectorAll('[data-v19-playpl]').forEach(button=>button.addEventListener('click',()=>void playFullServerPlaylistFromPreview(button.dataset.v19Playpl)));
+  const button=el.querySelector('[data-v19-pl-next]');
+  if(button){button.disabled=state.loading;button.textContent=state.loading?'Loading playlists…':'Load more playlists';
+    button.addEventListener('click',()=>void fetchFastPlaylistPage());}
+  if(!state.initialized&&!state.loading&&!state.error&&!fastLegacyRequested)void fetchFastPlaylistPage();
+}
+async function fetchFastPlaylistPage(){
+  const state=fastPlaylistListState;
+  if(!fastHomeActive||!fastBrowseAllowed||!state||state.loading||!state.hasMore)return;
+  state.loading=true;state.error='';
+  try{
+    const params=new URLSearchParams({limit:'50'});
+    if(state.cursor)params.set('cursor',state.cursor);
+    const data=await fastJSON('/api/v19/playlists?'+params.toString(),{timeout:9000});
+    if(!Array.isArray(data?.items)||typeof data?.hasMore!=='boolean'||
+       data.hasMore&&!data.nextCursor)throw new Error('Invalid playlist page');
+    const seen=new Set(state.items.map(p=>p.id));
+    for(const p of data.items)if(typeof p.id==='string'&&typeof p.name==='string'&&!seen.has(p.id)){
+      seen.add(p.id);state.items.push(p);
+    }
+    state.cursor=data.nextCursor||null;state.hasMore=!!data.hasMore;
+    state.initialized=true;
+  }catch(error){state.error='Playlist page unavailable. Retry or use complete HIVE browsing.';}
+  finally{state.loading=false;if(fastHomeActive&&parse().a==='playlists'&&['','server'].includes(parse().arg))renderFastServerPlaylistList();}
+}
+function renderFastServerPlaylistDetail(id){
+  renderNav('playlists');renderSub('playlists','server');noView();
+  const el=$('#list');
+  if(!fastPlaylistDetailState||fastPlaylistDetailState.id!==id)
+    fastPlaylistDetailState={id,items:[],cursor:null,hasMore:true,loading:false,initialized:false,error:'',playlist:null};
+  const state=fastPlaylistDetailState;
+  const current=state.playlist,ids=state.items.map(t=>t.id);
+  if(current)view={ids,label:current.name,pl:current.id};
+  el.innerHTML=`<a class="back" href="#playlists">← Server playlists</a>
+    ${current?playlistHero({...current,tracks:ids},ids,plural(Number(current.track_count)||ids.length,'song')):'<p class="muted" role="status">Loading playlist details…</p>'}
+    <p class="muted">${current?'Showing '+ids.length+' loaded, visible songs. Full-playlist queues and HIVE references remain available using the complete library.':''}</p>
+    <div class="playlist-consistent-table playlist-public-tracks" aria-label="Playlist tracks">${state.items.map((t,n)=>row(t,n+1,'',true)).join('')}</div>
+    ${state.error?`<p class="muted" role="alert">${esc(state.error)}</p>`:''}
+    ${state.hasMore?'<div class="artist-more-holder"><button type="button" class="btn" data-v19-pl-tracks>Load more songs</button></div>':''}
+    <div class="artist-more-holder"><button type="button" class="btn ghost" data-v19-full>Open full playlist and HIVE queue</button></div>`;
+  el.querySelector('[data-v19-full]')?.addEventListener('click',()=>void enableFullLibrary());
+  const button=el.querySelector('[data-v19-pl-tracks]');
+  if(button){button.disabled=state.loading;button.textContent=state.loading?'Loading songs…':'Load more songs';
+    button.addEventListener('click',()=>void fetchFastPlaylistTracks());}
+  markRows();
+  if(!state.initialized&&!state.loading&&!state.error&&!fastLegacyRequested)void fetchFastPlaylistTracks();
+}
+async function fetchFastPlaylistTracks(){
+  const state=fastPlaylistDetailState;
+  if(!fastHomeActive||!fastBrowseAllowed||!state||state.loading||!state.hasMore)return;
+  state.loading=true;state.error='';
+  try{
+    const params=new URLSearchParams({id:state.id,limit:'50'});
+    if(state.cursor)params.set('cursor',state.cursor);
+    const data=await fastJSON('/api/v19/playlist-tracks?'+params.toString(),{timeout:9500});
+    if(data?.requiresLegacy===true){
+      // Existing HIVE resolver is authoritative for mixed-origin playlists.
+      state.loading=false;void enableFullLibrary();return;
+    }
+    if(data?.playlist?.id!==state.id||!Array.isArray(data?.items)||typeof data?.hasMore!=='boolean'||
+       data.hasMore&&!data.nextCursor)throw new Error('Invalid playlist response');
+    state.playlist={...data.playlist,track_count:data.playlist.track_count??0};
+    const seen=new Set(state.items.map(t=>t.id));
+    for(const track of normalizeFastTracks(data.items))if(!seen.has(track.id)){
+      seen.add(track.id);const safe=markDelistedTrack(track);
+      byId[safe.id]=safe;state.items.push(safe);
+    }
+    state.hasMore=data.hasMore;state.cursor=data.nextCursor||null;state.initialized=true;
+  }catch(error){
+    if(String(error?.message||'').includes('404')){
+      state.loading=false;void enableFullLibrary();return;
+    }
+    state.error='Playlist detail unavailable. Retry or open the complete library.';
+  }finally{
+    state.loading=false;
+    if(fastHomeActive&&!fastLegacyRequested&&parse().a==='playlist'&&dec(parse().arg)===state.id)renderFastServerPlaylistDetail(state.id);
+  }
 }
 function renderFastHome(el){
   noView();
@@ -1387,6 +1511,7 @@ function render() {
   }
   // Account-only routes are handled above, even while Fast Home is active.
   if(fastHomeActive && parse().a!=='home'){
+    if(fastBrowseAllowed && renderProgressiveServerPlaylists(parse()))return;
     if(!fastLegacyRequested)void enableFullLibrary();
     return;
   }
@@ -4580,7 +4705,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.1.1b').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.2.0').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

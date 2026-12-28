@@ -5,7 +5,7 @@ import {inspectV19Indexes} from './v19-indexes.js';
 import {inspectV19Search,v19SearchPage,v19SearchTerms} from './v19-search.js';
 
 const PREFIX='/api/v19/';
-const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,artists:25,albums:25,search:50});
+const PAGE_LIMITS=Object.freeze({bootstrap:12,tracks:100,playlists:50,'playlist-tracks':50,artists:25,albums:25,search:50});
 const textEncoder=new TextEncoder();
 const textDecoder=new TextDecoder('utf-8',{fatal:true});
 const error=(status,message,extra={})=>response({error:message,...extra},status);
@@ -16,7 +16,7 @@ const response=(body,status=200)=>new Response(JSON.stringify(body),{status,head
 const encoded=value=>btoa(Array.from(textEncoder.encode(value),c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decoded=value=>textDecoder.decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-value.length%4)%4)),c=>c.charCodeAt(0)));
 const normalized=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en').trim();
-export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','artists','albums','search','resolve','capabilities']);
+export const v19Resources=Object.freeze(['bootstrap','tracks','playlists','playlist-tracks','artists','albums','search','resolve','capabilities']);
 
 export function v19PageLimit(raw,kind){
   if(raw===null)return kind==='bootstrap'?12:Math.min(25,PAGE_LIMITS[kind]||25);
@@ -87,6 +87,33 @@ async function playlistsPage(DB,{limit,after}){
   const scan=rows.slice(0,limit),last=scan.at(-1),hasMore=rows.length>limit;
   return {items:scan,hasMore,after:hasMore&&last?[Number(last.created_at),String(last.id)]:null};
 }
+
+// v19.2.0 phase 1: server playlist details without downloading every track.
+// Fail over to the pre-existing full library when a playlist references missing
+// or federated tracks. Never present a truncated playlist as a complete queue.
+async function playlistTracksPage(DB,{id,limit,after,policy}){
+  const playlist=await DB.prepare(`SELECT id,name,created_at,COALESCE(cover_v,0) AS cover_v,
+    (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id=?) AS track_count
+    FROM playlists WHERE id=?`).bind(id,id).first();
+  if(!playlist)return null;
+  // At this stage the progressive player is local-only. Old peer refs and
+  // unreconciled track IDs require existing federation/queue restoration.
+  const unsafe=await DB.prepare(`SELECT 1 AS found FROM playlist_tracks l
+    LEFT JOIN tracks t ON t.id=l.track_id
+    WHERE l.playlist_id=? AND t.id IS NULL LIMIT 1`).bind(id).first();
+  if(unsafe)return {playlist,items:[],hasMore:false,after:null,requiresLegacy:true};
+  const args=after?[id,Number(after[0]),Number(after[0]),Number(after[1]),limit+1]:[id,limit+1];
+  const rows=(await DB.prepare(`SELECT l.track_id,l.added_at,l.rowid AS link_rowid,
+    t.id,t.title,t.artist,t.artists,t.album,t.track_no,t.duration,t.plays,t.created_at
+    FROM playlist_tracks l JOIN tracks t ON t.id=l.track_id
+    WHERE l.playlist_id=? ${after?'AND (l.added_at>? OR (l.added_at=? AND l.rowid>?))':''}
+    ORDER BY l.added_at,l.rowid LIMIT ?`).bind(...args).all()).results||[];
+  const scan=rows.slice(0,limit),last=scan.at(-1),hasMore=rows.length>limit;
+  const items=scan.map(({track_id,added_at,link_rowid,...track})=>projectTrack(track,policy)).filter(Boolean);
+  return {playlist,items,hasMore,requiresLegacy:false,
+    after:hasMore&&last?[String(last.added_at),String(last.link_rowid)]:null};
+}
+
 // Grouped browsing remains shadow-only as established in v19.0.2. Index DDL is an explicit,
 // separately validated operator action; no runtime migration or scanning.
 async function groupsPage(DB,{kind,limit,after,policy}){
@@ -131,7 +158,7 @@ async function groupsPage(DB,{kind,limit,after,policy}){
 
 // call after the main Worker has already initialized the existing database;
 // this module creates no schema and cannot trigger scanning.
-export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false}={}){
+export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEnabled=false,searchEnabled=false,fastHomeEnabled=false,progressiveBrowseEnabled=false}={}){
   const kind=url.pathname.slice(PREFIX.length);
   if(!v19Resources.includes(kind))return error(404,'Not found');
   if(kind==='capabilities'){
@@ -139,10 +166,33 @@ export async function v19CatalogueResponse(url,DB,{readPolicy,revision,groupedEn
     const searchIndex=searchEnabled?await inspectV19Search(DB):{ready:false};
     const groupsReady=groupedEnabled&&groupIndex.ready;
     return response({version:1,shadow:true,clientDefault:'legacy',
-      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,artists:groupsReady,albums:groupsReady,search:searchEnabled&&searchIndex.ready},
+      resources:{bootstrap:true,tracks:true,playlists:true,resolve:true,fastHome:fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,progressiveBrowse:progressiveBrowseEnabled&&fastHomeEnabled&&groupIndex.ready&&searchEnabled&&searchIndex.ready,artists:groupsReady,albums:groupsReady,search:searchEnabled&&searchIndex.ready},
       grouping:{enabled:groupsReady,indexReady:groupIndex.ready},
       search:{available:true,enabled:searchEnabled&&searchIndex.ready,indexReady:searchIndex.ready,scope:'local-tracks',pagination:'bounded-cursor'},
       pagination:'keyset',maxPageSizes:PAGE_LIMITS});
+  }
+  if(kind==='playlist-tracks'){
+    if(!progressiveBrowseEnabled||!fastHomeEnabled||!searchEnabled)
+      return error(404,'Progressive playlist browsing is disabled');
+    if([...url.searchParams.keys()].some(k=>!['id','limit','cursor'].includes(k)))
+      return error(400,'Unsupported playlist parameter');
+    const id=url.searchParams.get('id');
+    if(!id||id.length>256||url.searchParams.getAll('id').length!==1)
+      return error(400,'Invalid playlist ID');
+    let limit;
+    try{limit=v19PageLimit(url.searchParams.get('limit'),kind);}catch(e){return error(400,e.message);}
+    const policy=await readPolicy(DB);
+    const [rev,policyToken]=await Promise.all([revision(DB),policyFingerprint(policy)]);
+    let after;
+    try{after=decodeV19Cursor(url.searchParams.get('cursor'),{kind,revision:rev+':'+id,policy:policyToken});}
+    catch(e){return e.message==='CATALOG_CHANGED'?error(409,'Catalogue or delist policy changed; restart pagination',{reset:true}):error(400,'Invalid cursor');}
+    if(after&&(!after.every(v=>/^\d{1,18}$/.test(v))||after.some(v=>!Number.isSafeInteger(Number(v)))))
+      return error(400,'Invalid playlist cursor');
+    const page=await playlistTracksPage(DB,{id,limit,after,policy});
+    if(!page)return error(404,'Playlist not found');
+    return response({version:1,resource:kind,revision:rev,policy:policyToken,
+      playlist:page.playlist,items:page.items,limit,requiresLegacy:page.requiresLegacy,
+      hasMore:page.hasMore,nextCursor:page.after?encodeV19Cursor({kind,revision:rev+':'+id,policy:policyToken,after:page.after}):null});
   }
   if(kind==='search'){
     if(!searchEnabled)return error(404,'Search API is disabled');

@@ -61,6 +61,8 @@ update('public/app.js',(before)=>{
  // The artist merge and sort browser modules are imported with explicit URLs.
  // Bump all of them so no stale cached script survives an upgrade.
  after=after.replace(/(from\s+['"]\/(?:artists-sort|artist-merges|artist-name|playlist-rail)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
+ // Bump the Fast Home and performance helper modules with the same build.
+ after=after.replace(/(from\s+['"]\/(?:v19-fast-home|wasp-startup-performance)\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
  // The social UI loads lazily, so keep its URL synchronized too.
  after=after.replace(/(import\(['"]\/social-profile\.mjs\?v=)[^'"\s]+/g,(_,prefix)=>prefix+version);
  return after;

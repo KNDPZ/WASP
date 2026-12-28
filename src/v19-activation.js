@@ -31,7 +31,7 @@ export async function inspectV19Activation(DB,env={}){
     searchApis:flags.features.searchApis.enabled,
     fastHome:flags.features.fastHome.enabled};
   return {
-    schema:1,release:'19.1.1b',checkType:'read-only',
+    schema:1,release:'19.2.0',checkType:'read-only',
     database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck},
     flags:flagSetup,
     structureReadyForControlledTests:schemaReady,
