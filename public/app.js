@@ -1,4 +1,5 @@
-import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1c';
+import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1d';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1d';
 const startup=bootTrace();
 window.__waspStartupTrace=startup.read;
 let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
@@ -8,7 +9,7 @@ function legacy(reason){
  bootPending=false;
  return load();
 }
-import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1c';
+import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1d';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -16,25 +17,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1c';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1c';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1c';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1d';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1d';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1d';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1c";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1d";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1c';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1c';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1c";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1d';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1d';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1d";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -219,7 +220,7 @@ async function refreshDelists({rerender=false,signal}={}){
     localDelists=next;applyDelists();
     if(changed&&cur()?.delisted){routingIntent=false;clearRouteTimer();audio.pause();audio.removeAttribute('src');audio.load();routeNotice('This track has been delisted on this server.');}
     if(changed){if(rerender)resetDelta();invalidateArtistIndex();}
-    if(changed&&rerender)render();
+    if(changed&&rerender){collectionView=null;render();}
     return true;
   }catch{}
 }
@@ -557,6 +558,7 @@ async function getJson(url, fresh=false, onPhase=null) { // { data } or { fail: 
   // A full WASP catalogue can exceed 47 MB decoded. Unlike small API responses,
   // allow the public route time to transfer AND parse the complete JSON body.
   const fullCatalogue = /^\/api\/tracks(?:[?#]|$)/.test(url);
+  if(fullCatalogue)startup.add('catalogue','full-tracks-request');
   const timeoutMs = fullCatalogue ? 240000 : 20000;
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -810,7 +812,7 @@ async function bootStart(){
         try{window.__waspArtworkStats=installArt();}catch{/* native lazy loading */}
       }
     },()=>{});
-    if(!['home','playlists','playlist','artists','recent','artist','album'].includes(entryRoute.a))return void legacy('entry-route');
+    if(!['home','playlists','playlist','artists','recent','artist','album','user','userplaylist'].includes(entryRoute.a))return void legacy('entry-route');
     const status=await networkStatus;
     if(new URLSearchParams(location.search).get('wasp_fast')==='0')return void legacy('tab-bypass');
     if(status?.forceLegacy)return void legacy('force-legacy');
@@ -830,7 +832,8 @@ async function bootStart(){
     fastHiveAllowed=!!(status?.features?.hiveSearch?.enabled===true&&capabilities?.resources?.hiveSearch===true);
     fastDetailsAllowed=!!(status?.features?.progressiveDetails?.enabled===true&&
       capabilities?.resources?.progressiveDetails===true&&fastGroupsAllowed);
-    const fastDirectRoute=entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
+    collectionEnabled=fastBrowseAllowed&&status.features.collections?.enabled===true&&capabilities.resources.collections===true&&new URLSearchParams(location.search).get('wasp_collections')!=='0';
+    const fastDirectRoute=collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
       entryRoute.a==='playlist'||entryRoute.a==='artists'&&!entryRoute.arg||
       entryRoute.a==='recent'&&entryRoute.arg==='albums'||
       fastDetailsAllowed&&(entryRoute.a==='artist'&&!entryRoute.arg.endsWith('/discography')||
@@ -839,11 +842,12 @@ async function bootStart(){
       (entryRoute.a==='artists'&&!fastGroupsAllowed ||
        entryRoute.a==='recent'&&entryRoute.arg==='albums'&&!fastGroupsAllowed)))return void legacy('route-requires-library');
     // Do not truncate any saved playback queue. A long queue is kept intact
-    // by the tested legacy restoration path until v19.2 adds lazy hydration.
+    // by the legacy path when bounded restoration is unavailable.
     let snapshot=null;
     try{snapshot=parseQueueSnapshot(sessionStorage.getItem(QUEUE_KEY));}catch{}
     const queueIds=fastQueueIds(snapshot);
-    if(queueIds===null)return void legacy('saved-queue-requires-library');
+    const extendedQueue=collectionEnabled&&snapshot&&(queueIds===null||queueIds.some(id=>id.includes('|')||id.startsWith('peer:')));
+    if(queueIds===null&&!extendedQueue)return void legacy('saved-queue-requires-library');
     window.__waspBoot?.status('Fast Home','Loading bounded local music and player metadata');
     const [bootstrap,siteResponse,restored]=await Promise.all([
       read('bootstrap',attempt=>fastJSON('/api/v19/bootstrap?limit=12',{timeout:attempt?3500:6500})),
@@ -853,7 +857,7 @@ async function bootStart(){
         if('error' in first)throw first.error;
         return first.value;
       }),
-      queueIds?.length?read('resolve',attempt=>fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:attempt?3500:6500})):Promise.resolve({items:[]}),
+      extendedQueue?restoreCollectionQueue(snapshot):queueIds?.length?read('resolve',attempt=>fastJSON('/api/v19/resolve?'+queueIds.map(id=>'id='+encodeURIComponent(id)).join('&'),{timeout:attempt?3500:6500})):Promise.resolve({items:[]}),
       resilient?checkBootPolicy():optimized?refreshDelists():null
     ]);
     if(bootstrap?.fullCatalogueLoaded!==false||!Array.isArray(bootstrap.tracks)||
@@ -1091,6 +1095,128 @@ async function fetchFastLocalDetail(){
 
 // Fast server-playlist browsing. Never promote a summary to a complete playlist
 // and never silently drop unknown/HIVE track references from a saved queue.
+let collectionEnabled=false,collectionView=null,collectionAction=0;
+async function registerCollectionSources(rows){
+ const origins=new Set(rows.map(t=>t.origin).filter(Boolean));
+ if(!origins.size)return;
+ const peers=await fastJSON('/api/network/peers',{timeout:4500});
+ for(const peer of peers){
+  const url=String(peer.url).replace(/\/$/,'');
+  if(peer.online&&origins.has(url)){registerPeerRelay(peer);origins.delete(url);}
+ }
+ if(origins.size)throw Error('A peer is offline. Retry or open the complete library.');
+}
+async function restoreCollectionQueue(snapshot){
+ const epoch=accountEpoch;
+ try{
+  const data=await resolveSavedQueue(snapshot.ids,undefined,()=>epoch===accountEpoch);
+  await registerCollectionSources(data.items);
+  if(epoch!==accountEpoch)throw Error('Session changed');
+  return data;
+ }catch{throw Error('Restored queue changed');}
+}
+function currentCollection(s){
+ return fastHomeActive&&!fastLegacyRequested&&s===collectionView&&s.hash===location.hash&&s.epoch===accountEpoch;
+}
+function saveCollectionRows(rows){
+ for(const track of rows){
+  const reason=track.delist_reason;
+  byId[track.id]=markDelistedTrack(track);
+  if(reason){track.delisted=true;track.delist_reason=reason;}
+ }
+}
+async function moreCollection(s){
+ if(!currentCollection(s)||s.loading||!s.more)return;
+ s.loading=true;paintCollection(s);
+ try{
+  const page=await collectionPage(s.scope,s.id,s.offset,s.token);
+  if(!currentCollection(s))return;
+  const rows=s.id?page.items:page.items.flatMap(p=>p.preview);
+  await registerCollectionSources(s.id?rows:[...page.items,...rows]);
+  if(!currentCollection(s))return;
+  saveCollectionRows(rows);
+  s.items.push(...page.items);
+  s.meta=page.playlist;s.token=page.token;s.offset=page.next;s.more=page.hasMore;
+  s.unavailable+=page.unavailable||0;
+ }catch(e){s.error=e.message;}
+ finally{s.loading=false;if(currentCollection(s))paintCollection(s);}
+}
+async function runCollection(s,id,mode,chosen){
+ if(!s||!currentCollection(s))return;
+ const ticket=++collectionAction;
+ const active=()=>currentCollection(s)&&ticket===collectionAction;
+ const note=text=>{const el=$('#collectionStatus');if(el&&active())el.textContent=text;};
+ note('Preparing the playlist…');
+ try{
+  const data=await collectPlaylist(s.scope==='mine'?'mine':'detail',id,active,
+   (done,total)=>note('Preparing '+done+' of '+total+' songs…'));
+  if(!active())return;
+  if(s.id&&s.token!==data.token)throw Error('Playlist changed. Reload the list.');
+  await registerCollectionSources(data.items);
+  if(!active())return;
+  const usable=data.items.filter(t=>!t.delisted&&!delistReason(t)&&!delistHidden(t));
+  let ids=usable.map(t=>t.id);
+  const skipped=data.playlist.track_count-ids.length;
+  if(!ids.length||chosen&&!ids.includes(chosen))throw Error('The selected music is unavailable.');
+  if(skipped){
+   if(mode==='copy')throw Error('Copy paused. Open the complete library to check unavailable songs.');
+   if(!window.confirm(skipped+' unavailable or restricted songs. Play only the '+ids.length+' available songs?')){note('Queue unchanged.');return;}
+  }
+  saveCollectionRows(usable);
+  const p={...data.playlist,tracks:ids};
+  note('');
+  if(mode==='copy'){openPlaylistCopy(p);return;}
+  if(mode==='shuffle')ids=shuffled(ids);
+  startQueue(ids,chosen||ids[0],p.name,p,mode==='shuffle'?'list':'');
+ }catch(e){if(active()){note(e.message);popup('Playlist unavailable',e.message);}}
+}
+function paintCollection(s){
+ const el=$('#list'),p=s.meta,owned=s.scope==='mine';
+ const y=window.scrollY,top=el.scrollTop,parent=el.parentElement,outer=parent.scrollTop;
+ const section=s.id?(p?.origin?'peer':p?.kind==='user'?'users':'server'):s.scope;
+ renderNav(owned?'user':'playlists');renderSub(owned?'':'playlists',section);noView();
+ let body='';
+ if(s.id){
+  const ids=s.items.map(t=>t.id);
+  body='<a class="back" href="'+(owned?'#user/'+(p?.is_public?'public':'private'):'#playlists/'+section)+'">← Playlists</a>';
+  if(p){
+   view={ids,label:p.name,pl:p,collection:true};
+   body+=playlistHero({...p,tracks:ids},ids,plural(p.track_count,'song'),{owned})+
+    '<button class="btn" data-collection-play="'+esc(p.id)+'">Play all</button> <button class="btn ghost" data-collection-shuffle>Shuffle all</button>'+
+    '<p class="muted">'+ids.length+' loaded · '+s.unavailable+' unavailable so far</p>'+
+    '<div class="playlist-consistent-table playlist-public-tracks">'+s.items.map((t,i)=>row(t,i+1,'',true)).join('')+'</div>';
+  }
+ }else{
+  const cards=s.items.filter(c=>!query||c.name.toLowerCase().includes(query)).map(c=>
+   playlistTile({...c,tracks:c.preview.map(t=>t.id)},'',{showOwner:!!c.username}).replace('data-playpl=','data-collection-play='));
+  body=(query?'<p>Filtering loaded playlists only.</p>':'')+
+   (cards.length?'<div class="grid s browse-page-grid">'+cards.join('')+'</div>':s.loading||s.error?'':empty('No matching playlists.'));
+ }
+ el.innerHTML='<div class="fast-home-status"><button class="btn ghost" data-collection-full>'+
+  (owned?'Manage and edit in full library':'Open complete library')+'</button><span id="collectionStatus" role="status"></span></div>'+body+
+  (s.error?'<p role="alert">'+esc(s.error)+'</p><button class="btn" data-collection-retry>Reload list</button>':
+   s.loading?'<p role="status" aria-busy="true">Loading '+(s.id?'songs':'playlists')+'…</p>':
+   s.more?'<button class="btn" data-collection-more>Load more '+(s.id?'songs':'playlists')+'</button>':'');
+ el.querySelector('[data-collection-more]')?.addEventListener('click',()=>void moreCollection(s));
+ el.querySelector('[data-collection-retry]')?.addEventListener('click',()=>{collectionView=null;render();});
+ el.querySelector('[data-collection-full]').onclick=()=>void enableFullLibrary(owned?'playlist-editor':'collection-full-view');
+ for(const button of el.querySelectorAll('[data-collection-play]'))button.onclick=()=>void runCollection(s,button.dataset.collectionPlay,'play');
+ const shuffleButton=el.querySelector('[data-collection-shuffle]');
+ if(shuffleButton)shuffleButton.onclick=()=>void runCollection(s,s.id,'shuffle');
+ markRows();
+ if(s.painted){el.scrollTop=top;parent.scrollTop=outer;window.scrollTo(window.scrollX,y);}
+ s.painted=true;
+}
+function renderCollection({a,arg}){
+ if(a==='user'){renderPage();return true;}
+ const id=['playlist','userplaylist'].includes(a)&&arg?dec(arg):'';
+ const scope=id?(a==='userplaylist'?'mine':'detail'):a==='playlists'?(arg||'server'):'';
+ if(!['mine','detail','server','users','peer'].includes(scope)||(!fastHiveAllowed&&(scope==='peer'||id.includes('|'))))return false;
+ if(collectionView&&currentCollection(collectionView)){paintCollection(collectionView);return true;}
+ collectionView={id,scope,hash:location.hash,epoch:accountEpoch,offset:0,token:'',items:[],more:true,unavailable:0};
+ void moreCollection(collectionView);return true;
+}
+
 function renderProgressiveServerPlaylists(route){
   if(route.a==='playlists' && (!route.arg||route.arg==='server')){
     renderFastServerPlaylistList();return true;
@@ -1789,10 +1915,11 @@ function render() {
   }
   // Account-only routes are handled above, even while Fast Home is active.
   if(fastHomeActive && parse().a!=='home'){
+    if(collectionEnabled&&renderCollection(parse()))return;
     if(fastBrowseAllowed && renderProgressiveServerPlaylists(parse()))return;
     if(fastGroupsAllowed && renderProgressiveLocalGroups(parse()))return;
     if(fastDetailsAllowed && renderProgressiveDetails(parse()))return;
-    if(!fastLegacyRequested)void enableFullLibrary('navigation');
+    if(!fastLegacyRequested)void enableFullLibrary(['artist','album','playlists','playlist','user','userplaylist','profile','recent','radio','hearts','stars'].includes(parse().a)?'route-'+parse().a:'navigation');
     return;
   }
   try { renderPage(); }
@@ -1849,6 +1976,16 @@ function renderPage() {
         const pls=(await playlistResult.json()).filter(p=>!!p.is_public===(section==='public'));
         let imports=[];try{if(importResult.ok)imports=arr(await importResult.json());}catch{}
         const status=new Map(imports.map(item=>[item.playlist_id,item]));
+        if(fastHomeActive&&collectionEnabled){
+          const epoch=accountEpoch;
+          const refs=pls.flatMap(p=>arr(p.tracks).slice(0,9)).filter(id=>typeof id==='string').slice(0,450);
+          try{
+            const result=await resolveSavedQueue(refs,undefined,()=>place.isConnected&&epoch===accountEpoch);
+            await registerCollectionSources(result.items);
+            if(!place.isConnected||epoch!==accountEpoch)return;
+            saveCollectionRows(result.items);
+          }catch{/* The editor link remains usable when artwork is missing. */}
+        }
         const grid=pls.map(p=>{const current=status.get(p.id),extra=current?.state==='draft'?`<span class="spotify-import-pending">Recreating · ${current.matched}/${current.total}${current.partial?'+':''} · ${current.missing} missing</span>`:'';
           return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#userplaylist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${ownedPlaylistCover(p)}</a></div><a class="ttl" href="#userplaylist/${enc(p.id)}"><b>${esc(p.name)}</b><span class="muted">${plural((p.tracks||[]).length,"song")}</span>${extra}</a></div>`;
         }).join("");
@@ -3585,9 +3722,9 @@ function userProfileHref(p) {
 }
 // A playlist tile: the picture opens the playlist; the round play button plays it.
 function playlistTile(p, subtext, {showOwner=false}={}) {
-  const n = p.tracks.filter((i) => byId[i]).length;
+  const n = p.track_count??p.tracks.filter((i) => byId[i]).length;
   const href=userProfileHref(p),owner=esc(p.username||'Unknown user');
-  const footer=showOwner?`<span class="muted playlist-owner-caption">by ${href?`<a class="playlist-owner-link" href="${esc(href)}" aria-label="View ${owner}'s public profile">${owner}</a>`:`<span>${owner}</span>`} · ${esc(plural(arr(p.tracks).length,'song'))}</span>`:'';
+  const footer=showOwner?`<span class="muted playlist-owner-caption">by ${href?`<a class="playlist-owner-link" href="${esc(href)}" aria-label="View ${owner}'s public profile">${owner}</a>`:`<span>${owner}</span>`} · ${esc(plural(p.track_count??arr(p.tracks).length,'song'))}</span>`:'';
   return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#playlist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${mosaic(p)}</a><span class="fabcell"><button type="button" class="fab" data-playpl="${esc(p.id)}" aria-label="Play ${esc(p.name)}"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button></span></div><a class="ttl" href="#playlist/${enc(p.id)}"><b>${esc(p.name)}</b>${showOwner?'':`<span class="muted">${esc(subtext || plural(n, "song"))}</span>`}</a>${footer}</div>`;
 }
 function playlistGrid(el, recent) {
@@ -3894,6 +4031,7 @@ function startQueue(ids, id, label, pl, kind = "") {
   ids=ids.filter(trackId=>byId[trackId]&&!byId[trackId].delisted);
   if(!ids.length){popup('No playable tracks','Every matching track is delisted or unavailable on this WASP server.');return;}
   if(!ids.includes(id))id=ids[0];
+  collectionAction++;
   const source = findPlaylist(pl);
   playlistScope = source ? {
     id: source.id,
@@ -4412,6 +4550,7 @@ $("#list").addEventListener("click", (e) => {
   if (b) {
     if (b.dataset.act === "radio") { startRadio(dec(parse().arg)); return; }
     if (!view.ids.length) return;
+    if(view.collection){void runCollection(collectionView,view.pl.id,b.dataset.act==='play'?'play':'shuffle');return;}
     if (b.dataset.act === "play") startQueue(view.ids, view.ids[0], view.label, view.pl);
     else { const q = shuffled(view.ids); startQueue(q, q[0], `Shuffling ${view.label}`, view.pl, "list"); }
     return;
@@ -4450,6 +4589,7 @@ $("#list").addEventListener("click", (e) => {
       startQueue(albumIds,chosen,`Release “${label}”`,null);
       return;
     }
+    if(view.collection){void runCollection(collectionView,view.pl.id,'play',chosen);return;}
     startQueue(view.ids,chosen,view.label,view.pl);
   }
 });
@@ -4457,6 +4597,7 @@ $("#list").addEventListener('keydown',e=>{if(e.target.matches('[data-artist-link
 $("#list").addEventListener("change",e=>{if(e.target.matches('[data-artist-sort]')&&artistDiscographyView){artistDiscographyView.sort=e.target.value==='name'?'name':'date';artistDiscographyView.expanded=null;paintArtistDiscography();}});
 $("#uplist").addEventListener("click", (e) => { const r = e.target.closest(".qrow"); if (r) play(r.dataset.id); });
 window.addEventListener("hashchange", () => {
+  collectionView=null;
   // A route change must display the latest typed query without leaving an
   // old debounced render scheduled for a different page.
   cancelScheduledSearch();
@@ -4539,6 +4680,7 @@ $("#pp").addEventListener("click", () => {
     if(audio.paused){routingIntent=true;if(playbackRoute)armRouteTimer(playbackRoute);return audio.play().catch(()=>{});}
     return audio.pause();
   }
+  if(view.collection){void runCollection(collectionView,view.pl.id,'play');return;}
   if (view.ids.length) startQueue(view.ids, view.ids[0], view.label, view.pl); else shuffleIn("all");
 });
 $("#prev").addEventListener("click", () => { if (audio.currentTime > 3) audio.currentTime = 0; else step(-1); });
@@ -4992,7 +5134,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1c').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1d').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5713,6 +5855,7 @@ async function openPlaylistCopy(p){
 document.addEventListener("click",async e=>{
   const copy=e.target.closest('[data-copy-playlist]');if(copy){
     if(!canManagePlaylists()){popup('Sign in required','Sign in to save playlists.');return;}
+    if(fastHomeActive&&collectionEnabled&&collectionView?.id===copy.dataset.copyPlaylist){void runCollection(collectionView,collectionView.id,'copy');return;}
     const p=[...playlists,...peerPlaylists,...userPublicPlaylists].find(x=>x.id===copy.dataset.copyPlaylist);
     if(p)openPlaylistCopy(p);return;
   }

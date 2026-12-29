@@ -29,6 +29,7 @@ export async function inspectV19Activation(DB,env={}){
   const schemaReady=catalogueCheck.installed&&searchCheck.installed;
   const flagSetup={forceLegacy:flags.forceLegacy,
     fastHomeResilience:flags.features.fastHomeResilience.enabled,
+    collections:flags.features.collections.enabled,
     frontendAssets:flags.features.frontendAssets.enabled,
     networkPolish:flags.features.networkPolish.enabled,
     queryApis:flags.features.queryApis.enabled,
@@ -46,7 +47,7 @@ export async function inspectV19Activation(DB,env={}){
     }catch{hive.checked=false;}
   }
   return {
-    schema:1,release:'19.3.1c',checkType:'read-only',
+    schema:1,release:'19.3.1d',checkType:'read-only',
     database:{catalogueIndexes:catalogueCheck,searchIndex:searchCheck,hiveIndex:hive},
     flags:flagSetup,
     structureReadyForControlledTests:schemaReady,

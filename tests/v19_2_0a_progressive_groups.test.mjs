@@ -84,11 +84,11 @@ test('Stage 2 browser opt-in keeps rich detail on legacy fallback when Stage 3 i
  assert.match(app,/renderFastLocalGroups\('albums'\)/);
  assert.match(app,/a==='recent'&&route\.arg==='albums'/);
  assert.match(app,/void enableFullLibrary\(\)/);
- assert.match(app,/\['home','playlists','playlist','artists','recent','artist','album'\]/);
+ assert.match(app,/\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist'\]/);
  assert.match(app,/Progressive .*Artists/);
  assert.match(app,/renderProgressiveServerPlaylists/);
  assert.equal(v19Configuration({}).features.progressiveBrowse.enabled,false);
  assert.equal(v19Configuration({WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1'}).features.progressiveGroups.enabled,false);
  assert.match(readFileSync(new URL('../docker-compose.yml',import.meta.url),'utf8'),/WASP_V19_PROGRESSIVE_GROUPS: \$\{WASP_V19_PROGRESSIVE_GROUPS:-0\}/);
- assert.equal(v19Configuration({WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1'}).release,'19.3.1c');
+ assert.equal(v19Configuration({WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1'}).release,'19.3.1d');
 });

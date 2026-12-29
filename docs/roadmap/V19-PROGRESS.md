@@ -1,6 +1,6 @@
 # WASP v19 — Roadmap and activation tracker (2026-12-29)
 
-The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1c/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
+The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1d/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
 
 | Milestone | Scope | Evidence / status |
 | --- | --- | --- |
@@ -17,7 +17,19 @@ The v19 original roadmap remains in order. Noncritical issues are logged in `doc
 
 ## M4 maintenance · v19.3.1c
 
-Docker catalogue cache protection, read-only storage view, optional retry delays and an offline expired-entry tool have local test evidence. No live cleanup, Docker build, deployment, trace reduction or reclaimed bytes verified. Verify free space, cache and trace growth at 1 h, 24 h and 7 days, review user-facing errors, then resume the original performance and rollback checks. Retain all earlier open gates.
+Operator evidence from ZimaOS confirms v19.3.1c activation, 4,399 expired files removed, 51.362 GiB reclaimed, 68 GiB free and /DATA at 70%. D1 checks preserved 150,682 tracks, 329 playlists, 10 accounts, 22 user playlists, 3 peers and 3,212 indexed HIVE tracks. The public delivery check passed. All five optimized assets were cached with zero transfer in one browser run and Home was ready at 2.343 s. Two peers were indexed. A three-minute check found zero span export errors. Longer storage trends, peer recovery and rollback are open.
+
+## Remaining work in order
+
+These patch labels are planning targets inside the current milestone. Each candidate still needs its own deployment and acceptance.
+
+| Stage | Scope | Exit evidence |
+| --- | --- | --- |
+| **v19.3.1d · Progressive Collections** | Current opt-in candidate. Paged local, public, owned detail and HIVE playlists, full actions, targeted resolution and saved queue restore | Local tests passed relative to baseline. Pending staging checks for off/on, authenticated access, playback order, shuffle, copy, refresh, missing sources, full-request trace and rollback. |
+| v19.3.1e · Artist and album details | Compare rich metadata, aliases, multi-artist credits, soundtracks, HIVE releases, BioScrapper gallery and PollenForager data against full view. Preserve existing fallbacks. | Matching identities, artwork and playable queues on local, mixed and incomplete data. |
+| v19.3.1f · Peer access and recovery | Health versus connected state, cooldowns, revoke and restore, stale index invalidation, playback recovery. | Observe an offline and recovered peer and verify an unauthorized source disappears. Healthy peers stay usable. |
+| v19.3.1g · Hardening | Delist visibility, cross-account cache isolation, residual full downloads, repeated retries, storage growth, version consistency, deployment CI and rollback. | Record named exceptions and resolve blockers. Verify backups and restore rehearsal. |
+| M4 acceptance | Compare matched cold and returning sessions on local and bridge, desktop and mobile. Measure first paint, Home ready, requests, transfer and playback. | Record sample sizes, p50/p95, errors, 1 h / 24 h / 7 day storage trend, final smoke and rollback. Decide readiness before opening the new feature backlog. |
 
 ## Release safety discipline
 

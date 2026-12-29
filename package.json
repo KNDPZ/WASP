@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "19.3.1c",
+  "version": "19.3.1d",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -25,6 +25,6 @@
   "dependencies": {
     "music-metadata": "^11.0.0"
   },
-  "waspReleaseLabel": "Runtime and Cache Stabilization",
-  "waspVersion": "19.3.1c"
+  "waspReleaseLabel": "Progressive Collections",
+  "waspVersion": "19.3.1d"
 }

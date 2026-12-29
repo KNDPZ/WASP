@@ -1,3 +1,4 @@
+import {collectionResponse} from './v19-collections.mjs';
 import {dockerCacheGuard,skipResponseCache} from './docker-cache.mjs';
 import {peerBackoff} from './peer-backoff.mjs';
 const scheduledRetries=peerBackoff();
@@ -42,8 +43,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1c";
-const BUILD_LABEL = "Runtime and Cache Stabilization";
+const BUILD_VERSION = "19.3.1d";
+const BUILD_LABEL = "Progressive Collections";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2831,8 +2832,13 @@ async function api(req, env, url, ctx) {
     if(!v19FeatureEnabled(env,'QUERY_APIS',['QUERY_APIS']))
       return json({error:'Experimental v19 query APIs are disabled'},404,{'cache-control':'no-store'});
     try{
+      const flags=v19Configuration(env).features;
+      if(path==='/api/v19/collection'){
+        if(!flags.collections.enabled)return json({error:'Collections disabled'},404,{'cache-control':'no-store'});
+        return await collectionResponse(url,DB,{policy:await readDelists(DB),session:await sessionInfo(req,env),hive:flags.hiveSearch.enabled,revision:await catalogueVersion(DB)});
+      }
       const deltaEnabled=v19Configuration(env).features.browserDeltaCache.enabled;
-      const result=await v19CatalogueResponse(url,DB,{readPolicy:readDelists,revision:catalogueVersion,deltaEnabled,
+      const result=await v19CatalogueResponse(url,DB,{readPolicy:readDelists,revision:catalogueVersion,deltaEnabled,collectionsEnabled:flags.collections.enabled,
       groupedEnabled:v19FeatureEnabled(env,'GROUP_APIS',['GROUP_APIS']),
       searchEnabled:v19FeatureEnabled(env,'SEARCH_APIS',['SEARCH_APIS']),
       fastHomeEnabled:v19FeatureEnabled(env,'FAST_HOME',['FAST_HOME']),
