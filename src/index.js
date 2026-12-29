@@ -1,3 +1,6 @@
+import {dockerCacheGuard,skipResponseCache} from './docker-cache.mjs';
+import {peerBackoff} from './peer-backoff.mjs';
+const scheduledRetries=peerBackoff();
 import {frontendResponse} from './frontend.js';
 import {deltaRequested,deltaResponse} from './v19-delta.js';
 import {indexHiveShard} from './v19-hive.js';
@@ -39,8 +42,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1b";
-const BUILD_LABEL = "Frontend Delivery and Static Asset Optimization";
+const BUILD_VERSION = "19.3.1c";
+const BUILD_LABEL = "Runtime and Cache Stabilization";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -1118,22 +1121,28 @@ async function refreshSpotifyPeerCatalogue(env,{max=4,offset=null}={}){
   let checked=0,updated=0,reachable=0;
   for(let i=0;i<Math.min(max,offset===null?candidates.length:Math.max(0,candidates.length-pos));i++){
     const peer=candidates[(pos+i)%candidates.length];checked++;
+    const retries=offset===null&&v19Configuration(env).features.peerBackoff.enabled;
+    const ticket=retries?scheduledRetries.begin(peer.id+'|'+peer.url):null;
+    if(retries&&!ticket)continue;
     try{
       if(approved.some(p=>p.id===peer.id) && !(await publicPeerDNS(new URL(peer.url).hostname)))continue;
       const version=requireNoRedirect(await fetch(peer.url+'/api/catalog-version',{signal:AbortSignal.timeout(6000),redirect:'manual'}));
       const hive=v19Configuration(env).features.hiveSearch.enabled;
       if(!version.ok&&!(hive&&version.status===404)){
+        if(ticket)scheduledRetries.fail(ticket);
         if(hive)await DB.prepare("UPDATE peers SET last_error='Catalogue check failed' WHERE id=?").bind(peer.id).run();
         continue;
       }
       reachable++;
       const rev=version.ok?clean((await version.json()).revision,80):'';
       const cached=await DB.prepare('SELECT revision,synced_at FROM peer_catalogue_cache WHERE peer_id=?').bind(peer.id).first();
-      if(cached?.synced_at && (!hive||rev) && cached.revision===rev){await DB.prepare(hive?'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=?':'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=? AND last_error IS NOT NULL').bind(Date.now(),peer.id).run();continue;}
+      if(cached?.synced_at && (!hive||rev) && cached.revision===rev){if(ticket)scheduledRetries.succeed(ticket);await DB.prepare(hive?'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=?':'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=? AND last_error IS NOT NULL').bind(Date.now(),peer.id).run();continue;}
       await syncPeerPhase(env,peer,'tracks');
       if(rev)await DB.prepare('UPDATE peer_catalogue_cache SET revision=? WHERE peer_id=?').bind(rev,peer.id).run();
+      if(ticket)scheduledRetries.succeed(ticket);
       updated++;
     }catch{
+      if(ticket)scheduledRetries.fail(ticket);
       // Keep legacy cache, but fast search must omit failed admin sources.
       if(v19Configuration(env).features.hiveSearch.enabled)
         await DB.prepare("UPDATE peers SET last_error='Catalogue sync failed' WHERE id=?").bind(peer.id).run().catch(()=>{});
@@ -2628,6 +2637,16 @@ async function api(req, env, url, ctx) {
   if(path==='/api/internal/dmx-tick'&&m==='POST'){
     if(env.WASP_RUNTIME!=='docker'||!env.SCANNER_SECRET||req.headers.get('x-scanner-secret')!==env.SCANNER_SECRET)return json({error:'Forbidden'},403);
     return json(await pushPendingDmx(env));
+  }
+  if(path==='/api/admin/storage'&&m==='GET'){
+    if((await sessionInfo(req,env))?.role!=='admin')return json({error:'Administrator required'},403);
+    if(env.WASP_RUNTIME!=='docker'||!env.SCANNER_SECRET)return json({error:'Docker only'},404);
+    try{
+      const response=await fetch('http://127.0.0.1:8788/_internal/storage',{
+        headers:{'x-scanner-secret':env.SCANNER_SECRET},redirect:'manual',signal:AbortSignal.timeout(20000)});
+      if(response.ok)return json({...await response.json(),guard:dockerCacheGuard(env)},200,{'cache-control':'private, no-store'});
+    }catch{}
+    return json({error:'Storage diagnostics unavailable'},503);
   }
   if(path==='/api/admin/music-folders'||path==='/api/admin/music-folders/refresh'){
     const info=await sessionInfo(req,env);
@@ -5757,6 +5776,7 @@ async function api(req, env, url, ctx) {
     const now = Date.now();
     await DB.prepare("UPDATE peers SET name = ?, track_count = ?, last_ok = ?, last_error = NULL WHERE id = ?")
       .bind(peerInfo.name || peer.name, peerInfo.tracks || 0, now, peer.id).run();
+    scheduledRetries.reset(peer.id+'|'+peer.url);
     return json({ id: peer.id, url: peer.url, name: peerInfo.name || peer.name, track_count: peerInfo.tracks || 0, online: true, last_ok: now });
   }
 
@@ -5787,7 +5807,7 @@ export default {
     // Stateless v19 configuration. No D1 access, scanning, caching or session
     // inspection; the browser never auto-enables future fast-loading paths.
     if(url.pathname==='/api/v19/status' && req.method==='GET')
-      return json(v19Configuration(env),200,{'cache-control':'no-store'});
+      return json({...v19Configuration(env),dockerCatalogueCacheBypass:dockerCacheGuard(env)},200,{'cache-control':'no-store'});
     const v19TimingStarted=env.WASP_V19_PERF_ENABLED==='1' &&
       V19_TIMED_ENDPOINTS.has(url.pathname) ? performance.now() : 0;
     const v19Timed=response=>v19TimingStarted
@@ -5800,7 +5820,7 @@ export default {
     if (env.SPOTIFY_URL) SPOTIFY = env.SPOTIFY_URL;
     if (env.LYRICSOVH_API) OVH = env.LYRICSOVH_API;
     try {
-      const hit=await cachedPublicResponse(req,url);
+      const hit=skipResponseCache(env,url.pathname)?null:await cachedPublicResponse(req,url);
       if(hit) return v19Timed(hit);
       await init(env);
       if (!env.DB || !env.MUSIC) {
@@ -5877,7 +5897,7 @@ export default {
           try { await touchCatalogue(env.DB); } catch(e) {console.warn("Unable to update catalogue revision",e.message);}
         }
         if(req.method !== "GET") invalidatePublicCache(req,url,output,ctx);
-        return v19Timed(await storePublicResponse(req,url,output,ctx));
+        return v19Timed(skipResponseCache(env,url.pathname)?output:await storePublicResponse(req,url,output,ctx));
       }
     } catch (e) {
       return v19Timed(json({ error: "Server error: " + e.message }, 500));

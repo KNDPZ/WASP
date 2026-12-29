@@ -7,11 +7,17 @@ services:
     pull_policy: build
     container_name: wasp-v16-staging
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
     ports:
       - "${HTTP_PORT:-18080}:80"
       - "${HTTPS_PORT:-18443}:443"
     environment:
       NODE_ENV: production
+      X_LOCAL_EXPLORER: "${X_LOCAL_EXPLORER:-false}"
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       DEFAULT_SNI: ${DEFAULT_SNI:-localhost}
       TLS_ARGS: ${TLS_ARGS:-internal}
@@ -68,6 +74,8 @@ services:
       WASP_V19_HIVE_SEARCH: ${WASP_V19_HIVE_SEARCH:-0}
       WASP_V19_BROWSER_DELTA_CACHE: ${WASP_V19_BROWSER_DELTA_CACHE:-0}
       WASP_V19_NETWORK_POLISH: ${WASP_V19_NETWORK_POLISH:-0}
+      WASP_DOCKER_RESPONSE_CACHE: ${WASP_DOCKER_RESPONSE_CACHE:-0}
+      WASP_V19_PEER_BACKOFF: ${WASP_V19_PEER_BACKOFF:-0}
       WASP_V19_FRONTEND_ASSETS: ${WASP_V19_FRONTEND_ASSETS:-0}
       WASP_V19_FAST_HOME_RESILIENCE: ${WASP_V19_FAST_HOME_RESILIENCE:-0}
       WASP_V19_PROGRESSIVE_DETAILS: ${WASP_V19_PROGRESSIVE_DETAILS:-0}

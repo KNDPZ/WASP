@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {storage} from './storage.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -373,6 +374,7 @@ const server=http.createServer(async(req,res)=>{
    }
    return;
  }
+ if(u.pathname==='/_internal/storage')return storage(req,res,secret);
  if(await offline.handle(req,res,u))return;
  if(u.pathname==='/_internal/metadata-audio-hash'&&req.method==='GET'){
    if(!secret||req.headers['x-scanner-secret']!==secret){res.writeHead(403);res.end();return;}

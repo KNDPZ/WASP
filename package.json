@@ -1,6 +1,6 @@
 {
   "name": "wasp-music",
-  "version": "19.3.1b",
+  "version": "19.3.1c",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
@@ -13,12 +13,18 @@
     "test:v18": "node --test tests/v18_features.test.mjs",
     "pc": "node pc/local-source.mjs"
   },
+  "overrides": {
+    "wrangler": {
+      "miniflare": "5.20261217.1",
+      "workerd": "1.20261217.1"
+    }
+  },
   "devDependencies": {
-    "wrangler": "^4.50.0"
+    "wrangler": "4.177.0"
   },
   "dependencies": {
     "music-metadata": "^11.0.0"
   },
-  "waspReleaseLabel": "Frontend Delivery and Static Asset Optimization",
-  "waspVersion": "19.3.1b"
+  "waspReleaseLabel": "Runtime and Cache Stabilization",
+  "waspVersion": "19.3.1c"
 }

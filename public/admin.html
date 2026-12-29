@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=19.3.1b">
-<link rel="stylesheet" href="/wasp-marque.css?v=19.3.1b">
+<link rel="stylesheet" href="/style.css?v=19.3.1c">
+<link rel="stylesheet" href="/wasp-marque.css?v=19.3.1c">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -399,6 +399,11 @@
         <button class="tab" id="settingsTabRSS" type="button" role="tab" aria-controls="settingsRSSPanel" aria-selected="false">RSS</button>
       </div>
       <div id="settingsGeneralPanel" role="tabpanel" aria-labelledby="settingsTabGeneral">
+        <details class="card" id="storageCard">
+          <summary>Storage &amp; Diagnostics · Docker</summary>
+          <button type="button" class="btn ghost" id="storageRead">Check storage</button>
+          <pre id="storageOutput" style="white-space:pre-wrap" aria-live="polite">Read-only. Results refresh once per minute on request.</pre>
+        </details>
       <div class="card">
         <h2>Branding</h2>
         <div class="form" style="flex-direction:column;align-items:stretch;max-width:520px">
@@ -924,7 +929,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=19.3.1b"></script>
+<script type="module" src="/admin.js?v=19.3.1c"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -933,8 +938,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=19.3.1b"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=19.3.1c"></script>
 
-<script type="module" src="/wasp-marque-admin.mjs?v=19.3.1b"></script>
+<script type="module" src="/wasp-marque-admin.mjs?v=19.3.1c"></script>
 </body>
 </html>

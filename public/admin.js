@@ -2987,10 +2987,11 @@ function paintNetShare(on) {
   if (on) $("#netLink").value = location.origin;
 }
 function peerRow(p) {
-  const ok = p.online || (p.last_ok && !p.last_error);
+  const ok = !p.last_error && p.online!==false && !!p.last_ok;
+  const stale=ok && Date.now()-Number(p.last_ok)>3600000;
   const status = ok
-    ? `<span style="color:var(--accent)">Connected</span> · ${p.track_count || 0} songs`
-    : `<span style="color:var(--danger)">Offline</span>${p.last_error ? ` · ${esc(p.last_error)}` : ""}`;
+    ? `<span style="color:var(--accent)">${stale?"Last check over 1 hour ago":"Last check successful"}</span> · ${p.track_count || 0} songs`
+    : `<span style="color:var(--danger)">${p.last_error||p.online===false?"Unavailable":"Not yet checked"}</span>${p.last_error ? ` · ${esc(p.last_error)}` : ""}`;
   return `<tr data-peer="${p.id}">
     <td style="width:46px"><input type="radio" name="primaryPeer" data-primary="${esc(p.id)}" aria-label="Treat ${esc(p.name||p.url)} as local" ${p.is_primary?"checked":""}></td>
     <td><b>${esc(p.name || p.url)}</b><br><span class="muted" style="word-break:break-all">${esc(p.url)}</span><br><span class="muted">${status}</span></td>
@@ -3814,3 +3815,32 @@ $('#pollenMergeDisable').onclick=async()=>{
 };
 
 
+
+// Explicit admin-only snapshot. No scans while the panel is closed.
+$("#storageRead")?.addEventListener("click",async event=>{
+ const button=event.currentTarget,output=$("#storageOutput");
+ button.disabled=true;
+ output.textContent="Checking local storage…";
+ try{
+  const response=await fetch('/api/admin/storage',{cache:'no-store'});
+  if(!response.ok)throw Error(response.status===404?"Available on Docker only.":"Storage report unavailable.");
+  const data=await response.json();
+  const gib=n=>Number.isFinite(n)?(n/1073741824).toFixed(3)+" GiB":"unavailable";
+  const rows=[
+   "State filesystem free  "+gib(data.free)+" of "+gib(data.total),
+   "Response cache  "+gib(data.cache),
+   "Expired cache entries  "+(Number.isInteger(data.expired)?data.expired+" of "+data.entries:"unavailable"),
+   "Local traces  "+gib(data.traces),
+   "Catalogue database  "+gib(data.catalogue),
+   "R2 objects  "+gib(data.objects),
+   "Offline metadata  "+gib(data.offline),
+   "Legacy catalogue cache protection  "+(data.guard?"On":"Off"),
+   "Measured "+new Date(data.measuredAt).toLocaleString()
+  ];
+  if(data.free<data.total*0.1)rows.unshift("Warning — less than 10% free on the state filesystem.");
+  if(data.cache>=5*1073741824)rows.push("Large response cache. Preview the offline cleanup utility.");
+  if(data.traces>=1073741824)rows.push("Local traces exceed 1 GiB. Check runtime logs.");
+  output.textContent=rows.join("\n");
+ }catch(error){output.textContent=error.message;}
+ finally{button.disabled=false;}
+});

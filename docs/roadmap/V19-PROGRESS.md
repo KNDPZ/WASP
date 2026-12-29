@@ -1,6 +1,6 @@
 # WASP v19 — Roadmap and activation tracker (2026-12-29)
 
-The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1b/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
+The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1c/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
 
 | Milestone | Scope | Evidence / status |
 | --- | --- | --- |
@@ -13,7 +13,11 @@ The v19 original roadmap remains in order. Noncritical issues are logged in `doc
 | v19.3.0 | Revision-aware browser cache, deltas and tombstones | User confirmed live canary, snapshot and delta in Chrome, IndexedDB usage and functional checks. Mosaic hover issue carried to v19.3.1. P95 pending. |
 | v19.3.1 | Artwork, Tailscale/AWS bridge and network optimizations | User reported activation and working playlist controls. Optimized sample showed one settings read and no full tracks. Control entered the full path. Timings varied. |
 | v19.3.1a | Fast Home resilience hotfix within M4 | User confirmed activation. One slow browser reload reached bounded Home without retry or fallback. Failure recovery and rollback remain open. |
-| v19.3.1b | Frontend delivery within M4 | Default off. Local fixture and regression evidence only. Matched cold and warm bridge tests, resource checks and rollback required before M4 closure. |
+| v19.3.1b | Frontend delivery within M4 | User reported direct and bridge delivery checks passed. One cold sample had 3.562 s bootstrap and no full catalogue. Matched warm/cold P95 and rollback remain open. |
+
+## M4 maintenance · v19.3.1c
+
+Docker catalogue cache protection, read-only storage view, optional retry delays and an offline expired-entry tool have local test evidence. No live cleanup, Docker build, deployment, trace reduction or reclaimed bytes verified. Verify free space, cache and trace growth at 1 h, 24 h and 7 days, review user-facing errors, then resume the original performance and rollback checks. Retain all earlier open gates.
 
 ## Release safety discipline
 

@@ -8,6 +8,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
+import {peerBackoff} from '../src/peer-backoff.mjs';
 
 const ALLOWED_API = new Set(['/api/peer', '/api/tracks', '/api/playlists', '/api/user-playlists', '/api/site', '/api/catalog-version', '/api/peer-plays', '/api/recent-listens', '/api/active-streams', '/api/bio', '/api/lineup', '/api/similar']);
 const ALLOWED_ART = /^\/art\/(?:track|album|artist|playlist|user-playlist(?:\/[a-zA-Z0-9_-]+)?)$/;
@@ -80,6 +81,8 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
     return inFlight;
   }
 
+  const retry=peerBackoff();
+  const enabled=process.env.WASP_V19_PEER_BACKOFF==='1'&&['0','false'].includes(String(process.env.WASP_V19_FORCE_LEGACY).toLowerCase());
   async function handle(req, res) {
     const target = new URL(req.url, 'http://localhost');
     if (target.pathname === '/api/network/peers') {
@@ -124,6 +127,10 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
 
     // An allowlisted path is joined to the exact peer URL. Redirects are never
     // followed to unapproved destinations or returned to the browser unchanged.
+    const limited=enabled&&ALLOWED_API.has(match[2])&&match[2]!=='/api/peer';
+    const ticket=limited?retry.begin(peer.id+'|'+peer.url):null;
+    if(limited&&!ticket){httpJson(res,503,{error:'Peer retry deferred'});return true;}
+    let canceled=false,received=false;
     const path = match[2] + target.search;
     const client = base.protocol === 'https:' ? https : http;
     const forwardHeaders = { accept: req.headers.accept || '*/*', 'user-agent': 'RiffVault-PeerRelay/13' };
@@ -132,6 +139,11 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
     if (req.headers['if-none-match']) forwardHeaders['if-none-match'] = req.headers['if-none-match'];
     const upstream = client.request({ protocol:base.protocol, hostname:base.hostname, port:base.port || undefined,
       method:req.method, path, headers:forwardHeaders, timeout:30000 }, remote => {
+      received=true;
+      if(ticket&&!canceled){
+        if(remote.statusCode>=500)retry.fail(ticket);
+        else if(remote.statusCode<400)retry.succeed(ticket);
+      }
       const headers = transferHeaders(remote.headers);
       // Disallow browser redirects to domains the private network cannot reach.
       if (remote.statusCode >= 300 && remote.statusCode < 400 && headers.location) {
@@ -153,12 +165,14 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
     });
     upstream.on('timeout',()=>upstream.destroy(new Error('Peer timed out')));
     upstream.on('error',err=>{
+      if(canceled)return;
+      if(ticket&&!received)retry.fail(ticket);
       console.warn('Peer relay failed:', peer.id, err.message);
       if (!res.headersSent) httpJson(res, 502, {error:'Connected peer unavailable'});
       else res.destroy();
     });
-    req.on('aborted',()=>upstream.destroy());
-    res.on('close',()=>{ if(!res.writableEnded)upstream.destroy(); });
+    req.on('aborted',()=>{canceled=true;upstream.destroy();});
+    res.on('close',()=>{ if(!res.writableEnded){canceled=true;upstream.destroy();} });
     upstream.end();
     return true;
   }
