@@ -84,7 +84,7 @@ test('Stage 2 browser opt-in keeps rich detail on legacy fallback when Stage 3 i
  assert.match(app,/renderFastLocalGroups\('albums'\)/);
  assert.match(app,/a==='recent'&&route\.arg==='albums'/);
  assert.match(app,/void enableFullLibrary\(\)/);
- assert.match(app,/\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist'\]/);
+ assert.match(app,/\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile'\]/);
  assert.match(app,/Progressive .*Artists/);
  assert.match(app,/renderProgressiveServerPlaylists/);
  assert.equal(v19Configuration({}).features.progressiveBrowse.enabled,false);

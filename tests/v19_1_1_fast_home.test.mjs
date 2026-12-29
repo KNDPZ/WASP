@@ -91,7 +91,7 @@ test('client fetch has bounded no-store same-origin requests with fail-closed er
 });
 test('Fast Home never replaces mounted audio or silently switches legacy API globally',()=>{
   const app=source('public/app.js'),html=source('public/index.html');
-  assert.match(app,/async function bootStart\(/);assert.match(app,/if\(!\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist'\]\.includes\(entryRoute\.a\)\)return void legacy\('entry-route'\)/);
+  assert.match(app,/async function bootStart\(/);assert.match(app,/if\(!\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile'\]\.includes\(entryRoute\.a\)\)return void legacy\('entry-route'\)/);
   assert.match(app,/const queueIds=fastQueueIds\(snapshot\)/);
   assert.match(app,/void bootStart\(\)/);assert.match(app,/async function enableFullLibrary\(/);
   assert.match(app,/await load\(\{background:true\}\)/);

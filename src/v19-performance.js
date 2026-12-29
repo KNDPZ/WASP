@@ -24,6 +24,7 @@ export function v19Configuration(env = {}) {
   return {
     schema: 1,
     release: '19.3.1d',
+    profileRoutePatch: 1,
     mode: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) ? 'fast-home-opt-in' : 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
     forceLegacy,

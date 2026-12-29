@@ -1,0 +1,90 @@
+{
+  "release": "19.3.1d",
+  "patch": "profile1",
+  "base_release": "19.3.1d",
+  "base_zip_sha256": "2b7434091cab8228289985547e90e3487a28b008a1b28f7a61f1d45c50aa27ea",
+  "required_flag": "Retain existing environment",
+  "changed_paths": [
+    {
+      "path": "docs/releases/v19.3.1d-profile1/DEPLOYMENT-INSTRUCTIONS.md",
+      "sha256": "29f6d59fd8abac97131ee693ac1ac58216ee09be2a294efb57bec3d123a32485",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1d-profile1/GITHUB-RELEASE-NOTES.md",
+      "sha256": "404cb02d7bddd6e49d9fed145076ca3686fbec896891e6807b5f91d47339bf9d",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1d-profile1/LOW-PRIORITY-ISSUES.md",
+      "sha256": "830e36f8b944b9d16f0201403526571a87efe0e87ca5863892f85e7d5321c9b3",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1d-profile1/RELEASE-CHECKLIST.md",
+      "sha256": "776b98d8ceba3b807549bf8c47d274477b947f10ae14ad1ca673b789a9938fa4",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1d-profile1/VALIDATION-REPORT.md",
+      "sha256": "9d291b6d93bbb8c93928b9767ea121f5018ca66f1218fe90031d7fd6be06fd10",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "sha256": "96b4122b0b0e03aeeec2dc18da28885e4f09fd6e2320f71a4ed52ad46972edc7",
+      "previous_sha256": "b8319d1a026fb13c89f8d7578232ffa4684c90891f0378a75b2ec536f753fe34"
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "270e809e4594ea8f39f96c33bbfd47552f4a2f14ef92752014075448551d6ce6",
+      "previous_sha256": "50e4c6293db7b73b26f4a650e6668f9d0614ecbcf347d63e8199fe66a80d5f9d"
+    },
+    {
+      "path": "public/index.html",
+      "sha256": "9507b636bae0e8b388af03dee3401e3b2301e625432c293b8c6c04e2e0bd01f4",
+      "previous_sha256": "df662797527e749f8af4c795c0b24ca4bd761e9934210bcc27bf9ddeb877de4a"
+    },
+    {
+      "path": "public/wasp-static/startup.530a2d95fc3979bf8c40ef1f.js",
+      "sha256": "530a2d95fc3979bf8c40ef1f3fb9ba429a6823e4cdd418d8261284dda0ef3279",
+      "previous_sha256": null
+    },
+    {
+      "path": "scripts/v19-collections-check.py",
+      "sha256": "9586b38776822d73053408468a41690e6ae55bafd6a30853fa5db5604cfb6776",
+      "previous_sha256": "f23535705ab72fb3c275742a468a7fda795bfec1f3ba4a39b79e758b5506186a"
+    },
+    {
+      "path": "src/frontend-manifest.js",
+      "sha256": "c40c9c3f2ba4d2ae9c2c719b50f9d0db27fb2a9962aed0f87ce39d0c9dbedc54",
+      "previous_sha256": "c5daaf395483b0db7d07ef0efc7251b896da20c869ae85bb6f23767c275e8ef4"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "sha256": "1bc24523b650da25dcc66ba8db7605da657146b89d4ee9728670d836b6c77cbc",
+      "previous_sha256": "5d328edd296b7e30c0285ac216b269390f11c5df4fb456140b868d52eb4651dd"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "sha256": "f88a4fb24ca1d75bae4145686ba3e610e97df98df67525f39651663a6cdb64c7",
+      "previous_sha256": "df57156c36dfb91f213d87de0f6a680539e36bbb02eaf5219cd875652fdaed6c"
+    },
+    {
+      "path": "tests/v19_2_0_progressive_playlists.test.mjs",
+      "sha256": "0efa5344d692358823aafabad368fcc9c989e90ecffe9eb508aff3451fb2f879",
+      "previous_sha256": "b088a779c224c13e4606134b5e9ecb3da0273ae8790a9f26637461163a22cca5"
+    },
+    {
+      "path": "tests/v19_2_0a_progressive_groups.test.mjs",
+      "sha256": "5f3227c52811f3fb2a0485c2790fd515e06d8ffbbbc6ad5be55baa53a4b25651",
+      "previous_sha256": "ab416e4c04309d02928d13a30f53e161dcc92289f423677ef6d36d42a6fbb036"
+    },
+    {
+      "path": "tests/v19_profile_route.test.mjs",
+      "sha256": "19ce9d160f6ae004ad21f4e00d004a8a4ad5a2eb291ba469a381569837ac9b09",
+      "previous_sha256": null
+    }
+  ],
+  "excluded_self": "docs/releases/v19.3.1d-profile1/UPDATE-MANIFEST.json"
+}

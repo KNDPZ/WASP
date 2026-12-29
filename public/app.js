@@ -812,7 +812,7 @@ async function bootStart(){
         try{window.__waspArtworkStats=installArt();}catch{/* native lazy loading */}
       }
     },()=>{});
-    if(!['home','playlists','playlist','artists','recent','artist','album','user','userplaylist'].includes(entryRoute.a))return void legacy('entry-route');
+    if(!['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile'].includes(entryRoute.a))return void legacy('entry-route');
     const status=await networkStatus;
     if(new URLSearchParams(location.search).get('wasp_fast')==='0')return void legacy('tab-bypass');
     if(status?.forceLegacy)return void legacy('force-legacy');
@@ -838,7 +838,7 @@ async function bootStart(){
       entryRoute.a==='recent'&&entryRoute.arg==='albums'||
       fastDetailsAllowed&&(entryRoute.a==='artist'&&!entryRoute.arg.endsWith('/discography')||
         entryRoute.a==='album'||entryRoute.a==='recent'&&['','songs'].includes(entryRoute.arg));
-    if(entryRoute.a!=='home' && (!fastBrowseAllowed || !fastDirectRoute ||
+    if(entryRoute.a!=='home' && entryRoute.a!=='profile' && (!fastBrowseAllowed || !fastDirectRoute ||
       (entryRoute.a==='artists'&&!fastGroupsAllowed ||
        entryRoute.a==='recent'&&entryRoute.arg==='albums'&&!fastGroupsAllowed)))return void legacy('route-requires-library');
     // Do not truncate any saved playback queue. A long queue is kept intact
@@ -1913,7 +1913,13 @@ function render() {
       return;
     }
   }
-  // Account-only routes are handled above, even while Fast Home is active.
+  // The profile workspace loads its own account, directory and social data.
+  // Enter it only after the guest/session checks, without leaving Fast Home.
+  if(fastHomeActive&&parse().a==='profile'){
+    startup.add('profile','bounded-workspace');
+    renderPage();
+    return;
+  }
   if(fastHomeActive && parse().a!=='home'){
     if(collectionEnabled&&renderCollection(parse()))return;
     if(fastBrowseAllowed && renderProgressiveServerPlaylists(parse()))return;
