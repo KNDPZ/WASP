@@ -18,6 +18,7 @@ services:
     environment:
       NODE_ENV: production
       X_LOCAL_EXPLORER: "${X_LOCAL_EXPLORER:-false}"
+      X_LOCAL_OBSERVABILITY: "${X_LOCAL_OBSERVABILITY:-false}"
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       DEFAULT_SNI: ${DEFAULT_SNI:-localhost}
       TLS_ARGS: ${TLS_ARGS:-internal}
