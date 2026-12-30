@@ -1,3 +1,4 @@
+import {peerHealth,registrationGuard,healthWrite,retryablePublication} from './v19-peer-recovery.mjs';
 import {richResponse} from './v19-rich.mjs';
 import {collectionResponse} from './v19-collections.mjs';
 import {dockerCacheGuard,skipResponseCache} from './docker-cache.mjs';
@@ -44,8 +45,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1e";
-const BUILD_LABEL = "Rich Artist and Album Details";
+const BUILD_VERSION = "19.3.1f";
+const BUILD_LABEL = "Peer Access and Recovery";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -1112,13 +1113,14 @@ async function delistSuggestionCatalogue(DB,search){
 }
 async function refreshSpotifyPeerCatalogue(env,{max=4,offset=null}={}){
   const DB=env.DB;
+  const recovery=v19Configuration(env).features.peerRecovery.enabled;
   let approved=[];
   try{approved=(await DB.prepare(`SELECT l.id,l.url FROM user_published_peers l
     LEFT JOIN user_peer_permissions p ON p.user_id=l.user_id
     WHERE COALESCE(p.enabled,(SELECT CAST(value AS INTEGER) FROM settings WHERE key='user_publish_default'),0)=1
-      AND l.last_ok IS NOT NULL AND l.last_error IS NULL ORDER BY l.created_at LIMIT 50`).all()).results;}catch{}
+      AND ${recovery?retryablePublication:'l.last_ok IS NOT NULL AND l.last_error IS NULL'} ORDER BY l.created_at LIMIT 50`).all()).results;}catch{}
   const admin=(await DB.prepare('SELECT id,url FROM peers ORDER BY added_at LIMIT 50').all()).results;
-  const candidates=[...admin,...approved].filter(row=>row.url);
+  const candidates=[...admin,...approved.map(p=>({...p,community:true}))].filter(row=>row.url);
   const pos=offset===null?(Number((await DB.prepare("SELECT value FROM settings WHERE key='spotify_peer_cursor'").first())?.value)||0):Math.max(0,offset);
   let checked=0,updated=0,reachable=0;
   for(let i=0;i<Math.min(max,offset===null?candidates.length:Math.max(0,candidates.length-pos));i++){
@@ -1127,24 +1129,37 @@ async function refreshSpotifyPeerCatalogue(env,{max=4,offset=null}={}){
     const ticket=retries?scheduledRetries.begin(peer.id+'|'+peer.url):null;
     if(retries&&!ticket)continue;
     try{
-      if(approved.some(p=>p.id===peer.id) && !(await publicPeerDNS(new URL(peer.url).hostname)))continue;
+      if(peer.community && !(await publicPeerDNS(new URL(peer.url).hostname))){
+        if(recovery)throw Error('Peer hostname check failed');
+        continue;
+      }
       const version=requireNoRedirect(await fetch(peer.url+'/api/catalog-version',{signal:AbortSignal.timeout(6000),redirect:'manual'}));
       const hive=v19Configuration(env).features.hiveSearch.enabled;
       if(!version.ok&&!(hive&&version.status===404)){
         if(ticket)scheduledRetries.fail(ticket);
-        if(hive)await DB.prepare("UPDATE peers SET last_error='Catalogue check failed' WHERE id=?").bind(peer.id).run();
+        if(recovery&&hive)await healthWrite(DB,peer,false).run();
+        else if(hive)await DB.prepare("UPDATE peers SET last_error='Catalogue check failed' WHERE id=?").bind(peer.id).run();
         continue;
       }
       reachable++;
       const rev=version.ok?clean((await version.json()).revision,80):'';
       const cached=await DB.prepare('SELECT revision,synced_at FROM peer_catalogue_cache WHERE peer_id=?').bind(peer.id).first();
-      if(cached?.synced_at && (!hive||rev) && cached.revision===rev){if(ticket)scheduledRetries.succeed(ticket);await DB.prepare(hive?'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=?':'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=? AND last_error IS NOT NULL').bind(Date.now(),peer.id).run();continue;}
-      await syncPeerPhase(env,peer,'tracks');
-      if(rev)await DB.prepare('UPDATE peer_catalogue_cache SET revision=? WHERE peer_id=?').bind(rev,peer.id).run();
+      if(recovery&&rev&&cached?.synced_at&&cached.revision===rev){
+        await healthWrite(DB,peer,true).run();
+        if(ticket)scheduledRetries.succeed(ticket);
+        continue;
+      }
+      if(!recovery&&cached?.synced_at && (!hive||rev) && cached.revision===rev){if(ticket)scheduledRetries.succeed(ticket);await DB.prepare(hive?'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=?':'UPDATE peers SET last_ok=?,last_error=NULL WHERE id=? AND last_error IS NOT NULL').bind(Date.now(),peer.id).run();continue;}
+      await syncPeerPhase(env,peer,'tracks',recovery,rev);
+      if(!recovery&&rev)await DB.prepare('UPDATE peer_catalogue_cache SET revision=? WHERE peer_id=?').bind(rev,peer.id).run();
       if(ticket)scheduledRetries.succeed(ticket);
       updated++;
     }catch{
       if(ticket)scheduledRetries.fail(ticket);
+      if(recovery){
+        if(v19Configuration(env).features.hiveSearch.enabled)await healthWrite(DB,peer,false).run().catch(()=>{});
+        continue;
+      }
       // Keep legacy cache, but fast search must omit failed admin sources.
       if(v19Configuration(env).features.hiveSearch.enabled)
         await DB.prepare("UPDATE peers SET last_error='Catalogue sync failed' WHERE id=?").bind(peer.id).run().catch(()=>{});
@@ -2149,7 +2164,7 @@ async function warmArtistMetadata(env,row,kind){
 // Each phase is bounded and independently committed so the admin interface can
 // show real, completed stages instead of a simulated progress animation.
 const SYNC_PHASES=Object.freeze({tracks:["/api/tracks","tracks",6000],playlists:["/api/playlists","playlists",500],users:["/api/user-playlists","users",500]});
-async function syncPeerPhase(env,peer,phase){
+async function syncPeerPhase(env,peer,phase,recovery=false,revision=""){
   const spec=SYNC_PHASES[phase];if(!spec)throw Error("Invalid sync stage");
   // A unique query string opts out of v14 edge-cached catalogue responses.
   const target=peer.url+spec[0]+"?sync="+crypto.randomUUID();
@@ -2178,8 +2193,14 @@ async function syncPeerPhase(env,peer,phase){
     ?"INSERT INTO peer_catalogue_chunks(peer_id,kind,shard,body) VALUES(?,?,?,?) ON CONFLICT(peer_id,kind,shard) DO UPDATE SET body=excluded.body WHERE body<>excluded.body"
     :"INSERT INTO peer_catalogue_chunks(peer_id,kind,shard,body) VALUES(?,?,?,?)").bind(peer.id,phase,i,chunks[i]));
   statements.push(env.DB.prepare("UPDATE peer_catalogue_cache SET synced_at=? WHERE peer_id=?").bind(Date.now(),peer.id));
+  if(recovery&&phase==="tracks"){
+    // Abort the batch if permission or registration changed during the fetch.
+    statements.push(env.DB.prepare('UPDATE peer_catalogue_cache SET revision=? WHERE peer_id=?').bind(revision,peer.id));
+    statements.push(healthWrite(env.DB,peer,true,data.length));
+    statements.unshift(registrationGuard(env.DB,peer));
+  }
   await env.DB.batch(statements);
-  if(phase==="tracks")await env.DB.prepare("UPDATE peers SET track_count=?,last_ok=?,last_error=NULL WHERE id=?")
+  if(!recovery&&phase==="tracks")await env.DB.prepare("UPDATE peers SET track_count=?,last_ok=?,last_error=NULL WHERE id=?")
     .bind(data.length,Date.now(),peer.id).run();
   return {phase,count:data.length};
 }
@@ -2932,10 +2953,12 @@ async function api(req, env, url, ctx) {
       known.add(p.url);
     }
     const primary=(await DB.prepare("SELECT value FROM settings WHERE key='primary_peer_id'").first())?.value||"";
+    const recovery=v19Configuration(env).features.peerRecovery.enabled;
+    const now=Date.now();
     return json(rows.map((p) => ({
       id: p.id, url: p.url, name: p.name || p.url, is_primary:!p.community && p.id===primary, community:!!p.community,
       track_count: p.track_count || 0,
-      online: !!(p.last_ok && !p.last_error),
+      ...(recovery?{health:peerHealth(p,now),online:peerHealth(p,now)==='healthy'}:{online:!!(p.last_ok&&!p.last_error)}),
       last_ok: p.last_ok || null,
     })));
   }

@@ -67,7 +67,7 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
     peerTrackCache.set(key,{songs,expires:now+60000});return songs.get(remoteId)||null;
   }
   async function listPeers() {
-    if (cache && Date.now() < expires) return cache;
+    if (!recovery && cache && Date.now() < expires) return cache;
     if (inFlight) return inFlight;
     inFlight = (async () => {
       const r = await fetch(worker + '/api/network/peers', { headers:{ accept:'application/json' }, signal:AbortSignal.timeout(10000) });
@@ -83,6 +83,7 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
 
   const retry=peerBackoff();
   const enabled=process.env.WASP_V19_PEER_BACKOFF==='1'&&['0','false'].includes(String(process.env.WASP_V19_FORCE_LEGACY).toLowerCase());
+  const recovery=enabled&&process.env.WASP_V19_PEER_RECOVERY==='1';
   async function handle(req, res) {
     const target = new URL(req.url, 'http://localhost');
     if (target.pathname === '/api/network/peers') {
@@ -128,7 +129,7 @@ export function createPeerRelay({ worker = 'http://127.0.0.1:8787', scannerSecre
     // An allowlisted path is joined to the exact peer URL. Redirects are never
     // followed to unapproved destinations or returned to the browser unchanged.
     const limited=enabled&&ALLOWED_API.has(match[2])&&match[2]!=='/api/peer';
-    const ticket=limited?retry.begin(peer.id+'|'+peer.url):null;
+    const ticket=limited?retry.begin(peer.id+'|'+peer.url+(recovery?'|'+match[2]:'')):null;
     if(limited&&!ticket){httpJson(res,503,{error:'Peer retry deferred'});return true;}
     let canceled=false,received=false;
     const path = match[2] + target.search;

@@ -23,7 +23,7 @@ def get(path):
 if not __debug__:
     raise RuntimeError('Run Python without -O')
 s = json.loads(get('/api/v19/status')[0])
-assert s['release'] == '19.3.1e' and not s['forceLegacy'], s['release']
+assert s['release'] == '19.3.1f' and not s['forceLegacy'], s['release']
 assert s['features']['frontendAssets']['enabled'] == (opt.mode == 'on')
 for feature in ['networkPolish','fastHomeResilience','browserDeltaCache','hiveSearch','fastHome']:
     assert s['features'][feature]['enabled'], feature
@@ -31,7 +31,7 @@ for url in ['/?wasp_assets=0','/']:
     html, h = get(url)
     assert 'immutable' not in h.get('Cache-Control','').lower()
     if url != '/' or opt.mode == 'off':
-        assert b'/app.js?v=19.3.1e' in html and b'/wasp-static/' not in html
+        assert b'/app.js?v=19.3.1f' in html and b'/wasp-static/' not in html
         continue
     assert h.get('X-WASP-Frontend') == 'bundle'
     paths = set(re.findall(rb'/wasp-static/[a-z]+\.[a-f0-9]{24}\.[a-z]+',html))

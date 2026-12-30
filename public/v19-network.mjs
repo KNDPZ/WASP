@@ -12,10 +12,26 @@ export function shareSite(now=Date.now){
 }
 function copy(data){return JSON.parse(JSON.stringify(data));}
 const shared=shareSite();
+let artRecovery=false;
+export function artMissCache(clock=Date.now){
+ const misses=new Map();
+ return {
+  deferred(src){return (misses.get(src)||0)>clock();},
+  failed(src){
+   if(!src||src.length>2048||!/^\/(?:_peer\/[\w-]+\/)?art\/(artist|album|track)\?/.test(src))return false;
+   misses.delete(src);
+   misses.set(src,clock()+45000);
+   if(misses.size>256)misses.delete(misses.keys().next().value);
+   return true;
+  },
+  loaded(src){misses.delete(src);}
+ };
+}
 export let optimized=false;
 export function configureNetwork(status,query){
  optimized=status?.features?.networkPolish?.enabled===true&&!status.forceLegacy&&
    new URLSearchParams(query).get('wasp_network')!=='0';
+ artRecovery=optimized&&status?.features?.peerRecovery?.enabled===true&&new URLSearchParams(query).get('wasp_recovery')!=='0';
  return optimized;
 }
 export function siteSettings(loader,fresh=false){
@@ -57,7 +73,7 @@ let observing=false;
 export function deferArt(){return observing;}
 export function installArt(root=document.body){
  if(observing||!optimized||!globalThis.IntersectionObserver||!globalThis.MutationObserver)return;
- const thumbs=new Map();
+ const thumbs=new Map(), misses=artMissCache();
  const queue=createQueue(4,(img,done)=>{
   io.unobserve(img);
   const src=img.dataset.waspArt;
@@ -65,6 +81,9 @@ export function installArt(root=document.body){
   const small=img.closest('.playlist-album-collage')&&/^\/art\/(album|artist|track)\?/.test(src)&&src.length<2048;
   const hit=small&&thumbs.get(src);
   const cached=hit&&hit.until>Date.now();
+  if(artRecovery&&!cached&&misses.deferred(src)){
+   img.style.display='none';done();return;
+  }
   const deadline=setTimeout(()=>{
    img.removeAttribute('src');
    finish({type:'timeout'});
@@ -73,6 +92,10 @@ export function installArt(root=document.body){
    clearTimeout(deadline);
    img.removeEventListener('error',finish);img.removeEventListener('load',finish);
    try{
+    if(artRecovery&&!cached){
+     if(ev.type==='load')misses.loaded(src);
+     else if(ev.type==='error'&&misses.failed(src))img.style.display='none';
+    }
     // Reuse small local artwork for repeated mosaic cells on this page.
     if(small&&!cached&&ev.type==='load'&&img.naturalWidth>128){
      const canvas=document.createElement('canvas');
