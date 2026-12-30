@@ -23,7 +23,7 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.3.1f',
+    release: '19.3.1g',
     profileRoutePatch: 1,
     mode: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) ? 'fast-home-opt-in' : 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
@@ -40,6 +40,7 @@ export function v19Configuration(env = {}) {
       richDetails: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_RICH_DETAILS) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_PROGRESSIVE_BROWSE) && enabled(env.WASP_V19_PROGRESSIVE_GROUPS) && enabled(env.WASP_V19_PROGRESSIVE_DETAILS) },
       hiveSearch: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) && enabled(env.WASP_V19_HIVE_SEARCH) },
       fastHomeResilience: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_FAST_HOME_RESILIENCE) && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) },
+      hardening: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_HARDENING) },
       peerRecovery: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_PEER_BACKOFF) && enabled(env.WASP_V19_PEER_RECOVERY) },
       peerBackoff: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_PEER_BACKOFF) },
       collections: {available:true,enabled:!forceLegacy&&enabled(env.WASP_V19_COLLECTIONS)&&enabled(env.WASP_V19_PROGRESSIVE_BROWSE)&&enabled(env.WASP_V19_QUERY_APIS)&&enabled(env.WASP_V19_FAST_HOME)&&enabled(env.WASP_V19_SEARCH_APIS)},

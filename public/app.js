@@ -1,5 +1,5 @@
-import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1f';
-import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1f';
+import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1g';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1g';
 const startup=bootTrace();
 window.__waspStartupTrace=startup.read;
 let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
@@ -9,7 +9,7 @@ function legacy(reason){
  bootPending=false;
  return load();
 }
-import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1f';
+import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1g';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -17,25 +17,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1f';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1f';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1f';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1g';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1g';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1g';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1f";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1g";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1f';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1f';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1f";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1g';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1g';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1g";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -212,14 +212,19 @@ function applyDelists(){
   for(const t of Object.values(byId))markDelistedTrack(t);
   for(const t of peerReactionTracks.values())markDelistedTrack(t);
 }
+let policyRead=0,policyApplied=0,lastPolicyTime=0;
 async function refreshDelists({rerender=false,signal}={}){
+  const ticket=++policyRead;
   try{
     const r=await fetch('/api/delists',{cache:'no-store',signal});if(!r.ok)return;
     const next=await r.json();if(!Array.isArray(next.rules))return;
     const changed=JSON.stringify(localDelists)!==JSON.stringify(next);
+    if(ticket<policyApplied)return true;
+    policyApplied=ticket;lastPolicyTime=Date.now();
+    if(hardened()&&!changed)return true;
     localDelists=next;applyDelists();
     if(changed&&cur()?.delisted){routingIntent=false;clearRouteTimer();audio.pause();audio.removeAttribute('src');audio.load();routeNotice('This track has been delisted on this server.');}
-    if(changed){if(rerender)resetDelta();invalidateArtistIndex();}
+    if(changed){if(rerender)resetDelta();invalidateArtistIndex();starRankingCache.clear();}
     if(changed&&rerender){richState=null;collectionView=null;render();}
     return true;
   }catch{}
@@ -328,7 +333,7 @@ async function listeningSources(){
   listeningSourcesPromise=(async()=>{
     const r=await fetch('/api/network/peers',{cache:'no-store',signal:AbortSignal.timeout(5000)});
     if(!r.ok)throw Error('Peer lookup unavailable');
-    const peers=arr(await r.json());peers.forEach(registerPeerRelay);
+    const peers=arr(await r.json()).filter(pollablePeer);peers.forEach(registerPeerRelay);
     listeningSourcesCache=[{base:'',origin:location.origin},...peers.map(p=>({base:p.relay_base||p.url,origin:p.url}))];
     listeningSourcesAt=Date.now();return listeningSourcesCache;
   })().finally(()=>{listeningSourcesPromise=null;});
@@ -614,6 +619,7 @@ async function loadPeers(localIds, knownPeers=null) {
       for(const t of saved.tracks)if(t?.id)remote.push({...t,id:originKey+"|"+t.id,remote_id:t.id,origin:originKey,peer_name:peer.name||peer.url,peer_offline:offline});
     };
     try {
+      if(!pollablePeer(peer)){useSaved(true);return;}
       let reachable=true;
       if(saved && saved.synced_at){
         try {
@@ -721,7 +727,7 @@ async function loadPeerPlaylists(peers,{cacheOnly=false}={}){
       const v=peerRev&&peerRev!=="0"?"?v="+encodeURIComponent(peerRev):"";
       const saved=peerSnapshots.get(origin);
       let system=[],users=[];
-      if(cacheOnly||(saved?.synced_at&&!stalePeerSnapshots.has(origin))){
+      if(cacheOnly||!pollablePeer(peer)||(saved?.synced_at&&!stalePeerSnapshots.has(origin))){
         system=arr(saved?.playlists);users=arr(saved?.users);
       }else{
         const [a,b]=await Promise.all([
@@ -743,7 +749,7 @@ async function loadPeerPlaylists(peers,{cacheOnly=false}={}){
 }
 async function loadPeerListeningCounts(peers,remote){
   try{
-    const urls=['/api/peer-plays',...peers.filter(p=>p?.url).map(p=>(p.relay_base||p.url).replace(/\/$/,'')+'/api/peer-plays')];
+    const urls=['/api/peer-plays',...peers.filter(p=>p?.url&&pollablePeer(p)).map(p=>(p.relay_base||p.url).replace(/\/$/,'')+'/api/peer-plays')];
     const rows=(await Promise.all(urls.map(url=>fetchJsonBounded(url,6000)))).flatMap(arr);
     const totals=new Map();
     for(const row of rows){
@@ -1686,7 +1692,7 @@ async function pollCatalogueChanges() {
   if(Date.now()-lastCatalogueCheck<20000)return;
   lastCatalogueCheck=Date.now();
   let updated=false;
-  await refreshDelists();
+  if(!hardened()||Date.now()-lastPolicyTime>15000)await refreshDelists();
   try {const r=await fetch("/api/catalog-version",{cache:"no-store"});if(r.ok){
     const value=(await r.json()).revision||"0";
     if(catalogueRevision && value!==catalogueRevision)updated=true;
@@ -1694,6 +1700,7 @@ async function pollCatalogueChanges() {
   try {
     const peers=arr(await (await fetch("/api/network/peers",{cache:"no-store"})).json());
     for(const peer of peers){
+      if(!pollablePeer(peer))continue;
       const origin=peer.url?.replace(/\/$/,"");if(!origin)continue;
       const response=await fetch((peer.relay_base||origin)+"/api/catalog-version",{cache:"no-store",signal:AbortSignal.timeout(6000)});
       if(!response.ok)continue;
@@ -1851,18 +1858,18 @@ function starsMarkup(type,key){
 let starsTimer=0,starsBusy=false;
 function scheduleStarRefresh(){clearTimeout(starsTimer);starsTimer=setTimeout(refreshVisibleStars,250);}
 async function refreshVisibleStars(){if(starsBusy)return;const nodes=[...document.querySelectorAll('.rating-stars')].slice(0,115);const entries=[...new Map(nodes.map(el=>[starKey(el.dataset.starType,el.dataset.starKey),{type:el.dataset.starType,key:el.dataset.starKey}])).values()];
- if(!entries.length)return;starsBusy=true;
+ if(!entries.length)return;const owner=accountEpoch;starsBusy=true;
  try{const res=await fetch('/api/stars/batch',{method:'POST',headers:{'content-type':'application/json','X-Visitor':vid},body:JSON.stringify({targets:entries}),cache:'no-store'});if(!res.ok)return;
- const data=await res.json();const keys=new Map((data.items||[]).map(x=>[starKey(x.type,x.key),x]));
+ const data=await res.json();if(owner!==accountEpoch)return;const keys=new Map((data.items||[]).map(x=>[starKey(x.type,x.key),x]));
  for(const target of entries)starCache.set(starKey(target.type,target.key),keys.get(starKey(target.type,target.key))||{votes:0,average:0,mine:0});
  for(const el of nodes){const state=starCache.get(starKey(el.dataset.starType,el.dataset.starKey))||{};const mine=Number(state.mine)||0;
   el.querySelectorAll('[data-star-value]').forEach(button=>{const n=Number(button.dataset.starValue);button.classList.toggle('filled',n<=mine);if(button.textContent!==(n<=mine?'★':'☆'))button.textContent=n<=mine?'★':'☆';button.setAttribute('aria-pressed',String(n===mine));});
   const avg=el.querySelector('.rating-avg');if(avg){const next=state.votes?Number(state.average).toFixed(1)+' ('+state.votes+')':'';if(avg.textContent!==next)avg.textContent=next;}
  }
- }catch{}finally{starsBusy=false;}
+ }catch{}finally{starsBusy=false;if(owner!==accountEpoch)scheduleStarRefresh();}
 }
 async function setStarVote(button){const host=button.closest('.rating-stars'),type=host?.dataset.starType,key=host?.dataset.starKey;
- if(!type||!key)return;const score=Number(button.dataset.starValue),prev=starCache.get(starKey(type,key))||{};
+ if(!type||!key)return;const owner=accountEpoch;const score=Number(button.dataset.starValue),prev=starCache.get(starKey(type,key))||{};
  const stars=Number(prev.mine)===score?0:score;
  const item={type,key,stars};
  if(type==='track'){
@@ -1871,7 +1878,7 @@ async function setStarVote(button){const host=button.closest('.rating-stars'),ty
  }else if(type==='playlist'){const p=lookupReactedPlaylist(key);if(p?.origin)item.origin=registeredPeerOrigin(p.origin);}
  else if(type==='album'){const group=findReactableAlbum(key);if(group&&!group.tracks.some(t=>!t.origin)){const peer=group.tracks.find(t=>t.origin);if(peer)item.origin=registeredPeerOrigin(peer.origin);}}
  button.disabled=true;
- try{const res=await fetch('/api/stars',{method:'POST',headers:{'content-type':'application/json','X-Visitor':vid},body:JSON.stringify(item)});const saved=await res.json();if(!res.ok)throw Error(saved.error||'Rating was not saved');starCache.set(starKey(type,key),saved);starRankingCache.delete(type+':most');starRankingCache.delete(type+':least');scheduleStarRefresh();if(parse().a==='stars')void refreshStarRankings(document.querySelector('#list'),parse().arg.split('/')[0]||'songs');
+ try{const res=await fetch('/api/stars',{method:'POST',headers:{'content-type':'application/json','X-Visitor':vid},body:JSON.stringify(item)});const saved=await res.json();if(owner!==accountEpoch)return;if(!res.ok)throw Error(saved.error||'Rating was not saved');starCache.set(starKey(type,key),saved);starRankingCache.delete(type+':most');starRankingCache.delete(type+':least');scheduleStarRefresh();if(parse().a==='stars')void refreshStarRankings(document.querySelector('#list'),parse().arg.split('/')[0]||'songs');
  }catch(e){popup('Rating not saved',e.message||'Please retry.');}finally{button.disabled=false;}
 }
 document.addEventListener('click',e=>{const star=e.target.closest('[data-star-value]');if(!star)return;e.preventDefault();e.stopPropagation();void setStarVote(star);},true);
@@ -2096,13 +2103,15 @@ function renderPage() {
   }
   if(a==="userplaylist"){
     renderNav("user");renderSub("",null);const el=$("#list");el.innerHTML="Loading playlist…";
-    (async()=>{const playlistId=dec(arg);
+    (async()=>{const playlistId=dec(arg),owner=accountEpoch;
+      const current=()=>owner===accountEpoch&&parse().a==='userplaylist'&&dec(parse().arg)===playlistId;
       const [r,rr]=await Promise.all([fetch('/api/user/playlists/'+enc(playlistId)),fetch('/api/user/peer-tracks?playlist_id='+enc(playlistId))]);
+      if(!current())return;
       if(!r.ok){el.textContent=r.status===404?'Playlist not found.':'Sign in required.';return;}
-      const p=await r.json();ownedPlaylistIndex.set(p.id,p);
+      const p=await r.json();if(!current())return;ownedPlaylistIndex.set(p.id,p);
       const ids=(p.tracks||[]).map(ref=>typeof ref==='object'?(ref.ref||ref.track_id||ref.id):ref);
       let savedRefs=[];try{if(rr.ok)savedRefs=arr(await rr.json());}catch{}
-      if(parse().a!=='userplaylist'||dec(parse().arg)!==p.id)return;
+      if(!current()||playlistId!==p.id)return;
       const savedMap=new Map(savedRefs.map(t=>[t.id,t]));for(const id of ids){const t=savedMap.get(id);if(!t)continue;
         const direct=peerTrackLookup.get(registeredPeerOrigin(t.origin)+'|'+t.remote_id)||peerTrackLookup.get(t.origin+'|'+t.remote_id);
         const cached={...t,id,artists:[t.artist],peer_offline:true};
@@ -2358,13 +2367,14 @@ async function refreshStarRankings(el,sub,sort='most'){
   sort=sort==='least'?'least':'most';
   if(!el||!['songs','albums','artists','playlists'].includes(sub))return;
   const type={songs:'track',albums:'album',artists:'artist',playlists:'playlist'}[sub];
+  const owner=accountEpoch,policy=JSON.stringify(localDelists);
   const cacheKey=type+':'+sort;
   let cached=starRankingCache.get(cacheKey);
   if(!cached||Date.now()-cached.at>15000){
     try{
       const res=await fetch('/api/stars/rankings?type='+encodeURIComponent(type)+'&sort='+sort,{cache:'no-store'});
       if(!res.ok)throw Error('Star rankings unavailable');
-      const data=await res.json();cached={at:Date.now(),rows:Array.isArray(data.items)?data.items:[]};starRankingCache.set(cacheKey,cached);
+      const data=await res.json();if(owner!==accountEpoch||policy!==JSON.stringify(localDelists))return;cached={at:Date.now(),rows:Array.isArray(data.items)?data.items:[]};starRankingCache.set(cacheKey,cached);
     }catch(e){
       const current=parse();if(current.a==='stars'&&(current.arg.split('/')[0]||'songs')===sub){
         const frame=el.querySelector(':scope > iframe.wasp-telemetry-frame');
@@ -5079,13 +5089,30 @@ function syncAccountMenuRoute(){
     if(a.dataset.accountRoute===current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
 }
+let accountRead=0;
+function resetAccountViews(){
+  accountEpoch++;resetDelta();
+  ownedPlaylistIndex.clear();starCache.clear();starRankingCache.clear();
+  peerSeed=null;collectionAction++;collectionView=null;richState=null;
+  closePlaylistRail();
+  playlistRailState={...playlistRailState,selected:'',playlists:[],serverPlaylists:[],imports:new Map(),busy:false};
+  playlistRailDrag=null;playlistRailAlbumPending=null;playlistReorderDrag=null;
+  for(const id of ['playlistRailItems','playlistRailSongs','playlistTrackTitle','playlistRailNotice']){
+    const el=document.getElementById(id);if(el)el.textContent='';
+  }
+}
 async function refreshAccount(){
-  const priorUser=currentAccount?.username;
+  const ticket=++accountRead,epoch=accountEpoch;
+  const priorUser=currentAccount?.username,priorRole=currentAccount?.role;
   const beforeAuth=Boolean(currentAccount?.authenticated),wasReady=accountStateReady;
-  try {const r=await fetch("/api/me");currentAccount=r.ok?await r.json():null;}catch{currentAccount=null;}
+  let next=null;
+  try {const r=await fetch("/api/me",{cache:'no-store'});next=r.ok?await r.json():null;}catch{}
+  if(ticket!==accountRead||epoch!==accountEpoch)return;
+  currentAccount=next;
   accountStateReady=true;
   const nowAuth=Boolean(currentAccount?.authenticated);
-  if(wasReady&&(priorUser!==currentAccount?.username||beforeAuth!==nowAuth))accountEpoch++;
+  const switched=wasReady&&(priorUser!==currentAccount?.username||beforeAuth!==nowAuth||priorRole!==currentAccount?.role);
+  if(switched)resetAccountViews();
   if(beforeAuth!==nowAuth){
     const {a}=parse();
     renderNav(a==='home'?'':a==='artist'||a==='similar'?'artists':a==='playlist'?'playlists':a==='album'?'recent':a);
@@ -5106,8 +5133,8 @@ async function refreshAccount(){
   // account workspace. Public user discovery keeps working without login.
   if(requiresAccountSession(parse())){
     if(!nowAuth){if(location.hash!=='#home')location.hash='#home';}
-    else if(!wasReady||beforeAuth!==nowAuth)render();
-  }else if(beforeAuth!==nowAuth&&parse().a==='profile')render();
+    else if(!wasReady||switched)render();
+  }else if(switched)render();
 }
 const postJSON=(url,body,method="POST")=>fetch(url,{method,headers:{"content-type":"application/json"},body:JSON.stringify(body)});
 
@@ -5236,7 +5263,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1f').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1g').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5573,21 +5600,25 @@ function playlistRailPaint(){
 }
 async function playlistRailRefresh(){
   if(playlistRailState.busy)return;
-  playlistRailState.busy=true;
+  const state=playlistRailState,owner=accountEpoch;
+  const stale=()=>owner!==accountEpoch||state!==playlistRailState;
+  state.busy=true;
   try{
     const [pr,ir]=await Promise.all([fetch('/api/user/playlists',{cache:'no-store'}),fetch('/api/user/spotify-imports',{cache:'no-store'})]);
     if(!pr.ok)throw Error(pr.status===401?'Sign in to access your playlists.':'Unable to load playlists.');
     const playlists=arr(await pr.json());let imports=[];if(ir.ok)imports=arr(await ir.json());
-    playlistRailState.playlists=playlists;
+    if(stale())return;
+    state.playlists=playlists;
     if(currentAccount?.role==='admin'){
-      try{const serverResponse=await fetch('/api/playlists',{cache:'no-store'});playlistRailState.serverPlaylists=serverResponse.ok?arr(await serverResponse.json()):[];}catch{playlistRailState.serverPlaylists=[];}
+      try{const serverResponse=await fetch('/api/playlists',{cache:'no-store'});state.serverPlaylists=serverResponse.ok?arr(await serverResponse.json()):[];}catch{state.serverPlaylists=[];}
+      if(stale())return;
     }else playlistRailState.serverPlaylists=[];
     playlistRailState.imports=new Map(imports.filter(x=>x.playlist_id).map(x=>[String(x.playlist_id),x]));
     if(playlistRailState.selected&&!playlists.some(p=>p.id===playlistRailState.selected)){playlistRailState.selected='';closePlaylistRailTracks();}
     for(const p of playlists)ownedPlaylistIndex.set(p.id,p);
     playlistRailMessage('');playlistRailPaint();
     if(playlistRailState.selected&&playlistRailState.tracksOpen)await playlistRailShowTracks(playlistRailState.selected);
-  }catch(e){playlistRailMessage(e.message||'Unable to load playlists.');}finally{playlistRailState.busy=false;}
+  }catch(e){if(!stale())playlistRailMessage(e.message||'Unable to load playlists.');}finally{state.busy=false;}
 }
 async function openPlaylistRail(){
   if(requireUserForPlaylist())return;
@@ -5596,14 +5627,16 @@ async function openPlaylistRail(){
 }
 function playlistRailTrackIds(p){return playlistDropTrackIds(p?.tracks).filter(id=>byId[id]&&!byId[id].delisted);}
 async function playlistRailPeerFallback(p){
+  const owner=accountEpoch;
   try{const response=await fetch('/api/user/peer-tracks?playlist_id='+enc(p.id));if(!response.ok)return;
-    const rows=arr(await response.json());for(const t of rows){if(!t?.id||byId[t.id]&&!byId[t.id].peer_offline)continue;
+    const rows=arr(await response.json());if(owner!==accountEpoch)return;for(const t of rows){if(!t?.id||byId[t.id]&&!byId[t.id].peer_offline)continue;
       const origin=registeredPeerOrigin(t.origin||'');const direct=peerTrackLookup.get(origin+'|'+t.remote_id)||peerTrackLookup.get(t.origin+'|'+t.remote_id);
       byId[t.id]=direct&&!direct.peer_offline?{...direct,id:t.id}:{...t,artists:[t.artist],peer_offline:true};
     }
   }catch{}
 }
 async function playlistRailShowTracks(id){
+  const owner=accountEpoch;
   if(playlistRailState.selected!==id)playlistRailState.deleteTracks=false;
   playlistRailState.selected=id;playlistRailPaint();
   const p=playlistRailSelected();if(!p){closePlaylistRailTracks();return;}
@@ -5611,6 +5644,7 @@ async function playlistRailShowTracks(id){
   $('#playlistTrackTitle').textContent=p.name;
   const container=$('#playlistRailSongs');container.innerHTML='<p class="muted">Loading playlist songs…</p>';
   await playlistRailPeerFallback(p);
+  if(owner!==accountEpoch)return;
   if(playlistRailState.selected!==id||!playlistRailState.open||!playlistRailState.tracksOpen)return;
   container.innerHTML=arr(p.tracks).map((raw,i)=>{
     const id=typeof raw==='object'?(raw.ref||raw.track_id||raw.id):raw,t=byId[id];

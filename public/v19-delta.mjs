@@ -85,6 +85,12 @@ export async function restorePage(reply,prior){
 export async function pageRequest(url,request){
  if(!enabled||!eligible.test(url)||!globalThis.crypto?.subtle)return request({});
  const generation=epoch;
+ const fresh=async()=>{
+  if(generation!==epoch)throw Error('Session changed before page request');
+  const response=await request({});
+  if(generation!==epoch)throw Error('Session changed during page request');
+  return response;
+ };
  let key,prior;
  const headers={'X-WASP-Delta':'1'};
  try{
@@ -95,13 +101,13 @@ export async function pageRequest(url,request){
    const hashes=await Promise.all(parts[2].map(async row=>(await digest(row)).slice(0,32)));
    headers['X-WASP-Base']=[prior.scope,await digest(parts),hashes.join('')].join('.');
   }else prior=null;
- }catch{return request({});}
- if(generation!==epoch)return request({});
+ }catch{return fresh();}
+ if(generation!==epoch)return fresh();
  const reply=await request(headers);
  if(generation!==epoch)throw Error('Session changed during page request');
  if(!reply?.delta)return reply; // older Worker or flag disabled
  let page;
- try{page=await restorePage(reply,prior);}catch{return request({});}
+ try{page=await restorePage(reply,prior);}catch{return fresh();}
  if(generation!==epoch)throw Error('Session changed during page validation');
  const value={scope:reply.scope,time:Date.now(),page};
  if(encoder.encode(JSON.stringify(value)).byteLength<=131072){

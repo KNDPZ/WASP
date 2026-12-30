@@ -12,6 +12,11 @@ export function shareSite(now=Date.now){
 }
 function copy(data){return JSON.parse(JSON.stringify(data));}
 const shared=shareSite();
+let hardening=false;
+export function hardened(){return hardening;}
+export function pollablePeer(p){
+ return !hardening||!['unavailable','stale','unverified'].includes(p?.health);
+}
 let artRecovery=false;
 export function artMissCache(clock=Date.now){
  const misses=new Map();
@@ -31,6 +36,7 @@ export let optimized=false;
 export function configureNetwork(status,query){
  optimized=status?.features?.networkPolish?.enabled===true&&!status.forceLegacy&&
    new URLSearchParams(query).get('wasp_network')!=='0';
+ hardening=status?.features?.hardening?.enabled===true&&!status.forceLegacy&&new URLSearchParams(query).get('wasp_hardening')!=='0';
  artRecovery=optimized&&status?.features?.peerRecovery?.enabled===true&&new URLSearchParams(query).get('wasp_recovery')!=='0';
  return optimized;
 }
