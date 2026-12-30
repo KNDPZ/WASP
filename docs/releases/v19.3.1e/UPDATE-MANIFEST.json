@@ -1,0 +1,205 @@
+{
+  "release": "19.3.1e",
+  "base_patch": "profile1",
+  "base_release": "19.3.1d",
+  "base_zip_sha256": "51d954397f94f04537449e5321e01e0c525c471fc799bdd4efd966a5b027e866",
+  "required_flag": "WASP_V19_RICH_DETAILS=0 on initial deploy",
+  "changed_paths": [
+    {
+      "path": ".env.example",
+      "sha256": "2d9e866c8fdadde9743480a75f8a35527485898198eed92cb6186e99c8ee1369",
+      "previous_sha256": "8f4220b0a5ecce9b47be73fb59d9529abb3db1232fb66fea098b2602818948fa"
+    },
+    {
+      "path": "README.md",
+      "sha256": "f231b2e7c3df06765afb1028608350e91a10af55a25f1a85e4632b0a5945dfe2",
+      "previous_sha256": "0a4af8d8db179e2f5fb63382fb106d2cdcc4d486e301923c1b4408ee29dbd9c8"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "7e59a3ad505f0e2e401916090716ce70049f11675ecd42f9e508416ebbcf57b4",
+      "previous_sha256": "cec2a5fc6489ed812fc2ee211b9524dd9291d427f1a8b680a9ff0c1cd9510494"
+    },
+    {
+      "path": "docker/start.sh",
+      "sha256": "a8526a12050c88de80953e2bc727c3db63f3650769912c058e4499205424cfd7",
+      "previous_sha256": "0f8b33649fdec40871c813ec61182fc80ae2e144e63bf13b11f9cf8f3a8a79c8"
+    },
+    {
+      "path": "docs/V19-3-1E-RICH.md",
+      "sha256": "92d128e11c7e538303cdcdf93c7e62d2264a4cec13df6f02ea83aa7274bafcc9",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1e/DEPLOYMENT-INSTRUCTIONS.md",
+      "sha256": "9fb866c1a99d3979955e4bf364f93af9792bbc9980545cbf8ec7ef77d87687f0",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1e/GITHUB-RELEASE-NOTES.md",
+      "sha256": "4e48e2ec242b2a8d9f753172c308c93e8f4d8cf358b8e89a3ddb83839e7e0e33",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1e/LOW-PRIORITY-ISSUES.md",
+      "sha256": "adf194d6a996be43cd4075ebb77069556b365d2719b2c8c729c04229a9580ee3",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1e/RELEASE-CHECKLIST.md",
+      "sha256": "6f8c99709b19c61fcc332fd42ddba3636c03807500d78aef49eaab2ff0fa115a",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/releases/v19.3.1e/VALIDATION-REPORT.md",
+      "sha256": "618d5d5cd227ebd976e997265524ef276bfa908410d09c87eda0987c47efee65",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/roadmap/V19-PROGRESS.md",
+      "sha256": "2b5209201ced726d0ab3a150190c05e19b62fc98c242be1531d684e953bee997",
+      "previous_sha256": "96b4122b0b0e03aeeec2dc18da28885e4f09fd6e2320f71a4ed52ad46972edc7"
+    },
+    {
+      "path": "package.json",
+      "sha256": "2a56ae60f4b05f5449fe09ee6d92cea725c5f246935a82f6105bdc56de0e04bf",
+      "previous_sha256": "9c7d67764ee8eec66a023b3b0aceab92bd3fd5ab19f8ede6eaa6e844452044c1"
+    },
+    {
+      "path": "public/admin.html",
+      "sha256": "ee82c77bbaaa906a0fd9e23c3996b940a469c17696c4f8c9e7e07fa0109e5d6e",
+      "previous_sha256": "b5377de3ca829f04907157f40d78f5decb147b8647751087f19d1fc06a77fe74"
+    },
+    {
+      "path": "public/app.js",
+      "sha256": "fa6988fd3060af04cc4c99c7fbe721aeebc01bce940f5a54f304e1bc118873f2",
+      "previous_sha256": "270e809e4594ea8f39f96c33bbfd47552f4a2f14ef92752014075448551d6ce6"
+    },
+    {
+      "path": "public/index.html",
+      "sha256": "bd74c4d21755ff3d52cc88dad42f8340c9d4a69f58d836068595e83833064695",
+      "previous_sha256": "9507b636bae0e8b388af03dee3401e3b2301e625432c293b8c6c04e2e0bd01f4"
+    },
+    {
+      "path": "public/telemetry.html",
+      "sha256": "261ff936008cda52a3465e7ee096906804034d8bc630b8d133cbe439ec33eed1",
+      "previous_sha256": "9e5668c5d66aecda945dc1080d8710c45ae5591794ea4b4106663ad6d59e9434"
+    },
+    {
+      "path": "public/v19-fast-home.mjs",
+      "sha256": "df88ff808c3493a74e5a321fd8c3a8dd2f5230f0e313777c6f90bce1d7364bb8",
+      "previous_sha256": "39f4416cdd679a718f3a2a03b1be52034f7d96af977b1cb4b0828e36e8b76443"
+    },
+    {
+      "path": "public/wasp-marque-home.mjs",
+      "sha256": "c4c8dcdeeb2e5f53f452c74e4335dc8308885f9fdc8ba9030930cb128f74d551",
+      "previous_sha256": "d25d064acb9094a691eafc8cf5230fd924f3f1e9fdd573281dbaa10d6ac5a112"
+    },
+    {
+      "path": "public/wasp-static/startup.d99f4bd12352e66c088cdd6a.js",
+      "sha256": "d99f4bd12352e66c088cdd6a83b80c185c728ea53d1ada2e74412e2cd5515f47",
+      "previous_sha256": null
+    },
+    {
+      "path": "scripts/v19-collections-check.py",
+      "sha256": "5af62998be465ca13c96406e0c7e4a676fe638612bfa1fe7b17e9fb08cabd63c",
+      "previous_sha256": "9586b38776822d73053408468a41690e6ae55bafd6a30853fa5db5604cfb6776"
+    },
+    {
+      "path": "scripts/v19-delivery-check.py",
+      "sha256": "ac77244c68422565b5914b6a03fe34a0708f280b2c3ee64bd3666b3ddd71f089",
+      "previous_sha256": "e44196e9258a1bbf7958fe686d26c152dde5bfe0235cf092457d97617d67c63a"
+    },
+    {
+      "path": "scripts/v19-rich-check.py",
+      "sha256": "eb79473e3bfaadadeb89a92d99dea492f6fae9f29f1549d7d8f56633b22b30a8",
+      "previous_sha256": null
+    },
+    {
+      "path": "src/frontend-manifest.js",
+      "sha256": "b059c3f3af4f42d0213621060037bc9d4acd55bed75700bf77248b827facfe99",
+      "previous_sha256": "c40c9c3f2ba4d2ae9c2c719b50f9d0db27fb2a9962aed0f87ce39d0c9dbedc54"
+    },
+    {
+      "path": "src/index.js",
+      "sha256": "826b1f78c32b7728cbd11e103626d2ddd43d532e5b4fc20f9e8f033652e04f6a",
+      "previous_sha256": "0783275edbec63d900d26e84d2d09f345c664e8009042c8cd473e0ae39bcd829"
+    },
+    {
+      "path": "src/mobile-bridge.js",
+      "sha256": "4795a44d096d3c6179544ad671da97abd3fcc2705cfd3bf0dc9d053d157812f3",
+      "previous_sha256": "1ea359be9eb0386c40e5a7dd45a8bfd2ea086743558b7e200ac3c74fdae6e668"
+    },
+    {
+      "path": "src/release-docs.js",
+      "sha256": "2d9214338052cbc737f55500f952e9a0033a3a11a885b17b629e53e24785a412",
+      "previous_sha256": "072fc4e85040ebae065e31ccf3796e5d57676dc95a25202fdfdf0828f2486c2e"
+    },
+    {
+      "path": "src/v19-activation.js",
+      "sha256": "e09a11cd8a9be4623911dd2677bd888be7327ba146231cff86839129bbebb032",
+      "previous_sha256": "89cb0e50e2378d83a59668a51a8b8458d84fb65e3bb304ffa98f691615a877f8"
+    },
+    {
+      "path": "src/v19-catalogue.js",
+      "sha256": "e58b425531b423c6f02da067e4b6c18e35378df4c3ed516fc06e77a85d1a68ce",
+      "previous_sha256": "c67661046f1d703ba2d8a17291023a3bd36d8331b5c38e7782f927bfe0bdc917"
+    },
+    {
+      "path": "src/v19-performance.js",
+      "sha256": "ec8036affe68eaed8cd4992f7359b05ba76239c13b07ded79a602a98be555ff6",
+      "previous_sha256": "1bc24523b650da25dcc66ba8db7605da657146b89d4ee9728670d836b6c77cbc"
+    },
+    {
+      "path": "src/v19-rich.mjs",
+      "sha256": "cc5b0eb1f537bd508e4e8a822e1911772521a84d60d2f113fbfb38a766c6ed98",
+      "previous_sha256": null
+    },
+    {
+      "path": "tests/ui_v19_3_0_delta.py",
+      "sha256": "7b06d7d6788ac37bd49c7d03535894dd3c527180614f4319ea25d058425057e0",
+      "previous_sha256": "22eaa0a7fc53153ec43805d533c0dae3170f3918a6bb095a96ab631d2dc002dc"
+    },
+    {
+      "path": "tests/v18105_matrix_boot.test.mjs",
+      "sha256": "b500d84758e569986d47d135839ec342d96cd474dfc985caf17272cfd2e47ad6",
+      "previous_sha256": "cc5d0b7a2a2a137cf04829047f1889ee0f9e6d494ea2813727ab4445b741dc63"
+    },
+    {
+      "path": "tests/v18105b_mobile_boot_trace.test.mjs",
+      "sha256": "d2535e8a7eccbff22132d33259928441bf7dcb34738db177b17af6add83f1880",
+      "previous_sha256": "1091467b26bc0df4e53a88a8a91bdd3f0a00a4bd1e984706bb2f6f9e5c1a3133"
+    },
+    {
+      "path": "tests/v19_0_0_performance.test.mjs",
+      "sha256": "f51656367870dba53322e283d92522d49d04bf5c3b21b11c5f75f5ace0276d66",
+      "previous_sha256": "ee5941e182ccb04d99c57a5a350a91eff4d1eb08af61b47ad005eed4c869c514"
+    },
+    {
+      "path": "tests/v19_1_1_fast_home.test.mjs",
+      "sha256": "ce3e8c0e34875fa77ea37c6984cdc246d8ee40c4c94e29237f2d7daf8c208238",
+      "previous_sha256": "f88a4fb24ca1d75bae4145686ba3e610e97df98df67525f39651663a6cdb64c7"
+    },
+    {
+      "path": "tests/v19_1_1a_readiness.test.mjs",
+      "sha256": "a11fa4773dc1c044ed473ae090f7f82aeffece36a93024b113769986996af830",
+      "previous_sha256": "85ea004ce7b168918fce20fd7a4cd7f0effdac358669d469b570b1a1242d7fba"
+    },
+    {
+      "path": "tests/v19_2_0a_progressive_groups.test.mjs",
+      "sha256": "c0fc6fe49e3c6f7ce6ff5b2e9d0fa7af7e63a5c40b88451beff8913e963bf1f9",
+      "previous_sha256": "5f3227c52811f3fb2a0485c2790fd515e06d8ffbbbc6ad5be55baa53a4b25651"
+    },
+    {
+      "path": "tests/v19_2_0b_progressive_details.test.mjs",
+      "sha256": "14e0bc698b72b63cb6c3db8d94316173f0f8b5d1b345241646d57b40661b8e47",
+      "previous_sha256": "8f951170caf1601062f02234c858058271a56aab261d77fdd445705aa879b88c"
+    },
+    {
+      "path": "tests/v19_3_1e_rich.test.mjs",
+      "sha256": "ba5d813301368973cfb89e173318113bec88ef73ed386a163eba0ed5a04d043d",
+      "previous_sha256": null
+    }
+  ],
+  "excluded_self": "docs/releases/v19.3.1e/UPDATE-MANIFEST.json"
+}

@@ -1,6 +1,6 @@
 # WASP v19 — Roadmap and activation tracker (2026-12-30)
 
-The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1d-profile1/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
+The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1e/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
 
 | Milestone | Scope | Evidence / status |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ These patch labels are planning targets inside the current milestone. Each candi
 
 | Stage | Scope | Exit evidence |
 | --- | --- | --- |
-| **v19.3.1d · Progressive Collections** | Current opt-in candidate. Paged local, public, owned detail and HIVE playlists, full actions, targeted resolution and saved queue restore | Operator confirmed off and on with two indexed peers. Profile navigation triggered a full fetch before the 70-song playback test. Profile patch 1 awaits staging. Pending authenticated access, playback order, shuffle, copy, refresh, missing sources, full-request trace and rollback. |
-| v19.3.1e · Artist and album details | Compare rich metadata, aliases, multi-artist credits, soundtracks, HIVE releases, BioScrapper gallery and PollenForager data against full view. Preserve existing fallbacks. | Matching identities, artwork and playable queues on local, mixed and incomplete data. |
+| v19.3.1d · Collections and profile patch 1 | Server, user and eligible HIVE playlists, paged actions, profile navigation | Operator confirmed both origins and the updated bundle. Browser trace showed Home ready at 2.973 s, two bounded profile visits, four collection requests, 70 queued, zero full track or playlist requests, no fallback. Peer scope empty at last check with one indexed peer. Private access, recovery and soak remain open. |
+| **v19.3.1e · Artist and album details** | Current opt-in candidate. Scoped artist, discography and album data, approved alias grouping, multi-artist releases, existing gallery and metadata UI | Local fixtures passed relative to baseline. Pending ZimaOS, bridge, real providers, playback, large selection cost, metadata parity and rollback. |
 | v19.3.1f · Peer access and recovery | Health versus connected state, cooldowns, revoke and restore, stale index invalidation, playback recovery. | Observe an offline and recovered peer and verify an unauthorized source disappears. Healthy peers stay usable. |
 | v19.3.1g · Hardening | Delist visibility, cross-account cache isolation, residual full downloads, repeated retries, storage growth, version consistency, deployment CI and rollback. | Record named exceptions and resolve blockers. Verify backups and restore rehearsal. |
 | M4 acceptance | Compare matched cold and returning sessions on local and bridge, desktop and mobile. Measure first paint, Home ready, requests, transfer and playback. | Record sample sizes, p50/p95, errors, 1 h / 24 h / 7 day storage trend, final smoke and rollback. Decide readiness before opening the new feature backlog. |

@@ -1,5 +1,5 @@
-import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1d';
-import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1d';
+import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1e';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1e';
 const startup=bootTrace();
 window.__waspStartupTrace=startup.read;
 let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
@@ -9,7 +9,7 @@ function legacy(reason){
  bootPending=false;
  return load();
 }
-import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1d';
+import {configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1e';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -17,25 +17,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1d';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1d';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1d';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1e';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1e';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1e';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1d";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1e";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1d';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1d';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1d";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1e';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1e';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1e";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -220,7 +220,7 @@ async function refreshDelists({rerender=false,signal}={}){
     localDelists=next;applyDelists();
     if(changed&&cur()?.delisted){routingIntent=false;clearRouteTimer();audio.pause();audio.removeAttribute('src');audio.load();routeNotice('This track has been delisted on this server.');}
     if(changed){if(rerender)resetDelta();invalidateArtistIndex();}
-    if(changed&&rerender){collectionView=null;render();}
+    if(changed&&rerender){richState=null;collectionView=null;render();}
     return true;
   }catch{}
 }
@@ -266,6 +266,7 @@ function invalidateArtistIndex() {
   homePlaylistCache=null;
 }
 function getArtistIndex() {
+  if(currentRich(richState)&&richState.index)return richState.index;
   if (!artistIndexCache) artistIndexCache=buildArtistIndex(tracks,peerTrackLookup.values(),mergedArtistsOf,normalizeRecording);
   return artistIndexCache;
 }
@@ -833,7 +834,8 @@ async function bootStart(){
     fastDetailsAllowed=!!(status?.features?.progressiveDetails?.enabled===true&&
       capabilities?.resources?.progressiveDetails===true&&fastGroupsAllowed);
     collectionEnabled=fastBrowseAllowed&&status.features.collections?.enabled===true&&capabilities.resources.collections===true&&new URLSearchParams(location.search).get('wasp_collections')!=='0';
-    const fastDirectRoute=collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
+    richEnabled=fastDetailsAllowed&&status.features.richDetails?.enabled===true&&capabilities.resources.richDetails===true&&new URLSearchParams(location.search).get('wasp_rich')!=='0';
+    const fastDirectRoute=richEnabled&&entryRoute.a==='artist'&&entryRoute.arg.endsWith('/discography')||collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
       entryRoute.a==='playlist'||entryRoute.a==='artists'&&!entryRoute.arg||
       entryRoute.a==='recent'&&entryRoute.arg==='albums'||
       fastDetailsAllowed&&(entryRoute.a==='artist'&&!entryRoute.arg.endsWith('/discography')||
@@ -987,7 +989,100 @@ async function fetchFastLocalGroups(kind){
 // Rich bio, PollenForager gallery, artist merges, complete album/HIVE queues and
 // account/peer data remain available via the unchanged legacy rendering path.
 // This opt-in is independent of Stage 1 Playlists and Stage 2 local grids.
+function detailTimeout(ms){
+ if(typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+ const ctrl=new AbortController();setTimeout(()=>ctrl.abort(),ms);return ctrl.signal;
+}
+let richEnabled=false,richState=null;
+function currentRich(s){
+ return s&&s===richState&&s.hash===location.hash&&s.epoch===accountEpoch&&fastHomeActive&&!fastLegacyRequested;
+}
+function detailCatalogue(){
+ return currentRich(richState)&&richState.items?richState.items:tracks;
+}
+function renderRichRoute(route){
+ if(!richEnabled||!['artist','album'].includes(route.a))return false;
+ const albumMode=route.a==='album',full=!albumMode&&route.arg.endsWith('/discography');
+ const parts=(full?route.arg.slice(0,-12):route.arg).split('/').map(dec);
+ if(parts.length!==(albumMode?2:1)||parts.some(v=>!v||v.length>200))return false;
+ const [artist,album]=parts;
+ if(currentRich(richState))return true;
+ const s=richState={hash:location.hash,epoch:accountEpoch,artist,album,full};
+ artistView=null;artistDiscographyView=null;noView();
+ renderNav(albumMode?'recent':'artists');renderSub(albumMode?'recent':'artists',albumMode?'albums':null);
+ const el=$('#list');
+ el.innerHTML='<p class="muted" role="status">Loading '+esc(album||artist)+'…</p>';
+ void loadRichRoute(s,el);
+ return true;
+}
+async function loadRichRoute(s,el){
+ const rows=[],seen=new Set();
+ let offset=0,token='',master,groups,peerCount;
+ try{
+  do{
+   const q=new URLSearchParams({artist:s.artist});
+   if(s.album)q.set('album',s.album);
+   if(offset){q.set('offset',offset);q.set('token',token);}
+   const data=await fastJSON('/api/v19/rich-detail?'+q,{timeout:12000});
+   if(!currentRich(s))return;
+   if(!data.token||token&&token!==data.token||!Array.isArray(data.items)||data.items.length>100||
+    data.next!==null&&data.next!==offset+100)throw Error('Invalid detail page.');
+   if(!offset){groups=data.groups;master=data.master;peerCount=data.indexedPeers;}
+   token=data.token;
+   for(const t of normalizeFastTracks(data.items)){
+    if(!seen.has(t.id)&&!delistHidden(t)){rows.push(t);seen.add(t.id);}
+   }
+   offset=data.next;
+   if(offset>=5000)throw Error('Use the full view for this large selection.');
+   if(offset)el.querySelector('[role=status]').textContent='Loading '+(s.album||s.artist)+' · '+rows.length+' tracks…';
+  }while(offset!==null);
+  if(!rows.length)throw Error('No visible tracks in the current index.');
+  await registerCollectionSources(rows);
+  if(!currentRich(s))return;
+  appliedArtistMerges=groups;artistMergeIndex=artistMergeLookup(groups);invalidateArtistIndex();
+  const selected=[],recordings=new Map();
+  for(const t of rows.sort((a,b)=>localSourceRank(b)-localSourceRank(a))){
+   const key=routeRecordingKey(t);
+   const prior=key&&recordings.get(key);
+   if(prior&&samePlayableRecording(prior,t)&&prior.origin!==t.origin&&
+      !prior.delisted&&!t.delisted&&JSON.stringify(prior.artists)===JSON.stringify(t.artists)){
+    prior.alternates=[...(prior.alternates||[]),{id:t.id,origin:t.origin}];
+    continue;
+   }
+   if(key)recordings.set(key,t);
+   selected.push(t);
+  }
+  s.items=selected;
+  s.index=buildArtistIndex(selected,[],mergedArtistsOf,normalizeRecording);
+  saveCollectionRows(rows);
+  if(s.album)albumPage(el,master,s.album,selected);
+  else artistPage(el,master,s.full);
+  if(!currentRich(s))return;
+  startup.add('detail',s.album?'rich-album':'rich-artist');
+  const bar=document.createElement('div');bar.className='fast-home-status';
+  bar.innerHTML='<span>Indexed peers · '+Number(peerCount)+'</span><button class="btn ghost" data-v19-full>Open complete library</button>';
+  el.prepend(bar);
+  if(!view.ids.length)throw Error('No matching visible release or artist. Try the local preview.');
+  if(!s.album){
+   const feature=el.querySelector('.artist-featured');
+   if(feature)feature.innerHTML='<h2>Featuring '+esc(master)+'</h2><button class="btn ghost" data-v19-full>Find playlists in the complete library</button>';
+  }
+  for(const image of el.querySelectorAll('.artist-hero-photo,.hero img')){
+   image.addEventListener('error',()=>{image.src='/wasp-icon.png';},{once:true});
+  }
+  markRows();
+ }catch(error){
+  if(!currentRich(s))return;
+  s.items=null;s.index=null;noView();
+  startup.add('detail','rich-unavailable');
+  el.innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="btn" data-rich-retry>Retry</button> <button class="btn ghost" data-rich-preview>Local preview</button> <button class="btn ghost" data-v19-full>Open complete library</button>';
+  el.querySelector('[data-rich-retry]').onclick=()=>{richState=null;render();};
+  el.querySelector('[data-rich-preview]').onclick=()=>{richState=null;renderFastLocalDetail(s.album?'album-tracks':'artist-tracks',s.artist,s.album||'');};
+ }
+}
+
 function renderProgressiveDetails(route){
+  if(renderRichRoute(route))return true;
   if(route.a==='recent'&&['','songs'].includes(route.arg)){renderFastRecentSongs();return true;}
   if(route.a==='artist'&&route.arg&&!route.arg.endsWith('/discography')){
     const name=dec(route.arg);if(!name||name.length>200)return false;
@@ -2760,7 +2855,7 @@ function artistGrid(el, recent) {
 // Soundtracks and compilations are frequently credited to different artists;
 // grouping only by shared artist split one record into many duplicate cards.
 // Keep generic, collision-prone titles (e.g. "Greatest Hits") artist-scoped.
-const albumIdentity = name => normalizeRecording(name).replace(/\b([a-z0-9]+) s\b/g,'$1s').replace(/\s+/g, ' ').trim();
+const albumIdentity = name => (normalizeRecording(name)||(String(name||'').trim()?artistIdentity(name):'')).replace(/\b([a-z0-9]+) s\b/g,'$1s').replace(/\s+/g, ' ').trim();
 const ambiguousAlbum = name => /^(greatest hits|the greatest hits|best of|the best of|live|singles|unknown album|demo|unplugged|collection|the collection|essentials)$/i.test(albumIdentity(name));
 function buildAlbums(ts) {
   const grouped = new Map();
@@ -2804,7 +2899,7 @@ function buildAlbums(ts) {
 
 // Ratings use the exact album grouping seen in the browser, including multi-artist compilations.
 let reactableAlbumCache=null;
-function reactableAlbums(){return reactableAlbumCache||(reactableAlbumCache=buildAlbums(tracks));}
+function reactableAlbums(){if(currentRich(richState)&&richState.items)return buildAlbums(richState.items);return reactableAlbumCache||(reactableAlbumCache=buildAlbums(tracks));}
 function albumGroupKey(group){return albumReactionKey(group?.name,group?.artist);}
 function findReactableAlbum(key){return reactableAlbums().find(group=>albumGroupKey(group)===key);}
 function albumReactionControls(group){const key=albumGroupKey(group);return key?`<span class="album-rating">${reactCircles('album',key)}</span>`:'';}
@@ -2861,14 +2956,15 @@ function albumGrid(el) {
 }
 
 function albumPage(el, artist, album) {
+  const scoped=arguments[3];
   // Resolve using the same grouping as the album grid, so opening a
   // soundtrack includes its other performers, not just the tile's artist.
   const wanted=albumIdentity(album);
-  let group=buildAlbums(tracks).find(x=>albumIdentity(x.name)===wanted &&
+  let group=buildAlbums(scoped||tracks).find(x=>albumIdentity(x.name)===wanted &&
     (artistIdentity(x.artist)===artistIdentity(artist)||x.tracks.some(t=>artistsOf(t).some(name=>canonicalArtistKey(name,t)===artistIdentity(artist)))));
   // The main album grid uses the deduplicated player catalogue. A release
   // might only exist on an alternate copy, so resolve the fuller edition here.
-  const completeRelease=typeof artistDiscographyCatalogue!=='undefined'&&artistDiscographyCatalogue.length
+  const completeRelease=!scoped&&typeof artistDiscographyCatalogue!=='undefined'&&artistDiscographyCatalogue.length
     ? buildArtistDiscography(artistDiscographyTracks(artist,artistDiscographyCatalogue,artistsOf,canonicalArtistKey))
       .find(r=>albumIdentity(r.name)===wanted)
     : null;
@@ -2974,7 +3070,7 @@ if(typeof document!=='undefined')document.addEventListener('keydown',event=>{if(
 async function loadBioScrapper(name,identity=''){
   try{
     const url='/api/artist-enrichment?name='+encodeURIComponent(name)+(identity?'&identity='+encodeURIComponent(identity):'');
-    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(9000)});
+    const response=await fetch(url,{cache:'no-store',signal:detailTimeout(9000)});
     if(!response.ok)throw Error('BioScrapper unavailable');
     const payload=await response.json();
     if(!artistView||artistView.name!==name||parse().a!=='artist')return;
@@ -3062,7 +3158,7 @@ function renderBioGallery(){
   // Photos remain locally proxied; the full source link is intentionally hidden.
 }
 async function fetchArtistsByTag(tag,{limit=9,offset=0}={}){
-  const res=await fetch('/api/bioscrapper/tagged?tag='+encodeURIComponent(tag)+'&limit='+limit+'&offset='+offset,{signal:AbortSignal.timeout(6500),cache:'no-store'});
+  const res=await fetch('/api/bioscrapper/tagged?tag='+encodeURIComponent(tag)+'&limit='+limit+'&offset='+offset,{signal:detailTimeout(6500),cache:'no-store'});
   if(!res.ok)throw Error('PollenForager tag lookup unavailable');
   const data=await res.json();return {items:(Array.isArray(data.items)?data.items:[]).filter(x=>x&&typeof x.name==='string'&&x.name),total:Math.max(0,Number(data.total)||0)};
 }
@@ -3106,7 +3202,7 @@ function artistPage(el, name) {
   // When there is no play telemetry, display available songs without claiming
   // unsupported Spotify popularity or fetching another API.
   const popular=artistPopularTracks(ts,10),releases=buildArtistDiscography(
-    artistDiscographyTracks(name,artistDiscographyCatalogue.length?artistDiscographyCatalogue:tracks,mergedArtistsOf,canonicalArtistKey));
+    artistDiscographyTracks(name,currentRich(richState)?richState.items:artistDiscographyCatalogue.length?artistDiscographyCatalogue:tracks,mergedArtistsOf,canonicalArtistKey));
   const allIds=popular.tracks.map(t=>t.id).concat(ts.map(t=>t.id).filter(id=>!popular.tracks.some(t=>t.id===id)));
   view={ids:allIds,label:name,pl:null};
   const preview=popular.tracks.slice(0,5);
@@ -3132,7 +3228,7 @@ const genreCache = {};
 // Keep this distinction on both Similar Artists views (including the full page).
 function artistAvailability(name) {
   const wanted=artistIdentity(name);
-  const catalogue=[...tracks,...peerTrackLookup.values()];
+  const catalogue=[...detailCatalogue(),...peerTrackLookup.values()];
   let peer=null;
   for (const track of catalogue) {
     const matched=mergedArtistsOf(track).find(a=>canonicalArtistKey(a,track)===wanted);
@@ -3188,15 +3284,15 @@ const memberTile = (p) => {
 };
 function artistInfoEndpoints(name, endpoint) {
   const local = `${endpoint}?name=${enc(name)}`;
-  const origins = [...new Set(tracks.filter(t => t.origin && artistsOf(t).includes(name)).map(t => t.origin))];
+  const origins = [...new Set(detailCatalogue().filter(t => t.origin && artistsOf(t).includes(name)).map(t => t.origin))];
   const remote = origins.map(origin => peerResourceUrl(origin, local));
-  const hasLocal = tracks.some(t => !t.origin && artistsOf(t).includes(name));
+  const hasLocal = detailCatalogue().some(t => !t.origin && artistsOf(t).includes(name));
   return hasLocal ? [local, ...remote] : [...remote, local];
 }
 async function fetchArtistInfo(name, endpoint) {
   for (const url of artistInfoEndpoints(name, endpoint)) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(9000) });
+      const r = await fetch(url, { signal: detailTimeout(9000) });
       if (r.ok) return await r.json();
     } catch { /* try another connected source */ }
   }
@@ -3234,7 +3330,7 @@ async function loadBio(name) {
 async function fetchSimilarArtists(name) {
   for (const url of artistInfoEndpoints(name,"/api/similar")) {
     try {
-      const r=await fetch(url,{signal:AbortSignal.timeout(11000)});
+      const r=await fetch(url,{signal:detailTimeout(11000)});
       if (!r.ok) continue;
       const items=arr((await r.json()).artists).filter(x=>x&&typeof x.name==="string"&&x.name.trim());
       if (items.length) return items;
@@ -4603,7 +4699,7 @@ $("#list").addEventListener('keydown',e=>{if(e.target.matches('[data-artist-link
 $("#list").addEventListener("change",e=>{if(e.target.matches('[data-artist-sort]')&&artistDiscographyView){artistDiscographyView.sort=e.target.value==='name'?'name':'date';artistDiscographyView.expanded=null;paintArtistDiscography();}});
 $("#uplist").addEventListener("click", (e) => { const r = e.target.closest(".qrow"); if (r) play(r.dataset.id); });
 window.addEventListener("hashchange", () => {
-  collectionView=null;
+  richState=null;collectionView=null;
   // A route change must display the latest typed query without leaving an
   // old debounced render scheduled for a different page.
   cancelScheduledSearch();
@@ -5140,7 +5236,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1d').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1e').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
