@@ -1,4 +1,4 @@
-import {adminAds, guestAds} from './guest-ads.mjs';
+import {adminAds, guestAds, guestShell, rootWorker} from './guest-ads.mjs';
 import {libraryResponse} from './v19-library.mjs';
 import {peerHealth,registrationGuard,healthWrite,retryablePublication} from './v19-peer-recovery.mjs';
 import {richResponse} from './v19-rich.mjs';
@@ -47,8 +47,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1h0";
-const BUILD_LABEL = "Guest Ads and Public Playlists";
+const BUILD_VERSION = "19.3.1h1";
+const BUILD_LABEL = "Guest Worker and Profile Fixes";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -4179,7 +4179,7 @@ async function api(req, env, url, ctx) {
   // ---------- admin only ----------
   const sid = auth?.token;
   if (!sid || auth.role !== "admin") return json({ error: "Admin access required." }, 403);
-  if(path==='/api/admin/ads')return adminAds(req,DB);
+  if(path==='/api/admin/ads')return adminAds(req,DB,auth);
   if(path==='/api/admin/rss')return rssAdminApi(req,DB,m);
   // Authenticated publisher refresh bypasses the feed TTL, with a brief cooldown
   // to keep expensive fetches bounded. The selected URL must already be saved.
@@ -5837,9 +5837,14 @@ export default {
     await telemetryScheduleTick(env,when,{skipTelemetry:peerDue});
   },
   async fetch(req, env, ctx) {
-    const delivery = frontendResponse(req, env);
-    if (delivery) return delivery;
     const url = new URL(req.url);
+    if(url.pathname==='/sw.js')return rootWorker(req,env.DB,()=>sessionInfo(req,env));
+    const delivery = frontendResponse(req, env);
+    if(delivery){
+      if(url.pathname==='/'||url.pathname==='/index.html')
+        return guestShell(req,env.DB,await delivery,()=>sessionInfo(req,env));
+      return delivery;
+    }
     // Report the version of this exact running Worker even if D1 initialization
     // is unavailable. Version identification must not depend on the music DB.
     if(url.pathname==='/api/version' && req.method==='GET'){

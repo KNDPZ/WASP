@@ -31,7 +31,7 @@ function populate(f,count=72){
 test('Stage 3 flags default OFF independently of already enabled Stage 1/2',()=>{
  const env={WASP_V19_FORCE_LEGACY:'0',WASP_V19_QUERY_APIS:'1',WASP_V19_SEARCH_APIS:'1',WASP_V19_FAST_HOME:'1',WASP_V19_PROGRESSIVE_BROWSE:'1',WASP_V19_PROGRESSIVE_GROUPS:'1'};
  let cfg=v19Configuration(env);
- assert.equal(cfg.release,'19.3.1h0');assert.equal(cfg.features.progressiveGroups.enabled,true);
+ assert.equal(cfg.release,'19.3.1h1');assert.equal(cfg.features.progressiveGroups.enabled,true);
  assert.equal(cfg.features.progressiveDetails.available,true);assert.equal(cfg.features.progressiveDetails.enabled,false);
  cfg=v19Configuration({...env,WASP_V19_PROGRESSIVE_DETAILS:'1'});
  assert.equal(cfg.features.progressiveDetails.enabled,true);

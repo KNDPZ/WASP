@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script defer src="/guest-ads.js?v=19.3.1h0"></script>
+<script defer src="/guest-ads.js?v=19.3.1h1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Admin · WASP</title>
 <link rel="icon" id="favicon" href="/wasp-icon.png">
-<link rel="stylesheet" href="/style.css?v=19.3.1h0">
-<link rel="stylesheet" href="/wasp-marque.css?v=19.3.1h0">
+<link rel="stylesheet" href="/style.css?v=19.3.1h1">
+<link rel="stylesheet" href="/wasp-marque.css?v=19.3.1h1">
 </head>
 <body style="--ph:0px;padding-bottom:0">
 
@@ -405,7 +405,8 @@
         <fieldset disabled><label><input type="checkbox" id="guestAdsEnabled"> Enable guest ads</label>
         <label><input type="checkbox" checked disabled> Disable ads for signed-in users and admins (always on)</label>
         <label><input type="checkbox" id="guestAdsNotice" checked> Show guests the free-registration notice</label>
-        <p>Upload a provider’s trusted worker if required. WASP supplies the root /sw.js adapter. Guest tags run in a dedicated ad frame.</p>
+        <p>Upload the original provider sw.js here. Save with guest ads enabled to publish it at /sw.js. Use HTTPS for push. Only trust providers you would allow to run code on this site.</p>
+        <p>For Monetag Push, check “Guest page head” on the external Push tag only. Other ads stay in frames. Head scripts can access the player page and may run until reload.</p>
         <label>Provider sw.js <input type="file" accept=".js,text/javascript" id="guestAdsWorker"></label>
         <span id="guestWorkerState"></span> <button type="button" class="btn ghost" id="guestWorkerRemove">Remove worker</button>
         <div id="guestAdRows"></div>
@@ -944,7 +945,7 @@
     <div class="form" style="justify-content:flex-end"><button class="btn ghost" type="button" id="cCancel">Cancel</button><button class="btn danger solid" id="cGo" type="submit" disabled>Delete everything</button></div>
   </form>
 </dialog>
-<script type="module" src="/admin.js?v=19.3.1h0"></script>
+<script type="module" src="/admin.js?v=19.3.1h1"></script>
 <style id="wasp-mount-source-style">
 /* v18.9.4 — container path with host bind source, admin only */
 .docker-folder-row .wasp-mount-location{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:180px;max-width:100%;overflow-wrap:anywhere}
@@ -953,8 +954,8 @@
 .docker-folder-row .wasp-mount-host code{font-size:12px;color:var(--muted);font-weight:500}
 @media(max-width:720px){.docker-folder-row .wasp-mount-location{flex-basis:100%}}
 </style>
-<script type="module" src="/admin-mount-locations.mjs?v=19.3.1h0"></script>
+<script type="module" src="/admin-mount-locations.mjs?v=19.3.1h1"></script>
 
-<script type="module" src="/wasp-marque-admin.mjs?v=19.3.1h0"></script>
+<script type="module" src="/wasp-marque-admin.mjs?v=19.3.1h1"></script>
 </body>
 </html>

@@ -158,11 +158,11 @@ export async function renderPublicUserProfile(parent,userId,{isCurrent=()=>true,
 export async function renderUserDirectory(parent,{isCurrent=()=>true,selectedUserId=''}={}){
   parent.innerHTML=`<div class="social-directory"><div class="social-directory-head"><div><p class="social-eyebrow">THE WASP COMMUNITY</p><h3>Find people</h3><p class="muted">Find any WASP member and view their public profile.</p></div><label class="social-search-label" for="socialUserSearch">Search users<input id="socialUserSearch" type="search" autocomplete="off" placeholder="Enter at least 2 characters"></label></div>
     <div class="social-search-results" id="socialUserResults"><p class="muted">All WASP members can be found here. Search by username.</p></div>
-    <section><h3>Top public playlist contributors</h3><div id="socialContributors" class="social-search-results" aria-live="polite"></div></section>
+    ${!selectedUserId&&location.hash==='#profile/discover'?'<section><h3>Top public playlist contributors</h3><div id="socialContributors" class="social-search-results" aria-live="polite"></div></section>':''}
     <div id="socialPublicProfile" class="social-public-profile" hidden></div><p role="status" aria-live="polite" data-social-status></p></div>`;
   const input=parent.querySelector('#socialUserSearch'),results=parent.querySelector('#socialUserResults'),detail=parent.querySelector('#socialPublicProfile');
   const top=parent.querySelector('#socialContributors');
-  void fetch('/api/social/contributors',{cache:'no-store'}).then(json).then(({users})=>{
+  if(top)void fetch('/api/social/contributors',{cache:'no-store'}).then(json).then(({users})=>{
     if(!isCurrent()||!top.isConnected)return;
     top.innerHTML=users.map(u=>`<a class="social-user-result" href="#profile/${encodeURIComponent(u.id)}">${avatar(u.avatar_url,u.username)}<span><strong>${escapeText(u.username)}</strong><small>${Number(u.public_playlists)} public playlist${u.public_playlists===1?'':'s'}</small></span></a>`).join('')||'No public playlists yet.';
   }).catch(()=>{if(isCurrent())top.textContent='Contributors are temporarily unavailable.';});

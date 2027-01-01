@@ -1,5 +1,5 @@
-import {optimized,siteSettings} from '/v19-network.mjs?v=19.3.1h0';
-import {fastJSON} from '/v19-fast-home.mjs?v=19.3.1h0';
+import {optimized,siteSettings} from '/v19-network.mjs?v=19.3.1h1';
+import {fastJSON} from '/v19-fast-home.mjs?v=19.3.1h1';
 import {splitMarqueHtml,makeMarque} from '/wasp-marque-config.mjs?v=18.9.5a';
 let config=null;
 let latestFetch=0;

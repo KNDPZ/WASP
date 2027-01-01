@@ -3,6 +3,11 @@
   const channel='wasp:guest-ads:session';
   function clear(){
     generation++;loaded=false;
+    if(status==='guest'){
+      const marker=document.head.querySelector('meta[name="wasp-guest-head"]');
+      if(marker?.previousElementSibling?.tagName==='SCRIPT')marker.previousElementSibling.remove();
+      marker?.remove();
+    }
     document.querySelectorAll('[data-wasp-guest-ad]').forEach(node=>node.remove());
   }
   async function removeSubscription(){
@@ -30,12 +35,13 @@
       const host=document.createElement('aside');
       host.dataset.waspGuestAd='';host.className='wasp-guest-ads';host.setAttribute('aria-label','Sponsored');
       for(let i=0;i<cfg.slots;i++){
+        if(i===cfg.headSlot)continue;
         const frame=document.createElement('iframe');
         frame.title='Sponsored placement';frame.src='/api/ads/frame/'+i;
-        frame.sandbox='allow-scripts allow-popups allow-popups-to-escape-sandbox'+(cfg.worker?' allow-same-origin':'');
+        frame.sandbox='allow-scripts allow-popups allow-popups-to-escape-sandbox'+(cfg.worker&&cfg.headSlot<0?' allow-same-origin':'');
         host.append(frame);
       }
-      document.querySelector('#list')?.before(host);
+      if(host.childElementCount)document.querySelector('#list')?.before(host);
       let dismissed=false;try{dismissed=!!sessionStorage.getItem('wasp:ad-notice-dismissed');}catch{}
       if(cfg.guestNotice&&!dismissed){
         const notice=document.createElement('aside');notice.dataset.waspGuestAd='';notice.className='wasp-ad-notice';

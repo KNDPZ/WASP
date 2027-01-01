@@ -373,7 +373,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   if (r.ok) { window.waspGuestAds?.changed(true);$("#pw").value = ""; $("#loginMsg").textContent = ""; show(); }
   else $("#loginMsg").textContent = (await r.json()).error;
 });
-$("#logout").addEventListener("click", async () => { await post("/api/logout", {});try{localStorage.setItem("wasp:guest-ads:session",String(Date.now()));}catch{} show(); });
+$("#logout").addEventListener("click", async () => { await post("/api/logout", {});adsRead=null;adsToken="";adField.disabled=true;try{localStorage.setItem("wasp:guest-ads:session",String(Date.now()));}catch{} show(); });
 
 // ---------- music collection (30 per page, newest first) ----------
 const PAGE = 30;
@@ -1432,17 +1432,17 @@ function paintReleaseRepository(channel){
   $('#releaseRepoLink').href=url;
   $('#releaseRepoLink').textContent=url.slice('https://github.com/'.length);
 }
-let adWorker='', adsRead=null;
+let adWorker='', adsRead=null, adsToken='';
 const adField=$('#guestAdsForm fieldset');
-function paintWorker(){
-  $('#guestWorkerState').textContent=adWorker?'Provider sw.js added':'No provider sw.js added';
+function paintWorker(pending=false){
+  $('#guestWorkerState').textContent=(adWorker?'sw.js · '+new TextEncoder().encode(adWorker).length+' bytes':'No worker')+(pending?' · unsaved':' · stored');
 }
 function addTagRow(tag={title:'',code:''}){
   const row=document.createElement('div');
   row.className='card';row.dataset.adRow='';
-  row.innerHTML='<label>Title / type <input maxlength="100" required></label><label>Provider tag <textarea rows="4" maxlength="32768" required></textarea></label><label>Import script or tag <input type="file" accept=".js,.html,.txt"></label><button type="button" class="btn ghost">Remove ad</button>';
+  row.innerHTML='<label>Title / type <input maxlength="100" required></label><label>Provider tag <textarea rows="4" maxlength="32768" required></textarea></label><label>Import script or tag <input type="file" accept=".js,.html,.txt"></label><label><input type="checkbox" data-head> Guest page head</label><button type="button" class="btn ghost">Remove ad</button>';
   const title=row.querySelector('input'),code=row.querySelector('textarea'),upload=row.querySelector('[type=file]');
-  title.value=tag.title;code.value=tag.code;
+  title.value=tag.title;code.value=tag.code;row.querySelector('[data-head]').checked=!!tag.head;
   upload.onchange=async()=>{
     const f=upload.files[0];if(!f)return;
     try{
@@ -1460,7 +1460,7 @@ async function loadAds(){
   adsRead=(async()=>{
     try{
       const r=await fetch('/api/admin/ads',{cache:'no-store'});if(!r.ok)throw Error('Unable to read ad settings.');
-      const cfg=await r.json();$('#guestAdsEnabled').checked=cfg.enabled;$('#guestAdsNotice').checked=cfg.guestNotice;
+      const cfg=await r.json();adsToken=cfg.csrf;$('#guestAdsEnabled').checked=cfg.enabled;$('#guestAdsNotice').checked=cfg.guestNotice;
       adWorker=cfg.worker;paintWorker();$('#guestAdRows').replaceChildren();cfg.tags.forEach(addTagRow);
       adField.disabled=false;
     }catch(e){$('#guestAdsStatus').textContent=e.message;adsRead=null;}
@@ -1468,22 +1468,35 @@ async function loadAds(){
 }
 $('#settingsTabAds').onclick=()=>{location.hash='settings/ads';showSettingsSubtab('ads');};
 $('#guestAdAdd').onclick=()=>addTagRow();
-$('#guestWorkerRemove').onclick=()=>{adWorker='';$('#guestAdsWorker').value='';paintWorker();};
+$('#guestWorkerRemove').onclick=()=>{adWorker='';$('#guestAdsWorker').value='';paintWorker(true);$('#guestAdsStatus').textContent='Save to apply removal.';};
 $('#guestAdsWorker').onchange=async event=>{
-  const file=event.target.files[0];if(!file)return;
+  const file=event.target.files[0];if(!file)return;adField.disabled=true;
   try{
     if(file.size>131072)throw Error('Worker exceeds 128 KiB.');
-    adWorker=await file.text();paintWorker();
-  }catch(e){$('#guestAdsStatus').textContent=e.message;}
+    const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+    if(!text.trim())throw Error('Empty worker file.');
+    adWorker=text;paintWorker(true);$('#guestAdsStatus').textContent='Save settings to publish the selected worker.';
+  }catch(e){event.target.value='';$('#guestAdsStatus').textContent=e.message;}finally{adField.disabled=false;}
 };
 $('#guestAdsForm').onsubmit=async event=>{
   event.preventDefault();
-  const tags=Array.from(document.querySelectorAll('[data-ad-row]'),row=>({title:row.querySelector('input').value,code:row.querySelector('textarea').value}));
+  const tags=Array.from(document.querySelectorAll('[data-ad-row]'),row=>({title:row.querySelector('input').value,code:row.querySelector('textarea').value,head:row.querySelector('[data-head]').checked}));
   const config={enabled:$('#guestAdsEnabled').checked,guestNotice:$('#guestAdsNotice').checked,tags,worker:adWorker};
   adField.disabled=true;
   try{
-    const r=await post('/api/admin/ads',config,'PUT');if(!r.ok)throw Error((await r.json()).error||'Save failed.');
-    $('#guestAdsStatus').textContent='Ad settings saved.';
+    const r=await fetch('/api/admin/ads',{method:'PUT',headers:{'Content-Type':'application/json','X-WASP-Ads-Token':adsToken},body:JSON.stringify(config)});if(!r.ok)throw Error((await r.json()).error||'Save failed.');
+    paintWorker();$('#guestAdsWorker').value='';
+    $('#guestAdsStatus').textContent='Ad settings saved. No active worker.';
+    if(config.enabled&&adWorker){
+      $('#guestAdsStatus').textContent='Saved. Checking /sw.js…';
+      let matches=false;
+      try{
+        const check=await fetch('/sw.js',{cache:'no-store'});
+        const bytes=new Uint8Array(await check.arrayBuffer()),expected=new TextEncoder().encode(adWorker);
+        matches=check.ok&&/javascript/i.test(check.headers.get('content-type'))&&bytes.length===expected.length&&bytes.every((v,i)=>v===expected[i]);
+      }catch{}
+      $('#guestAdsStatus').textContent=matches?'Saved. /sw.js matches the upload on '+location.origin+'. '+(window.isSecureContext?'Verify with your provider.':'Use the public HTTPS site for push.'):'Saved, but /sw.js could not be verified. Check the deployed build and proxy cache.';
+    }
   }catch(e){$('#guestAdsStatus').textContent=e.message;}finally{adField.disabled=false;}
 };
 
