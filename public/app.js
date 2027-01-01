@@ -1,5 +1,5 @@
-import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1h';
-import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1h';
+import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1h0';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1h0';
 const startup=bootTrace();
 window.__waspStartupTrace=startup.read;
 let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
@@ -9,7 +9,7 @@ function legacy(reason){
  bootPending=false;
  return load();
 }
-import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1h';
+import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1h0';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -17,25 +17,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1h';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1h';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1h';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1h0';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1h0';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1h0';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1h";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1h0";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1h';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1h';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1h";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1h0';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1h0';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1h0";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -444,7 +444,7 @@ async function refreshDeployedBuildLabel(){
     const response=await fetch('/api/version',{cache:'no-store'});
     if(!response.ok)throw new Error('Build version unavailable');
     const build=await response.json();
-    if(!/^\d+\.\d+\.\d+[a-z]?$/.test(String(build.version||'')))return;
+    if(!/^\d+\.\d+\.\d+(?:[a-z][0-9]*)?$/.test(String(build.version||'')))return;
     const label=`WASP v${build.version}${build.label?' — '+build.label:''}`;
     const node=$('#sidebarRelease');if(!node)return;
     node.setAttribute('aria-label','Current WASP release: '+label);
@@ -1471,6 +1471,7 @@ function renderCollection({a,arg}){
 
 function renderProgressiveServerPlaylists(route){
   if(route.a==='playlists' && (!route.arg||route.arg==='server')){
+    if(!collectionEnabled){void enableFullLibrary('combined-playlists');return true;}
     renderFastServerPlaylistList();return true;
   }
   if(route.a==='playlist' && route.arg){
@@ -4004,7 +4005,11 @@ function playlistGrid(el, recent) {
   if (recent) l = [...l].sort((x, y) => (y.updated_at || y.created_at) - (x.updated_at || x.created_at));
   noView();
   if(recent)renderRecentBatches(el,l,p=>playlistTile(p),"No playlists yet.",{gridClass:"mobile-playlist-grid"});
-  else renderPlaylistPages(el,l,p=>playlistTile(p),"No playlists yet.");
+  else {
+    const combined=[...l,...userPublicPlaylists.filter(p=>!query||p.name.toLowerCase().includes(query))];
+    combined.sort((a,b)=>Number(b.created_at||0)-Number(a.created_at||0)||String(b.id).localeCompare(String(a.id)));
+    renderPlaylistPages(el,combined,p=>playlistTile(p,'',{showOwner:!!p.username}),"No playlists yet.");
+  }
 }
 
 // Most hearted / liked / disliked: artists and playlists
@@ -5203,7 +5208,7 @@ $("#lcancel").addEventListener("click", () => $("#dlg").close());
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lid").value, password: $("#lpw").value }) });
-  if (r.ok) { accountEpoch++;resetDelta();const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
+  if (r.ok) { window.waspGuestAds?.changed(true);accountEpoch++;resetDelta();const me=await r.json(); $("#dlg").close(); $("#lpw").value=""; $("#lerr").textContent=""; await refreshAccount(); if(me.role === "admin")location.href="/admin.html";else {const already=location.hash==="#profile";location.hash="#profile";if(already)render();} } else $("#lerr").textContent = (await r.json()).error;
 });
 
 
@@ -5276,6 +5281,7 @@ async function refreshAccount(){
   try {const r=await fetch("/api/me",{cache:'no-store'});next=r.ok?await r.json():null;}catch{}
   if(ticket!==accountRead||epoch!==accountEpoch)return;
   currentAccount=next;
+  window.waspGuestAds?.session(next);
   accountStateReady=true;
   const nowAuth=Boolean(currentAccount?.authenticated);
   const switched=wasReady&&(priorUser!==currentAccount?.username||beforeAuth!==nowAuth||priorRole!==currentAccount?.role);
@@ -5430,7 +5436,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1h').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1h0').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5660,7 +5666,7 @@ async function logOutWithoutReload(){
   try{
     const response=await fetch('/api/logout',{method:'POST'});
     if(!response.ok)throw Error('Could not log out.');
-    accountEpoch++;resetDelta();
+    window.waspGuestAds?.changed(false);accountEpoch++;resetDelta();
     $('#accountDrop')?.classList.add('hidden');
     await refreshAccount();
     // Replace only the browsing view; audio is a sibling of #list and keeps playing.
@@ -6198,7 +6204,7 @@ $("#registerForm").onsubmit=async e=>{
  // New users may sign in immediately; neither operation reloads #audio.
  const session=await postJSON('/api/login',{id:username,password}).catch(()=>null);
  $("#registerDlg").close();$("#regPw").value='';$("#regPw2").value='';$("#regErr").textContent='';
- if(session?.ok){accountEpoch++;resetDelta();await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
+ if(session?.ok){window.waspGuestAds?.changed(true);accountEpoch++;resetDelta();await refreshAccount();const already=location.hash==='#profile';location.hash='#profile';if(already)render();}
  else{$("#dlg").showModal();$("#lid").value=username;}
 };
 $("#accountMenu").addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)setAccountMenuOpen(true);});

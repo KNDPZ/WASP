@@ -2449,3 +2449,7 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 .pltile .covwrap>.fabcell{z-index:2;pointer-events:none}
 .pltile .covwrap>.fabcell>.fab{pointer-events:auto}
 .pltile:focus-within .fab,.pltile:hover .fab{opacity:1;transform:none}
+
+.wasp-guest-ads{margin:1rem auto;max-width:64rem}
+.wasp-guest-ads iframe{width:100%;height:90px;border:0}
+.wasp-ad-notice{position:fixed;right:1rem;bottom:calc(var(--ph,80px) + 1rem);z-index:24;background:var(--panel,#242424);color:var(--text,#fff);border:1px solid #777;border-radius:12px;padding:.75rem;max-width:min(30rem,92vw);display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}

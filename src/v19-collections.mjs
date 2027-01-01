@@ -78,10 +78,12 @@ async function peerLists(db,sources,id,offset,kind="",term=""){
   AND instr(lower(coalesce(json_extract(e.value,'$.name'),'')),lower(?))>0
   ORDER BY c.peer_id,c.kind,c.shard,CAST(e.key AS INTEGER) LIMIT ? OFFSET ?`,
   JSON.stringify(pairs),kind,kind,id,id,term,id?2:11,id?0:offset);
- return results.map(({origin,kind,body})=>{
+ return results.map(peerCard);
+}
+function peerCard({origin,kind,body}){
    const p=JSON.parse(body);
    if(!/^[-\w]{1,128}$/.test(p.id)||typeof p.name!=='string')throw Error('Malformed peer playlist');
-   return cover({id:origin+'|'+p.id,origin,kind:kind==='users'?'user':'server',name:p.name.slice(0,256),
+   return cover({id:origin+'|'+p.id,origin,created_at:Number(p.created_at)||0,kind:kind==='users'?'user':'server',name:p.name.slice(0,256),
     cover_v:Number(p.cover_v)||0,cover_mode:p.cover_mode==='mosaic'?'mosaic':'custom',
     username:typeof p.username==='string'?p.username.slice(0,100):'',user_id:typeof p.user_id==='string'?p.user_id:'',
     track_count:p.tracks.length,refs:p.tracks.map(x=>{
@@ -90,7 +92,34 @@ async function peerLists(db,sources,id,offset,kind="",term=""){
      const src=/^peer:[a-f0-9]{64}$/.test(x)&&p.track_sources?.[x];
      return src&&canonical(src.origin)&&typeof src.remote_id==='string'&&/^[-\w]{1,100}$/.test(src.remote_id)?src.origin+'|'+src.remote_id:null;
     })});
- });
+
+}
+// Sort the three sources before applying pagination. Resolve covers and counts for just the displayed cards.
+async function serverCards(db,primary,origin,term,offset){
+ const records=await rows(db,`WITH candidates AS (
+   SELECT id,name,created_at,cover_v,NULL AS cover_mode,NULL AS user_id,NULL AS username,'server' AS kind,NULL AS body
+     FROM playlists
+   UNION ALL SELECT p.id,p.name,p.created_at,p.cover_v,p.cover_mode,p.user_id,u.username,'user',NULL
+     FROM user_playlists p LEFT JOIN user_accounts u ON u.id=p.user_id WHERE p.is_public=1
+   UNION ALL SELECT ?||'|'||json_extract(e.value,'$.id'),json_extract(e.value,'$.name'),
+     CAST(coalesce(json_extract(e.value,'$.created_at'),0) AS INTEGER),0,NULL,NULL,NULL,c.kind,e.value
+     FROM peer_catalogue_chunks c JOIN json_each(c.body) e
+     WHERE c.peer_id=? AND c.kind IN ('playlists','users') AND e.type='object'
+     AND json_type(e.value,'$.id')='text' AND json_type(e.value,'$.tracks')='array'
+     AND (c.kind='playlists' OR json_extract(e.value,'$.is_public')=1)
+ ), page AS MATERIALIZED (
+   SELECT * FROM candidates WHERE instr(lower(name),lower(?))>0
+   ORDER BY created_at DESC,id DESC,kind LIMIT 11 OFFSET ?
+ )
+ SELECT p.*,
+   CASE WHEN body IS NULL THEN CASE kind WHEN 'server' THEN
+     (SELECT count(*) FROM playlist_tracks WHERE playlist_id=p.id) ELSE
+     (SELECT count(*) FROM user_playlist_tracks WHERE playlist_id=p.id) END END AS track_count,
+   CASE WHEN body IS NULL THEN CASE kind WHEN 'server' THEN
+     (SELECT json_group_array(track_id) FROM (SELECT track_id FROM playlist_tracks WHERE playlist_id=p.id ORDER BY added_at,rowid LIMIT 9)) ELSE
+     (SELECT json_group_array(track_id) FROM (SELECT track_id FROM user_playlist_tracks WHERE playlist_id=p.id ORDER BY added_at,rowid LIMIT 9)) END END AS preview
+ FROM page p ORDER BY created_at DESC,id DESC,kind`,origin,origin?primary:null,term,offset);
+ return records.map(({body,preview,...p})=>body?peerCard({origin,kind:p.kind,body}):cover({...p,refs:JSON.parse(preview)}));
 }
 export async function collectionResponse(url,db,{policy,session,hive,revision,instant=false}){
  const q=url.searchParams,scope=q.get('scope'),id=q.get('id')||'',offset=Number(q.get('offset')||0);
@@ -130,6 +159,9 @@ export async function collectionResponse(url,db,{policy,session,hive,revision,in
    card.track_count=(await db.prepare('SELECT COUNT(*) AS n FROM '+table+' WHERE playlist_id=?').bind(id).first()).n;
    const chunk=await rows(db,'SELECT track_id FROM '+table+' WHERE playlist_id=? ORDER BY added_at,rowid LIMIT 51 OFFSET ?',id,offset);
    list=[cover({...card,refs:chunk.map(r=>r.track_id)})];
+ }else if(scope==='server'){
+   const origin=[...sources].find(([,pid])=>pid===primary)?.[0]||'';
+   list=await serverCards(db,primary,origin,term,offset);
  }else{
    const user=scope==='users',table=user?'user_playlist_tracks':'playlist_tracks';
    const source=(user?'user_playlists p JOIN user_accounts u ON p.user_id=u.id WHERE p.is_public=1':'playlists p WHERE 1')+

@@ -102,6 +102,14 @@ export async function socialApi(req,env,url,auth){
       ON CONFLICT(user_id) DO UPDATE SET avatar_v=excluded.avatar_v,updated_at=excluded.updated_at`).bind(auth.user_id,v,v).run();
     return reply({ok:true,avatar_url:`/social/avatar/${encodeURIComponent(auth.user_id)}?v=${v}`});
   }
+  if(path==='/api/social/contributors' && m==='GET'){
+    const result=await DB.prepare(`SELECT u.id,u.username,CASE WHEN p.show_avatar=0 THEN 0 ELSE p.avatar_v END AS avatar_v,count(*) AS public_playlists
+      FROM user_playlists l JOIN user_accounts u ON u.id=l.user_id
+      LEFT JOIN user_social_profiles p ON p.user_id=u.id WHERE l.is_public=1
+      GROUP BY u.id ORDER BY public_playlists DESC,u.username COLLATE NOCASE,u.id LIMIT 30`).all();
+    return reply({users:result.results.map(r=>({id:r.id,username:r.username,
+      avatar_url:avatarUrl(r),public_playlists:r.public_playlists}))});
+  }
   if(path==='/api/social/users' && m==='GET'){
     const q=(searchParams.get('query')||'').trim().slice(0,48);
     if(q.length<2)return reply({users:[]});
@@ -111,7 +119,7 @@ export async function socialApi(req,env,url,auth){
     const result=await DB.prepare(`SELECT u.id,u.username,p.bio,p.avatar_v,p.show_bio
       FROM user_accounts u LEFT JOIN user_social_profiles p ON p.user_id=u.id
       WHERE u.username LIKE ? ESCAPE '\\' COLLATE NOCASE
-      ORDER BY u.username COLLATE NOCASE LIMIT 25`).bind(pattern).all();
+      ORDER BY (u.username = ? COLLATE NOCASE) DESC,u.username COLLATE NOCASE LIMIT 25`).bind(pattern,q).all();
     return reply({users:(result.results||[]).map(r=>({id:r.id,username:r.username,
       bio:r.show_bio===0?'':r.bio||'',avatar_url:avatarUrl(r)}))});
   }

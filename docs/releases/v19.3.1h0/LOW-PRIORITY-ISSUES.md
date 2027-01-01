@@ -1,0 +1,5 @@
+# v19.3.1h0 issues and provider compatibility
+
+Live ad network acceptance remains open. Provider tag formats differ. WASP executes tags in a guest frame and imports uploaded worker code through its root adapter. A format that requires direct top-document execution or a byte-identical uploaded file at /sw.js may require h1 work. Only install trusted scripts. Active ad blockers and denied notification permission can prevent delivery. Verify current sign-in state, real SDK behavior and provider reporting on HTTPS. If an older raw provider worker or tag is deployed, replace it and verify cleanup during rollout. The in-page registration notice uses no browser notification permission.
+
+For public playlists, verify creator links for legacy imported records lacking a user ID and remote origins, chronological ties, private/public changes, cover hover and touch. For v19.3.1i resume the confirmed Radio full-catalogue fallback, the observed full-playlist request and remaining compatibility paths. The v19.3.1h issue ledger covers artwork 404s, peer loss, rendering, performance and rollback.

@@ -81,7 +81,7 @@ function showPane() {
   if (k === 'artistbio') void loadBioSettings();
   if (k === 'merge') void loadMergeManager();
   if (k === 'collection') void showCollectionTab(route.split('/')[1]==='music-folders'?'music-folders':'songs');
-  if (k === "settings") showSettingsSubtab(['release-updates','rss'].includes(route.split('/')[1]) ? route.split('/')[1] : 'general');
+  if (k === "settings") showSettingsSubtab(['release-updates','rss','ads'].includes(route.split('/')[1]) ? route.split('/')[1] : 'general');
   if (k === 'add') showAddSubtab(route.split('/')[1]==='recreate'?'recreate':'upload');
   if (k === 'playlists') showPlaylistSubtab(route.split('/')[1]==='recreate'?'recreate':'server');
   if (k === 'danger') showDangerTab(route.split('/')[1]==='clean'?'clean':'delists');
@@ -336,6 +336,7 @@ async function show() {
   $("#panel").classList.toggle("hidden", !admin);
   if (admin) {
     const me=await(await fetch("/api/me",{cache:"no-store"})).json();
+    window.waspGuestAds?.session(me);
     $("#adminAccountName").textContent=me.username||"admin";
     $("#adminNewName").value=me.username||"admin";
     showPane(); refresh(); loadPlaylists(); loadRequests(); loadSite(); loadNetwork(); syncMode();
@@ -369,10 +370,10 @@ document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener(
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await post("/api/login", { id: $("#id").value, password: $("#pw").value });
-  if (r.ok) { $("#pw").value = ""; $("#loginMsg").textContent = ""; show(); }
+  if (r.ok) { window.waspGuestAds?.changed(true);$("#pw").value = ""; $("#loginMsg").textContent = ""; show(); }
   else $("#loginMsg").textContent = (await r.json()).error;
 });
-$("#logout").addEventListener("click", async () => { await post("/api/logout", {}); show(); });
+$("#logout").addEventListener("click", async () => { await post("/api/logout", {});try{localStorage.setItem("wasp:guest-ads:session",String(Date.now()));}catch{} show(); });
 
 // ---------- music collection (30 per page, newest first) ----------
 const PAGE = 30;
@@ -1431,12 +1432,70 @@ function paintReleaseRepository(channel){
   $('#releaseRepoLink').href=url;
   $('#releaseRepoLink').textContent=url.slice('https://github.com/'.length);
 }
+let adWorker='', adsRead=null;
+const adField=$('#guestAdsForm fieldset');
+function paintWorker(){
+  $('#guestWorkerState').textContent=adWorker?'Provider sw.js added':'No provider sw.js added';
+}
+function addTagRow(tag={title:'',code:''}){
+  const row=document.createElement('div');
+  row.className='card';row.dataset.adRow='';
+  row.innerHTML='<label>Title / type <input maxlength="100" required></label><label>Provider tag <textarea rows="4" maxlength="32768" required></textarea></label><label>Import script or tag <input type="file" accept=".js,.html,.txt"></label><button type="button" class="btn ghost">Remove ad</button>';
+  const title=row.querySelector('input'),code=row.querySelector('textarea'),upload=row.querySelector('[type=file]');
+  title.value=tag.title;code.value=tag.code;
+  upload.onchange=async()=>{
+    const f=upload.files[0];if(!f)return;
+    try{
+      if(f.size>32768)throw Error('File exceeds 32 KiB.');
+      const source=await f.text();
+      code.value=/^\s*<script\b/i.test(source)?source:'<script>'+source.replace(/<\/script/gi,'<\\/script')+'</script>';
+      if(!title.value)title.value=f.name;
+    }catch(e){$('#guestAdsStatus').textContent=e.message;}
+  };
+  row.querySelector('button').onclick=()=>row.remove();
+  $('#guestAdRows').append(row);
+}
+async function loadAds(){
+  if(adsRead)return adsRead;
+  adsRead=(async()=>{
+    try{
+      const r=await fetch('/api/admin/ads',{cache:'no-store'});if(!r.ok)throw Error('Unable to read ad settings.');
+      const cfg=await r.json();$('#guestAdsEnabled').checked=cfg.enabled;$('#guestAdsNotice').checked=cfg.guestNotice;
+      adWorker=cfg.worker;paintWorker();$('#guestAdRows').replaceChildren();cfg.tags.forEach(addTagRow);
+      adField.disabled=false;
+    }catch(e){$('#guestAdsStatus').textContent=e.message;adsRead=null;}
+  })();return adsRead;
+}
+$('#settingsTabAds').onclick=()=>{location.hash='settings/ads';showSettingsSubtab('ads');};
+$('#guestAdAdd').onclick=()=>addTagRow();
+$('#guestWorkerRemove').onclick=()=>{adWorker='';$('#guestAdsWorker').value='';paintWorker();};
+$('#guestAdsWorker').onchange=async event=>{
+  const file=event.target.files[0];if(!file)return;
+  try{
+    if(file.size>131072)throw Error('Worker exceeds 128 KiB.');
+    adWorker=await file.text();paintWorker();
+  }catch(e){$('#guestAdsStatus').textContent=e.message;}
+};
+$('#guestAdsForm').onsubmit=async event=>{
+  event.preventDefault();
+  const tags=Array.from(document.querySelectorAll('[data-ad-row]'),row=>({title:row.querySelector('input').value,code:row.querySelector('textarea').value}));
+  const config={enabled:$('#guestAdsEnabled').checked,guestNotice:$('#guestAdsNotice').checked,tags,worker:adWorker};
+  adField.disabled=true;
+  try{
+    const r=await post('/api/admin/ads',config,'PUT');if(!r.ok)throw Error((await r.json()).error||'Save failed.');
+    $('#guestAdsStatus').textContent='Ad settings saved.';
+  }catch(e){$('#guestAdsStatus').textContent=e.message;}finally{adField.disabled=false;}
+};
+
 function showSettingsSubtab(which='general'){
-  const updates=which==='release-updates',rss=which==='rss';
-  $('#settingsGeneralPanel').classList.toggle('hidden',updates||rss);
+  const updates=which==='release-updates',rss=which==='rss',ads=which==='ads';
+  $('#settingsAdsPanel').classList.toggle('hidden',!ads);
+  $('#settingsTabAds').setAttribute('aria-selected',String(ads));
+  if(ads)void loadAds();
+  $('#settingsGeneralPanel').classList.toggle('hidden',updates||rss||ads);
   $('#settingsUpdatesPanel').classList.toggle('hidden',!updates);
   $('#settingsRSSPanel').classList.toggle('hidden',!rss);
-  $('#settingsTabGeneral').setAttribute('aria-selected',String(!updates&&!rss));
+  $('#settingsTabGeneral').setAttribute('aria-selected',String(!updates&&!rss&&!ads));
   $('#settingsTabUpdates').setAttribute('aria-selected',String(updates));
   $('#settingsTabRSS').setAttribute('aria-selected',String(rss));
   if(updates && (!lastReleaseCheck || selectedReleaseChannel()===savedReleaseChannel))void checkReleases();

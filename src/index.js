@@ -1,3 +1,4 @@
+import {adminAds, guestAds} from './guest-ads.mjs';
 import {libraryResponse} from './v19-library.mjs';
 import {peerHealth,registrationGuard,healthWrite,retryablePublication} from './v19-peer-recovery.mjs';
 import {richResponse} from './v19-rich.mjs';
@@ -46,8 +47,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1h";
-const BUILD_LABEL = "On-Demand Library";
+const BUILD_VERSION = "19.3.1h0";
+const BUILD_LABEL = "Guest Ads and Public Playlists";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -563,7 +564,7 @@ async function duplicateSurvivorId(DB,id){
 
 // ---------- site settings (name, browser tab, icon, front-page ad) ----------
 async function siteSettings(DB) {
-  const rows = (await DB.prepare("SELECT key, value FROM settings").all()).results;
+  const rows = (await DB.prepare("SELECT key, value FROM settings WHERE key != 'website_guest_ads_h0'").all()).results;
   const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   return {
     name: s.site_name || "WASP", title: s.tab_title || "", favicon: Number(s.favicon_v) || 0,
@@ -3770,6 +3771,7 @@ async function api(req, env, url, ctx) {
     if (s) await DB.prepare("DELETE FROM sessions WHERE token = ?").bind(s).run();
     return json({ ok: true }, 200, { "set-cookie": cookie("", 0, new URL(req.url).protocol === "https:") });
   }
+  if(path.startsWith('/api/ads/'))return guestAds(req,DB,await sessionInfo(req,env));
   if (path === "/api/me") {
     const info = await sessionInfo(req, env);
     if (!info) return json({ authenticated: false, admin: false });
@@ -4177,6 +4179,7 @@ async function api(req, env, url, ctx) {
   // ---------- admin only ----------
   const sid = auth?.token;
   if (!sid || auth.role !== "admin") return json({ error: "Admin access required." }, 403);
+  if(path==='/api/admin/ads')return adminAds(req,DB);
   if(path==='/api/admin/rss')return rssAdminApi(req,DB,m);
   // Authenticated publisher refresh bypasses the feed TTL, with a brief cooldown
   // to keep expensive fetches bounded. The selected URL must already be saved.

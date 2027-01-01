@@ -10,7 +10,7 @@ test('only full catalogue receives 240-second ceiling', () => {
   assert.match(js, /setTimeout\(\(\) => ctrl\.abort\(\), timeoutMs\)/);
 });
 test('release label and browser version are synchronized', () => {
-  assert.match(pkg.waspVersion, /^\d+\.\d+\.\d+[a-z]?$/);
+  assert.match(pkg.waspVersion, /^\d+\.\d+\.\d+(?:[a-z][0-9]*)?$/);
   assert.equal(pkg.version, pkg.waspVersion);
   assert.ok(html.includes('WASP v'+pkg.waspVersion));
   assert.ok(html.includes('app.js?v='+pkg.waspVersion));

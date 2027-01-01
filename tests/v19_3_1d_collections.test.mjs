@@ -66,7 +66,7 @@ test('public listing, custom cover and owner-only detail',async()=>{
 });
 test('whole playlist actions assemble 50+50+3 tracks and preserve order',async()=>{
  const f=setup(),progress=[];
- assert.equal((await f.read('scope=server')).items[0].preview.length,9);
+ assert.equal((await f.read('scope=server')).items.find(p=>p.id==='list').preview.length,9);
  const result=await collectPlaylist('detail','list',()=>true,n=>progress.push(n),f.read);
  assert.deepEqual(progress,[50,100,103]);
  assert.deepEqual(result.items.map(t=>t.id),Array.from({length:103},(_,i)=>'s'+(i+1)));
@@ -110,7 +110,7 @@ test('eligible HIVE playlists, owner-scoped references, primary placement and he
  assert.equal((await f.read('scope=resolve&ref='+ref)).items[0].id,ref);
  f.db.exec("INSERT INTO settings VALUES('primary_peer_id','p')");
  assert.equal((await f.read('scope=peer')).items.length,0);
- assert.equal((await f.read('scope=server')).items.length,2);
+ assert.deepEqual(new Set((await f.read('scope=server')).items.map(p=>p.id)),new Set(['list','pub',card.id]));
  f.db.exec("UPDATE peers SET last_error='timeout'");
  assert.equal((await f.request(detail)).status,404);
 });

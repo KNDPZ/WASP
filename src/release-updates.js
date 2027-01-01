@@ -10,16 +10,16 @@ const memory=new Map();
 const validSha=s=>/^[a-f\d]{40}$/i.test(String(s||''))?String(s).toLowerCase():'';
 const strip=v=>String(v||'').trim().replace(/^v/i,'');
 export function compareVersions(a,b){
-  const read=s=>{const m=/^(\d+)\.(\d+)\.(\d+)([a-z]?)(?:[.\-+].*)?$/i.exec(strip(s));return m?[+m[1],+m[2],+m[3],m[4].toLowerCase().charCodeAt(0)||0]:null};
+  const read=s=>{const m=/^(\d+)\.(\d+)\.(\d+)([a-z]?)([0-9]*)(?:[.\-+].*)?$/i.exec(strip(s));return m?[+m[1],+m[2],+m[3],m[4].toLowerCase().charCodeAt(0)||0,m[5]===''?-1:Number(m[5])]:null};
   const x=read(a),y=read(b);if(!x||!y)return null;
-  for(let i=0;i<4;i++)if(x[i]!==y[i])return x[i]>y[i]?1:-1;
+  for(let i=0;i<5;i++)if(x[i]!==y[i])return x[i]>y[i]?1:-1;
   return 0;
 }
 const short=s=>String(s||'').slice(0,400);
 function parseRelease(item,channel,base){
   if(!item || typeof item.tag_name!=='string' || item.draft || (channel==='stable' && item.prerelease))return null;
   const tag=item.tag_name.slice(0,70);
-  if(!/^v?\d+\.\d+\.\d+[a-z]?(?:[.\-+][a-z\d.\-]+)?$/i.test(tag))return null;
+  if(!/^v?\d+\.\d+\.\d+(?:[a-z][0-9]*)?(?:[.\-+][a-z\d.\-]+)?$/i.test(tag))return null;
   return {tag,name:short(item.name||tag),body:String(item.body||'').slice(0,1600),published_at:item.published_at||null,
     prerelease:!!item.prerelease,url:`${base}/releases/tag/${encodeURIComponent(tag)}`};
 }

@@ -7,7 +7,7 @@ const root=process.cwd();
 const metadata=JSON.parse(readFileSync(resolve(root,'package.json'),'utf8'));
 const version=String(metadata.waspVersion||metadata.version||'');
 const label=String(metadata.waspReleaseLabel||'');
-if(!/^\d+\.\d+\.\d+[a-z]?$/.test(version)||!label||/['"<>\r\n]/.test(label)){
+if(!/^\d+\.\d+\.\d+(?:[a-z][0-9]*)?$/.test(version)||!label||/['"<>\r\n]/.test(label)){
  throw Error('Invalid package.json version / waspReleaseLabel; build stopped');
 }
 
@@ -28,11 +28,11 @@ update('src/index.js',(before)=>{
 });
 
 update('src/v19-performance.js',(before)=>{
- const pattern=/release: '[0-9]+\.[0-9]+\.[0-9]+[a-z]?'/;
+ const pattern=/release: '[0-9]+\.[0-9]+\.[0-9]+(?:[a-z][0-9]*)?'/;
  return pattern.test(before)?before.replace(pattern,`release: '${version}'`):null;
 });
 update('src/v19-activation.js',(before)=>{
- const pattern=/release:'[0-9]+\.[0-9]+\.[0-9]+[a-z]?'/;
+ const pattern=/release:'[0-9]+\.[0-9]+\.[0-9]+(?:[a-z][0-9]*)?'/;
  return pattern.test(before)?before.replace(pattern,`release:'${version}'`):null;
 });
 
@@ -49,7 +49,7 @@ update('public/index.html',(before)=>{
  const first=before.slice(0,start);
  const section=before.slice(start,stop);
  const last=before.slice(stop);
- const release=/WASP v\d+\.\d+\.\d+[a-z]?(?:\s*[·—-]\s*[^<"\r\n]*)?/g;
+ const release=/WASP v\d+\.\d+\.\d+(?:[a-z][0-9]*)?(?:\s*[·—-]\s*[^<"\r\n]*)?/g;
  if(!release.test(section))return null;
  const updated=section.replace(release,'WASP v'+version+' — '+label);
  return bumpAssetVersion(first+updated+last);
@@ -65,7 +65,7 @@ update('public/telemetry.html',(before)=>bumpAssetVersion(before));
 update('public/app.js',(before)=>{
  // Keep the browser version validator compatible with letter-suffixed hotfixes.
  const old="if(!/^\\d+\\.\\d+\\.\\d+$/.test(String(build.version||'')))return;";
- const replacement="if(!/^\\d+\\.\\d+\\.\\d+[a-z]?$/.test(String(build.version||'')))return;";
+ const replacement="if(!/^\\d+\\.\\d+\\.\\d+(?:[a-z][0-9]*)?$/.test(String(build.version||'')))return;";
  let after=before.includes(old)?before.replace(old,replacement):before;
  // The artist merge and sort browser modules are imported with explicit URLs.
  // Bump all of them so no stale cached script survives an upgrade.

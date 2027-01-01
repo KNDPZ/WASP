@@ -35,3 +35,12 @@ These patch labels are planning targets inside the current milestone. Each candi
 ## Release safety discipline
 
 Each release includes source implementation status, regression evidence including the 34 inherited test failures, off-by-default switches, live checks (always marked pending until user reports them), current-volume backup/rollback plan and roadmap progress. Never mark source tests as production-verified. Existing Docker mount sources, login/playback, private playlists, delists, HIVE IDs, BioScrapper/PollenForager metadata and the default home slides must not be silently removed.
+
+## 2027-01-01 update
+
+| Release | Status | Evidence and next step |
+| --- | --- | --- |
+| 19.3.1h | Operator verified | On-demand library passed locally and through the bridge. Incognito Home ready at 2.714 seconds, 29.07 KB API and zero full tracks. Personal playlist reached 70 queued tracks and playback. Radio later triggered compatibility loading. |
+| 19.3.1h0 | Staging candidate | Guest advertising, contributor ranking and chronological public playlists. Confirm real provider behavior, login suppression and browsing after deployment. |
+| 19.3.1h1 | Reserved | Use only if h0 needs follow-up work. |
+| 19.3.1i | Next after h0 acceptance | Resume remaining full-catalogue dependencies, beginning with Radio. |
