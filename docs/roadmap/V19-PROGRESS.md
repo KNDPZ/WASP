@@ -1,6 +1,6 @@
-# WASP v19 — Roadmap and activation tracker (2026-12-30)
+# WASP v19 — Roadmap and activation tracker (2026-12-31)
 
-The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1g/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
+The v19 original roadmap remains in order. Noncritical issues are logged in `docs/releases/v19.3.1h/LOW-PRIORITY-ISSUES.md`, not treated as permission to change milestones.
 
 | Milestone | Scope | Evidence / status |
 | --- | --- | --- |
@@ -28,7 +28,8 @@ These patch labels are planning targets inside the current milestone. Each candi
 | v19.3.1d · Collections and profile patch 1 | Server, user and eligible HIVE playlists, paged actions, profile navigation | Operator confirmed both origins and the updated bundle. Browser trace showed Home ready at 2.973 s, two bounded profile visits, four collection requests, 70 queued, zero full track or playlist requests, no fallback. Peer scope later returned with two indexed peers on v19.3.1e. Private access, recovery and soak remain open. |
 | **v19.3.1e · Artist and album details** | Scoped artist, discography and album data, approved alias grouping, multi-artist releases, existing gallery and metadata UI | Operator confirmed local and bridge artist and album API checks with two indexed peers. Browser artist view used five pages with no full downloads or fallback. Real album playback, gallery parity and repeated 404s remain open. |
 | v19.3.1f · Peer access and recovery | Health versus connected state, cooldowns, revoke and restore, stale index invalidation, playback recovery. | Operator verified local and bridge activation, 3 registered, 2 healthy and indexed, 1 unavailable, 25 results. Rich, collections and delivery passed. Live revoke and restore, actual source switching and sustained CPU remain open. |
-| v19.3.1g · Hardening | Delist visibility, cross-account cache isolation, residual full downloads, repeated retries, storage growth, version consistency, deployment CI and rollback. | Current staging candidate. Local tests passed against baseline. Verify live account changes, background controls, backup and rollback. See docs/releases/v19.3.1g. |
+| v19.3.1g · Hardening | Delist visibility, cross-account cache isolation, residual full downloads, repeated retries, storage growth, version consistency, deployment CI and rollback. | Operator verified local and bridge checks with one indexed peer. Peer scope was empty. Warm Home 1.649 s. Rollback image tagged. Backup and restore unverified. See docs/releases/v19.3.1g. |
+| **v19.3.1h · On-Demand Library** | Home without the manual catalogue prompt, local and HIVE browsing, playlist playback by page, diagnostics retained. | Staging candidate only. Verify cold private and peer playback, accessibility of the entire visible catalogue, failure handling and long queues before closing 19.3. |
 | M4 acceptance | Compare matched cold and returning sessions on local and bridge, desktop and mobile. Measure first paint, Home ready, requests, transfer and playback. | Record sample sizes, p50/p95, errors, 1 h / 24 h / 7 day storage trend, final smoke and rollback. Decide readiness before opening the new feature backlog. |
 
 ## Release safety discipline

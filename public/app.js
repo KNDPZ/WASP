@@ -1,5 +1,5 @@
-import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1g';
-import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1g';
+import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1h';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1h';
 const startup=bootTrace();
 window.__waspStartupTrace=startup.read;
 let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
@@ -9,7 +9,7 @@ function legacy(reason){
  bootPending=false;
  return load();
 }
-import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1g';
+import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1h';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -17,25 +17,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1g';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1g';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1g';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1h';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1h';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1h';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1g";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1h";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1g';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1g';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1g";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1h';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1h';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1h";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -543,6 +543,7 @@ let fastHomeActive=false, fastLegacyRequested=false, fastHomeData=null;
 let fastBrowseAllowed=false, fastGroupsAllowed=false, fastDetailsAllowed=false, fastPlaylistListState=null, fastPlaylistDetailState=null;
 let fastLocalDetailState=null,fastRecentSongsState=null;
 let fastLocalGroupStates={artists:null,albums:null};
+let instantLibrary=false;
 let fastHiveAllowed=false,fastHivePeerCount=0;
 let fastSearchRows=[],fastSearchCursor=null,fastSearchTerm='',fastSearchBusy=false,fastSearchError='',fastSearchToken=0,fastSearchAbort=null;
 let recentRefreshBusy = false;
@@ -841,7 +842,8 @@ async function bootStart(){
       capabilities?.resources?.progressiveDetails===true&&fastGroupsAllowed);
     collectionEnabled=fastBrowseAllowed&&status.features.collections?.enabled===true&&capabilities.resources.collections===true&&new URLSearchParams(location.search).get('wasp_collections')!=='0';
     richEnabled=fastDetailsAllowed&&status.features.richDetails?.enabled===true&&capabilities.resources.richDetails===true&&new URLSearchParams(location.search).get('wasp_rich')!=='0';
-    const fastDirectRoute=richEnabled&&entryRoute.a==='artist'&&entryRoute.arg.endsWith('/discography')||collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
+    if(status.features.instantLibrary?.enabled)instantLibrary=fastHiveAllowed&&collectionEnabled&&richEnabled&&fastGroupsAllowed&&new URLSearchParams(location.search).get('wasp_instant')!=='0';
+    const fastDirectRoute=status.features.instantLibrary?.enabled&&instantLibrary&&entryRoute.a==='recent'&&entryRoute.arg==='hive'||richEnabled&&entryRoute.a==='artist'&&entryRoute.arg.endsWith('/discography')||collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
       entryRoute.a==='playlist'||entryRoute.a==='artists'&&!entryRoute.arg||
       entryRoute.a==='recent'&&entryRoute.arg==='albums'||
       fastDetailsAllowed&&(entryRoute.a==='artist'&&!entryRoute.arg.endsWith('/discography')||
@@ -923,6 +925,7 @@ async function enableFullLibrary(reason='explicit-full-view'){
   return success;
 }
 async function playFullServerPlaylistFromPreview(id){
+  if(instantLibrary&&fastHomeActive)return playOnDemand('detail',id);
   // Preserve the existing all-tracks playlist queue semantics. A preview must
   // never start a truncated first-50 queue as though it were the full playlist.
   const ok=fastHomeActive?await enableFullLibrary('play-whole-playlist'):true;
@@ -942,27 +945,41 @@ function renderProgressiveLocalGroups(route){
   if(route.a==='recent'&&route.arg==='albums'){renderFastLocalGroups('albums');return true;}
   return false;
 }
+// A visible button remains available for keyboard users and browsers without observation.
+let pageObserver=null;
+function followPage(button){
+ pageObserver?.disconnect();
+ if(!button||!instantLibrary||!window.IntersectionObserver)return;
+ pageObserver=new IntersectionObserver(([entry],observer)=>{
+  if(entry.isIntersecting&&button.isConnected){observer.disconnect();button.click();}
+ },{rootMargin:'140px'});
+ pageObserver.observe(button);
+}
 function renderFastLocalGroups(kind){
   const artists=kind==='artists';
   renderNav(artists?'artists':'recent');
   renderSub(artists?'artists':'recent',artists?null:'albums');
   noView();
   const el=$('#list');
-  if(!fastLocalGroupStates[kind])fastLocalGroupStates[kind]={items:[],cursor:null,hasMore:true,loading:false,initialized:false,error:''};
+  const signature=instantLibrary?JSON.stringify([query,accountEpoch,localDelists]):'';
+  if(fastLocalGroupStates[kind]?.signature!==signature)fastLocalGroupStates[kind]=null;
+  if(!fastLocalGroupStates[kind])fastLocalGroupStates[kind]={signature,items:[],cursor:null,hasMore:true,loading:false,initialized:false,error:''};
   const state=fastLocalGroupStates[kind];
   const visible=state.items.filter(item=>!query||String(artists?item.name:item.album).toLowerCase().includes(query.toLowerCase()));
   const card=item=>artists
-    ?`<a class="tile" href="#artist/${enc(item.name)}">${art(artistArt(item.name),item.name)}<b>${esc(item.name)}</b><span class="muted">${item.track_count===null?'Local artist':plural(Number(item.track_count)||0,'song')}</span></a>`
+    ?`<a class="tile" href="#artist/${enc(item.name)}">${art(artistArt(item.name),item.name)}<b>${esc(item.name)}</b><span class="muted">${item.track_count===null?(instantLibrary?'Artist':'Local artist'):plural(Number(item.track_count)||0,'song')}</span></a>`
     :`<a class="tile sq" href="#album/${enc(item.artist)}/${enc(item.album)}">${art(albumArt({artist:item.artist,artists:[item.artist],album:item.album}),item.album)}<b>${esc(item.album)}</b><span class="muted">${esc(item.artist)}</span></a>`;
-  el.innerHTML=`<div class="fast-home-status"><span>Progressive ${artists?'Artists':'Albums'} · Local catalogue · A–Z</span><button class="btn ghost" type="button" data-v19-full>Browse complete HIVE library</button></div>
+  el.innerHTML=(instantLibrary?`<h2>${artists?'Artists':'Albums'} · Local &amp; HIVE</h2>`:`<div class="fast-home-status"><span>Progressive ${artists?'Artists':'Albums'} · Local catalogue · A–Z</span><button class="btn ghost" type="button" data-v19-full>Browse complete HIVE library</button></div>
     <p class="muted">Local ${artists?'artists':'albums'} in alphabetical pages of 25. Artist and album detail pages still load the complete catalogue to preserve existing features.${query?' Search filters only the pages already loaded.':''}</p>
+`)+`
     <div class="grid ${artists?'artist-progressive-grid':'s browse-page-grid'}">${visible.map(card).join('')}</div>
-    ${state.loading&&!state.items.length?'<p class="muted" role="status">Loading local catalogue groups…</p>':''}
+    ${state.loading&&!state.items.length?'<p class="muted" role="status">Loading groups…</p>':''}
     ${state.error?`<p class="muted" role="alert">${esc(state.error)}</p>`:''}
     ${state.hasMore&&!state.loading?`<div class="artist-more-holder"><button type="button" class="btn" data-v19-group-next>Load more ${kind}</button></div>`:''}
-    ${!visible.length&&state.initialized&&!state.hasMore?empty('No matching local '+kind+'.'):''}`;
+    ${!visible.length&&state.initialized&&!state.hasMore?empty('No matching '+kind+'.'):''}`;
   el.querySelector('[data-v19-full]')?.addEventListener('click',()=>void enableFullLibrary());
   el.querySelector('[data-v19-group-next]')?.addEventListener('click',()=>void fetchFastLocalGroups(kind));
+  if(state.initialized&&!state.error)followPage(el.querySelector('[data-v19-group-next]'));
   if(!state.initialized&&!state.loading&&!state.error&&!fastLegacyRequested)void fetchFastLocalGroups(kind);
 }
 async function fetchFastLocalGroups(kind){
@@ -972,7 +989,8 @@ async function fetchFastLocalGroups(kind){
   try{
     const params=new URLSearchParams({limit:'25'});
     if(state.cursor)params.set('cursor',state.cursor);
-    const data=await fastJSON('/api/v19/'+kind+'?'+params.toString(),{timeout:9000});
+    if(instantLibrary){params.delete('limit');params.set('kind',kind);if(query)params.set('q',query);}
+    const data=await fastJSON('/api/v19/'+(instantLibrary?'library':kind)+'?'+params.toString(),{timeout:9000});
     if(!Array.isArray(data?.items)||typeof data.hasMore!=='boolean'||(data.hasMore&&!data.nextCursor))
       throw new Error('Invalid group response');
     const seen=new Set(state.items.map(x=>x.id));
@@ -983,7 +1001,8 @@ async function fetchFastLocalGroups(kind){
       seen.add(item.id);state.items.push(item);
     }
     state.cursor=data.nextCursor||null;state.hasMore=data.hasMore;state.initialized=true;
-  }catch(error){state.error='Local '+kind+' unavailable. Retry or use the complete HIVE library.';}
+  }catch(error){if(instantLibrary&&error.status===409){if(state.cursor)fastLocalGroupStates[kind]=null;else void enableFullLibrary('group-recovery');}
+    else state.error='Unable to load '+kind+'. Retry.';}
   finally{
     state.loading=false;
     const route=parse();
@@ -1040,10 +1059,23 @@ async function loadRichRoute(s,el){
    }
    offset=data.next;
    if(offset>=5000)throw Error('Use the full view for this large selection.');
+   if(instantLibrary&&offset===100&&rows.length){
+    const first=rows.filter(t=>!t.origin&&[t.artist,...t.artists].some(a=>routeNorm(a)===routeNorm(s.artist)));
+    if(first.length){
+     saveCollectionRows(first);
+     view={ids:first.map(t=>t.id),label:s.artist,pl:null};
+     el.insertAdjacentHTML('beforeend','<section>'+songTiles(first)+'</section>');
+    }
+   }
    if(offset)el.querySelector('[role=status]').textContent='Loading '+(s.album||s.artist)+' · '+rows.length+' tracks…';
   }while(offset!==null);
   if(!rows.length)throw Error('No visible tracks in the current index.');
-  await registerCollectionSources(rows);
+  if(instantLibrary){
+   const live=await availableRows(rows);
+   if(!currentRich(s))return;
+   if(!live.length)throw Error('No reachable tracks.');
+   rows.splice(0,rows.length,...live);
+  }else await registerCollectionSources(rows);
   if(!currentRich(s))return;
   appliedArtistMerges=groups;artistMergeIndex=artistMergeLookup(groups);invalidateArtistIndex();
   const selected=[],recordings=new Map();
@@ -1067,11 +1099,11 @@ async function loadRichRoute(s,el){
   startup.add('detail',s.album?'rich-album':'rich-artist');
   const bar=document.createElement('div');bar.className='fast-home-status';
   bar.innerHTML='<span>Indexed peers · '+Number(peerCount)+'</span><button class="btn ghost" data-v19-full>Open complete library</button>';
-  el.prepend(bar);
+  if(!instantLibrary)el.prepend(bar);
   if(!view.ids.length)throw Error('No matching visible release or artist. Try the local preview.');
   if(!s.album){
    const feature=el.querySelector('.artist-featured');
-   if(feature)feature.innerHTML='<h2>Featuring '+esc(master)+'</h2><button class="btn ghost" data-v19-full>Find playlists in the complete library</button>';
+   if(feature)feature.innerHTML='<h2>Featuring '+esc(master)+'</h2><button class="btn ghost" data-v19-full>'+(instantLibrary?'Show all featured playlists':'Find playlists in the complete library')+'</button>';
   }
   for(const image of el.querySelectorAll('.artist-hero-photo,.hero img')){
    image.addEventListener('error',()=>{image.src='/wasp-icon.png';},{once:true});
@@ -1081,13 +1113,67 @@ async function loadRichRoute(s,el){
   if(!currentRich(s))return;
   s.items=null;s.index=null;noView();
   startup.add('detail','rich-unavailable');
+  if(instantLibrary)return void enableFullLibrary('detail-recovery');
   el.innerHTML='<p role="alert">'+esc(error.message)+'</p><button class="btn" data-rich-retry>Retry</button> <button class="btn ghost" data-rich-preview>Local preview</button> <button class="btn ghost" data-v19-full>Open complete library</button>';
   el.querySelector('[data-rich-retry]').onclick=()=>{richState=null;render();};
   el.querySelector('[data-rich-preview]').onclick=()=>{richState=null;renderFastLocalDetail(s.album?'album-tracks':'artist-tracks',s.artist,s.album||'');};
  }
 }
 
+// One bounded server read per page. Discard responses after a navigation or account change.
+async function showHive(host,row,tile){
+ const epoch=accountEpoch,policy=JSON.stringify(localDelists),shelf=!!row;
+ const active=()=>host.isConnected&&fastHomeActive&&!fastLegacyRequested&&epoch===accountEpoch&&policy===JSON.stringify(localDelists);
+ const rows=[];
+ let cursor='',loading=false;
+ const next=async()=>{
+  if(!active()||loading)return;
+  loading=true;
+  host.querySelector('[data-next]')?.remove();
+  host.insertAdjacentHTML('beforeend','<p role="status" data-next>Loading HIVE songs…</p>');
+  try{
+   const params=new URLSearchParams({kind:'hive'});
+   if(cursor)params.set('cursor',cursor);
+   if(!shelf&&query)params.set('q',query);
+   const page=await fastJSON('/api/v19/library?'+params,{timeout:9000});
+   if(!active())return;
+   const items=normalizeFastTracks(page.items).filter(t=>!delistHidden(t)).slice(0,shelf?12:25);
+   const live=await availableRows(items);
+   if(!active())return;
+   items.splice(0,items.length,...live);
+   saveCollectionRows(items);rows.push(...items);
+   cursor=page.nextCursor;
+   if(shelf){
+    host.innerHTML=row('HIVE songs',items.map(tile).join('')+moreTile('#recent/hive','Browse HIVE songs'));
+    if(!items.length)host.insertAdjacentHTML('beforeend','<p class="muted">No visible songs on this HIVE page.</p>');
+    view.ids.push(...items.map(t=>t.id));
+   }else{
+    view={ids:rows.map(t=>t.id),label:'HIVE songs',pl:null};
+    host.querySelector('[data-next]').remove();
+    host.insertAdjacentHTML('beforeend',songTiles(items)+(cursor?'<button class="btn" data-next>More HIVE songs</button>':rows.length?'':empty('No matching songs from indexed peers.')));
+    host.querySelector('[data-next]')?.addEventListener('click',next);
+    followPage(host.querySelector('[data-next]'));
+   }
+   markRows();
+  }catch(error){
+   if(!active())return;
+   host.querySelector('[data-next]')?.remove();
+   host.insertAdjacentHTML('beforeend','<button class="btn ghost" data-next>Refresh HIVE songs</button>');
+   host.querySelector('[data-next]').onclick=()=>render();
+  }finally{loading=false;}
+ };
+ await next();
+}
 function renderProgressiveDetails(route){
+  if(instantLibrary&&route.a==='recent'&&query&&['','songs'].includes(route.arg)){
+   renderNav('recent');renderSub('recent','songs');renderFastHome($('#list'));return true;
+  }
+  if(instantLibrary&&route.a==='recent'&&route.arg==='hive'){
+   renderNav('recent');renderSub('recent','songs');noView();
+   const el=$('#list');
+   el.innerHTML='<h2>HIVE songs</h2><a href="#recent/songs">Recently added locally</a><div id="hiveSongs"></div>';
+   void showHive(el.querySelector('#hiveSongs'));return true;
+  }
   if(renderRichRoute(route))return true;
   if(route.a==='recent'&&['','songs'].includes(route.arg)){renderFastRecentSongs();return true;}
   if(route.a==='artist'&&route.arg&&!route.arg.endsWith('/discography')){
@@ -1108,8 +1194,9 @@ function renderFastRecentSongs(){
   const state=fastRecentSongsState;
   const visible=state.items.filter(t=>!query||[t.title,t.artist,t.album].join(' ').toLowerCase().includes(query.toLowerCase()));
   view={ids:visible.map(t=>t.id),label:'Recently added local songs (loaded pages)',pl:null};
-  el.innerHTML=`<div class="fast-home-status"><span>Progressive Recently Added · Local songs</span><button type="button" class="btn ghost" data-v19-full>Open complete HIVE catalogue</button></div>
+  el.innerHTML=(instantLibrary?'<h2>Recently added locally</h2><a class="btn ghost" href="#recent/hive">Browse HIVE songs</a>':`<div class="fast-home-status"><span>Progressive Recently Added · Local songs</span><button type="button" class="btn ghost" data-v19-full>Open complete HIVE catalogue</button></div>
     <p class="muted">Newest local tracks, 25 per page. Search filters loaded songs only; HIVE and complete sorting remain in the full catalogue.</p>
+`)+`
     ${songTiles(visible)}
     ${!state.initialized&&state.loading?'<p class="muted" role="status">Loading recent songs…</p>':''}
     ${state.error?`<p class="muted" role="alert">${esc(state.error)}</p>`:''}
@@ -1119,6 +1206,7 @@ function renderFastRecentSongs(){
   el.querySelector('[data-v19-full]')?.addEventListener('click',()=>void enableFullLibrary());
   el.querySelector('[data-v19-recent-next]')?.addEventListener('click',()=>void fetchFastRecentSongs());
   markRows();
+  if(state.initialized&&!state.error)followPage(el.querySelector('[data-v19-recent-next]'));
   if(!state.initialized&&!state.loading&&!state.error&&!fastLegacyRequested)void fetchFastRecentSongs();
 }
 async function fetchFastRecentSongs(){
@@ -1134,7 +1222,7 @@ async function fetchFastRecentSongs(){
     state.cursor=data.nextCursor||null;state.hasMore=data.hasMore;state.initialized=true;
   }catch(e){
     if(String(e?.message||'').includes('409')){state.items=[];state.cursor=null;state.initialized=false;state.hasMore=true;}
-    state.error='Recent songs unavailable. Retry or open complete HIVE catalogue.';
+    state.error='Recent songs unavailable. Retry.';
   }finally{state.loading=false;if(fastHomeActive&&parse().a==='recent'&&['','songs'].includes(parse().arg))renderFastRecentSongs();}
 }
 function renderFastLocalDetail(kind,artist,album){
@@ -1197,6 +1285,16 @@ async function fetchFastLocalDetail(){
 // Fast server-playlist browsing. Never promote a summary to a complete playlist
 // and never silently drop unknown/HIVE track references from a saved queue.
 let collectionEnabled=false,collectionView=null,collectionAction=0;
+async function availableRows(rows){
+ if(!rows.some(t=>t.origin))return rows;
+ let peers=[];
+ try{peers=await fastJSON('/api/network/peers',{timeout:3500});}catch{}
+ const online=new Set();
+ for(const peer of Array.isArray(peers)?peers:[]){
+  if(peer.online){registerPeerRelay(peer);online.add(String(peer.url).replace(/\/$/,''));}
+ }
+ return rows.filter(t=>!t.origin||online.has(t.origin));
+}
 async function registerCollectionSources(rows){
  const origins=new Set(rows.map(t=>t.origin).filter(Boolean));
  if(!origins.size)return;
@@ -1205,7 +1303,7 @@ async function registerCollectionSources(rows){
   const url=String(peer.url).replace(/\/$/,'');
   if(peer.online&&origins.has(url)){registerPeerRelay(peer);origins.delete(url);}
  }
- if(origins.size)throw Error('A peer is offline. Retry or open the complete library.');
+ if(origins.size)throw Error('A peer is offline. Please retry later.');
 }
 async function restoreCollectionQueue(snapshot){
  const epoch=accountEpoch;
@@ -1230,20 +1328,71 @@ async function moreCollection(s){
  if(!currentCollection(s)||s.loading||!s.more)return;
  s.loading=true;paintCollection(s);
  try{
-  const page=await collectionPage(s.scope,s.id,s.offset,s.token);
+  const page=await collectionPage(s.scope,s.id,s.offset,s.token,undefined,s.term);
   if(!currentCollection(s))return;
   const rows=s.id?page.items:page.items.flatMap(p=>p.preview);
-  await registerCollectionSources(s.id?rows:[...page.items,...rows]);
+  if(instantLibrary){
+   const live=await availableRows(s.id?rows:[...page.items,...rows]);
+   if(s.id){
+    page.items=live;
+    page.unavailable+=rows.length-page.items.length;
+   }else{
+    const visible=new Set(live);
+    page.items=page.items.filter(p=>visible.has(p));
+    for(const p of page.items)p.preview=p.preview.filter(t=>visible.has(t));
+   }
+  }else await registerCollectionSources(s.id?rows:[...page.items,...rows]);
   if(!currentCollection(s))return;
-  saveCollectionRows(rows);
+  saveCollectionRows(s.id?page.items:page.items.flatMap(p=>p.preview));
   s.items.push(...page.items);
   s.meta=page.playlist;s.token=page.token;s.offset=page.next;s.more=page.hasMore;
   s.unavailable+=page.unavailable||0;
  }catch(e){s.error=e.message;}
  finally{s.loading=false;if(currentCollection(s))paintCollection(s);}
 }
+// Only the current play intent may start or extend this queue.
+async function playOnDemand(scope,id,chosen=null,expected='',source=null){
+ const epoch=accountEpoch,policy=JSON.stringify(localDelists),prefix=[];
+ let ticket=++collectionAction,target=null,skipped=0,pl;
+ const active=()=>ticket===collectionAction&&epoch===accountEpoch&&policy===JSON.stringify(localDelists)&&
+   (target?queue===target:!source||currentCollection(source));
+ const note=text=>{const host=$('#collectionStatus');if(host&&source&&currentCollection(source))host.textContent=text;};
+ note('Preparing playlist…');
+ try{
+  await collectPlaylist(scope,id,active,(n,total)=>note(n===total?'':'Loading '+n+' of '+total+'…'),undefined,async page=>{
+   if(expected&&expected!==page.token)throw Error('Playlist changed. Reopen the playlist.');
+   const reachable=await availableRows(page.items);
+   if(!active())return;
+   const usable=reachable.filter(t=>!t.delisted&&!delistReason(t)&&!delistHidden(t));
+   skipped+=page.unavailable+page.items.length-usable.length;
+   saveCollectionRows(usable);
+   const ids=usable.map(t=>t.id);
+   if(!target){
+    prefix.push(...ids);
+    if(!prefix.length||chosen&&!prefix.includes(chosen))return;
+    pl={...page.playlist,tracks:[...prefix]};
+    startQueue(prefix,chosen||prefix[0],pl.name,pl);
+    ticket=collectionAction;target=queue;
+    startup.add('playlist','first-playable-page');
+   }else if(ids.length){
+    target.push(...ids);pl.tracks.push(...ids);
+    if(playlistScope?.id===id)playlistScope.ids.push(...ids);
+    renderQueue();rememberPlaybackQueue(true);
+   }
+  });
+  if(!target)throw Error('The selected music is unavailable.');
+  if(skipped){note(skipped+' songs unavailable.');popup('Playlist',skipped+' unavailable or restricted songs skipped.');}
+ }catch(error){
+  if(!active()){
+   if(target&&target===queue&&ticket===collectionAction&&epoch===accountEpoch)popup('Queue incomplete','Availability changed. Reopen the playlist.');
+   return;
+  }
+  note(error.message);popup(target?'Queue incomplete':'Playlist unavailable',error.message);
+ }
+}
 async function runCollection(s,id,mode,chosen){
  if(!s||!currentCollection(s))return;
+ if(instantLibrary&&mode==='play')return playOnDemand(s.scope==='mine'?'mine':'detail',id,chosen,s.id?s.token:'',s);
  const ticket=++collectionAction;
  const active=()=>currentCollection(s)&&ticket===collectionAction;
  const note=text=>{const el=$('#collectionStatus');if(el&&active())el.textContent=text;};
@@ -1260,7 +1409,7 @@ async function runCollection(s,id,mode,chosen){
   const skipped=data.playlist.track_count-ids.length;
   if(!ids.length||chosen&&!ids.includes(chosen))throw Error('The selected music is unavailable.');
   if(skipped){
-   if(mode==='copy')throw Error('Copy paused. Open the complete library to check unavailable songs.');
+   if(mode==='copy')throw Error('Copy paused. Check unavailable songs in this playlist.');
    if(!window.confirm(skipped+' unavailable or restricted songs. Play only the '+ids.length+' available songs?')){note('Queue unchanged.');return;}
   }
   saveCollectionRows(usable);
@@ -1290,21 +1439,22 @@ function paintCollection(s){
  }else{
   const cards=s.items.filter(c=>!query||c.name.toLowerCase().includes(query)).map(c=>
    playlistTile({...c,tracks:c.preview.map(t=>t.id)},'',{showOwner:!!c.username}).replace('data-playpl=','data-collection-play='));
-  body=(query?'<p>Filtering loaded playlists only.</p>':'')+
+  body=(query&&!instantLibrary?'<p>Filtering loaded playlists only.</p>':'')+
    (cards.length?'<div class="grid s browse-page-grid">'+cards.join('')+'</div>':s.loading||s.error?'':empty('No matching playlists.'));
  }
- el.innerHTML='<div class="fast-home-status"><button class="btn ghost" data-collection-full>'+
-  (owned?'Manage and edit in full library':'Open complete library')+'</button><span id="collectionStatus" role="status"></span></div>'+body+
+ el.innerHTML=(instantLibrary?'<div class="fast-home-status">'+(owned?'<button class="btn ghost" data-collection-full>Edit playlist</button>':''):'<div class="fast-home-status"><button class="btn ghost" data-collection-full>'+
+  (owned?'Manage and edit in full library':'Open complete library')+'</button>')+'<span id="collectionStatus" role="status"></span></div>'+body+
   (s.error?'<p role="alert">'+esc(s.error)+'</p><button class="btn" data-collection-retry>Reload list</button>':
    s.loading?'<p role="status" aria-busy="true">Loading '+(s.id?'songs':'playlists')+'…</p>':
    s.more?'<button class="btn" data-collection-more>Load more '+(s.id?'songs':'playlists')+'</button>':'');
  el.querySelector('[data-collection-more]')?.addEventListener('click',()=>void moreCollection(s));
  el.querySelector('[data-collection-retry]')?.addEventListener('click',()=>{collectionView=null;render();});
- el.querySelector('[data-collection-full]').onclick=()=>void enableFullLibrary(owned?'playlist-editor':'collection-full-view');
+ if(el.querySelector('[data-collection-full]'))el.querySelector('[data-collection-full]').onclick=()=>void enableFullLibrary(owned?'playlist-editor':'collection-full-view');
  for(const button of el.querySelectorAll('[data-collection-play]'))button.onclick=()=>void runCollection(s,button.dataset.collectionPlay,'play');
  const shuffleButton=el.querySelector('[data-collection-shuffle]');
  if(shuffleButton)shuffleButton.onclick=()=>void runCollection(s,s.id,'shuffle');
  markRows();
+ followPage(el.querySelector('[data-collection-more]'));
  if(s.painted){el.scrollTop=top;parent.scrollTop=outer;window.scrollTo(window.scrollX,y);}
  s.painted=true;
 }
@@ -1313,8 +1463,9 @@ function renderCollection({a,arg}){
  const id=['playlist','userplaylist'].includes(a)&&arg?dec(arg):'';
  const scope=id?(a==='userplaylist'?'mine':'detail'):a==='playlists'?(arg||'server'):'';
  if(!['mine','detail','server','users','peer'].includes(scope)||(!fastHiveAllowed&&(scope==='peer'||id.includes('|'))))return false;
- if(collectionView&&currentCollection(collectionView)){paintCollection(collectionView);return true;}
- collectionView={id,scope,hash:location.hash,epoch:accountEpoch,offset:0,token:'',items:[],more:true,unavailable:0};
+ const term=instantLibrary&&!id?query:'';
+ if(collectionView&&collectionView.term===term&&currentCollection(collectionView)){paintCollection(collectionView);return true;}
+ collectionView={id,scope,term,hash:location.hash,epoch:accountEpoch,offset:0,token:'',items:[],more:true,unavailable:0};
  void moreCollection(collectionView);return true;
 }
 
@@ -1439,23 +1590,24 @@ function renderFastHome(el){
   for(const t of items)if(!byId[t.id])byId[t.id]=markDelistedTrack(t);
   const tile=(t)=>`<button class="tile sq song${t.delisted?' delisted-track':''}" type="button" data-id="${esc(t.id)}" aria-disabled="${t.delisted?'true':'false'}">${art(albumArt(t),t.title)}<b>${esc(t.title)}</b><span class="muted">${esc(artistLine(t))}${searching&&fastHiveAllowed&&t.origin?' · '+esc(t.peer_name||'HIVE'):''}</span></button>`;
   const row=(label,html)=>`<section class="hsec"><h2>${esc(label)}</h2><div class="hscroll"><button class="hnav hnav-left" data-scroll="-1" aria-label="Scroll ${esc(label)} left">‹</button><div class="hrow">${html}</div><button class="hnav hnav-right" data-scroll="1" aria-label="Scroll ${esc(label)} right">›</button></div></section>`;
-  const intro=`<div class="fast-home-status"><span>Fast Home · Local catalogue</span><button type="button" class="btn ghost" data-v19-full>Load complete HIVE library</button></div>`;
+  const intro=instantLibrary?'':`<div class="fast-home-status"><span>Fast Home · Local catalogue</span><button type="button" class="btn ghost" data-v19-full>Load complete HIVE library</button></div>`;
   const songs=row(searching?'Matching songs':'Recently added songs',items.map(tile).join('')+(searching?'':moreTile('#recent','View all songs')));
   const albumKeys=new Set(),artistKeys=new Set(),albums=[],artists=[];
-  for(const t of latest){const a=artistLine(t),album=String(t.album||'').trim();
+  for(const t of (instantLibrary&&searching?items:latest)){const a=artistLine(t),album=String(t.album||'').trim();
     if(a&&!artistKeys.has(a)){artistKeys.add(a);artists.push({name:a,track:t});}
     if(album){const key=a.toLowerCase()+'|'+album.toLowerCase();if(!albumKeys.has(key)){albumKeys.add(key);albums.push({name:album,artist:a,track:t});}}
   }
-  const artistsRow=row('Artists from recent songs',artists.slice(0,12).map(x=>`<a class="tile" href="#artist/${enc(x.name)}">${art(artistArt(x.name),x.name)}<b>${esc(x.name)}</b></a>`).join('')+moreTile('#artists','Browse all artists'));
-  const albumsRow=row('Albums from recent songs',albums.slice(0,12).map(x=>`<a class="tile sq" href="#album/${enc(x.artist)}/${enc(x.name)}">${art(albumArt(x.track),x.name)}<b>${esc(x.name)}</b><span class="muted">${esc(x.artist)}</span></a>`).join('')+moreTile('#recent/albums','Browse all albums'));
+  const artistsRow=row(searching?'Artists in results':'Artists from recent songs',artists.slice(0,12).map(x=>`<a class="tile" href="#artist/${enc(x.name)}">${art(artistArt(x.name),x.name)}<b>${esc(x.name)}</b></a>`).join('')+moreTile('#artists','Browse all artists'));
+  const albumsRow=row(searching?'Albums in results':'Albums from recent songs',albums.slice(0,12).map(x=>`<a class="tile sq" href="#album/${enc(x.artist)}/${enc(x.name)}">${art(albumArt(x.track),x.name)}<b>${esc(x.name)}</b><span class="muted">${esc(x.artist)}</span></a>`).join('')+moreTile('#recent/albums','Browse all albums'));
   const featured=searching?'':adSlot();
   const playlistRows=searching?'':row('Playlists',fastHomeData.playlists.slice(0,8).map(p=>`<a class="tile sq" href="#playlist/${enc(p.id)}">${art('/nav-icons/playlists.png',p.name)}<b>${esc(p.name)}</b><span class="muted">${Number(p.track_count)||0} songs</span></a>`).join('')+moreTile('#playlists','All playlists'));
   el.innerHTML=intro+(featured?`<div class="home-ad">${featured}</div>`:'')+
     (searching?`<p class="muted" role="status">${fastSearchBusy?'Searching indexed tracks…':fastSearchError?esc(fastSearchError):items.length?`${items.length} ${fastHiveAllowed?'indexed':'local'} results`:'No matching songs.'} ${fastHiveAllowed?`Saved HIVE snapshots: ${fastHivePeerCount} eligible peers. Results may be incomplete; offline, stale or unindexed sources are omitted.`:'HIVE-wide search is available after loading the complete library.'}</p>`:'')+
-    songs+(searching?'':artistsRow+albumsRow+playlistRows)+
+    songs+(searching?(instantLibrary&&items.length?artistsRow+albumsRow:''):(instantLibrary?'<div id="hiveShelf"></div>':'')+artistsRow+albumsRow+playlistRows)+
     (searching&&fastSearchCursor?'<button class="btn" type="button" data-v19-more '+(fastSearchBusy?'disabled':'')+'>More search results</button>':'')+
     (!searching&&site?.rss?.enabled?'<section id="homeRSS" aria-label="RSS feeds"></section>':'');
   view={ids:items.map(t=>t.id),label:searching?(fastHiveAllowed?'Indexed HIVE search results':'Local search results'):'Recently added songs',pl:null};
+  if(instantLibrary&&!searching)void showHive(el.querySelector('#hiveShelf'),row,tile);
   if(!searching&&site?.rss?.enabled){const rss=el.querySelector('#homeRSS');if(rss)void mountHomeRSS(rss);}
 }
 async function fetchFastSearch(term,append){
@@ -1475,7 +1627,7 @@ async function fetchFastSearch(term,append){
       if(!fastHiveAllowed||append||controller.signal.aborted)throw error;
       data=await fastJSON('/api/v19/search?q='+encodeURIComponent(term)+'&limit=25',{timeout:5000,signal:controller.signal});
       if(token!==fastSearchToken||term!==query||!fastHomeActive)return;
-      fastSearchError='HIVE index unavailable; showing local matches. Use the complete library for HIVE.';
+      fastSearchError='HIVE index unavailable. Showing local matches.';
       data.nextCursor=null; // do not submit a local cursor to the HIVE endpoint
     }
     if(token!==fastSearchToken||term!==query||!fastHomeActive)return;
@@ -1496,8 +1648,8 @@ async function fetchFastSearch(term,append){
     fastSearchRows=append?[...fastSearchRows,...next.filter(t=>!fastSearchRows.some(old=>old.id===t.id))]:next;
     fastSearchCursor=data?.nextCursor||null;
     next.forEach(t=>{const serverBlocked=t.delisted,serverHidden=t.delist_hidden;byId[t.id]=markDelistedTrack(t);if(serverBlocked)t.delisted=true;if(serverHidden)t.delist_hidden=true;});
-  }catch(error){if(token===fastSearchToken){fastSearchCursor=null;fastSearchError='Indexed search unavailable. Select Load complete HIVE library to search all tracks.';}}
-  finally{if(token===fastSearchToken){fastSearchBusy=false;fastSearchAbort=null;if(fastHomeActive&&parse().a==='home')render();}}
+  }catch(error){if(token===fastSearchToken){fastSearchCursor=null;fastSearchError='Indexed search unavailable. Retry your search.';if(instantLibrary&&!controller.signal.aborted)void enableFullLibrary('search-recovery');}}
+  finally{if(token===fastSearchToken){fastSearchBusy=false;fastSearchAbort=null;if(fastHomeActive&&(parse().a==='home'||instantLibrary&&parse().a==='recent'&&['','songs'].includes(parse().arg)))render();}}
 }
 
 async function load({background=false,force=false,seed=null}={}) {
@@ -2084,7 +2236,8 @@ function renderPage() {
         const pls=(await playlistResult.json()).filter(p=>!!p.is_public===(section==='public'));
         let imports=[];try{if(importResult.ok)imports=arr(await importResult.json());}catch{}
         const status=new Map(imports.map(item=>[item.playlist_id,item]));
-        if(fastHomeActive&&collectionEnabled){
+        const covers=async()=>{
+          if(!fastHomeActive||!collectionEnabled)return;
           const epoch=accountEpoch;
           const refs=pls.flatMap(p=>arr(p.tracks).slice(0,9)).filter(id=>typeof id==='string').slice(0,450);
           try{
@@ -2093,10 +2246,17 @@ function renderPage() {
             if(!place.isConnected||epoch!==accountEpoch)return;
             saveCollectionRows(result.items);
           }catch{/* The editor link remains usable when artwork is missing. */}
-        }
+        };
+        if(!instantLibrary)await covers();
         const grid=pls.map(p=>{const current=status.get(p.id),extra=current?.state==='draft'?`<span class="spotify-import-pending">Recreating · ${current.matched}/${current.total}${current.partial?'+':''} · ${current.missing} missing</span>`:'';
-          return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#userplaylist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${ownedPlaylistCover(p)}</a></div><a class="ttl" href="#userplaylist/${enc(p.id)}"><b>${esc(p.name)}</b><span class="muted">${plural((p.tracks||[]).length,"song")}</span>${extra}</a></div>`;
+          return `<div class="tile sq pltile"><div class="covwrap"><a class="covlink" href="#userplaylist/${enc(p.id)}" aria-label="Open ${esc(p.name)}">${ownedPlaylistCover(p)}</a>${instantLibrary&&fastHomeActive?`<span class="fabcell"><button type="button" class="fab" data-owned-play="${esc(p.id)}" aria-label="Play ${esc(p.name)}">▶</button></span>`:''}</div><a class="ttl" href="#userplaylist/${enc(p.id)}"><b>${esc(p.name)}</b><span class="muted">${plural((p.tracks||[]).length,"song")}</span>${extra}</a></div>`;
         }).join("");
+        if(instantLibrary&&fastHomeActive){
+          const owner=accountEpoch;
+          void covers().then(()=>{
+           if(place.isConnected&&owner===accountEpoch)place.querySelectorAll('.covlink').forEach((a,i)=>{if(pls[i])a.innerHTML=ownedPlaylistCover(pls[i]);});
+          });
+        }
         if(place.isConnected)place.innerHTML=grid?`<div class="grid s my-playlists-grid">${grid}</div>`:empty("No playlists yet. Use + in the player to create one.");
       } catch {if(place.isConnected)place.textContent='Unable to load playlists.';}
     })();return;
@@ -4293,6 +4453,9 @@ const step = (d) => {
 };
 
 function shuffleIn(kind) {
+  if(instantLibrary&&fastHomeActive&&['all','artist'].includes(kind)){
+    void enableFullLibrary('shuffle-'+kind).then(ok=>{if(ok)shuffleIn(kind);});return;
+  }
   const t = cur();
   let ids, label;
   if (kind === "all") { ids = tracks.map(x => x.id); label = fastHomeActive?'Shuffling Fast Home songs':'Shuffling all songs'; }
@@ -4617,8 +4780,11 @@ $("#list").addEventListener("click", (e) => {
   if(refresh){e.preventDefault();void refreshActiveStreams({force:true});return;}
   const ent = e.target.closest("[data-ent]");
   if (ent) { reactEntity(ent.dataset.ent, ent.dataset.key, ent.dataset.r); return; }
+  const ownedPlay=e.target.closest('[data-owned-play]');
+  if(ownedPlay){void playOnDemand('mine',ownedPlay.dataset.ownedPlay);return;}
   const pp = e.target.closest("[data-playpl]");
   if (pp) {
+    if(instantLibrary&&fastHomeActive){void playOnDemand('detail',pp.dataset.playpl);return;}
     const p=[...playlists,...peerPlaylists,...userPublicPlaylists].find(x=>x.id===pp.dataset.playpl);
     const ids=p ? arr(p.tracks).map(raw=>{
       const id=typeof raw==='object' ? (raw.ref||raw.track_id||raw.id) : raw;
@@ -4709,6 +4875,7 @@ $("#list").addEventListener('keydown',e=>{if(e.target.matches('[data-artist-link
 $("#list").addEventListener("change",e=>{if(e.target.matches('[data-artist-sort]')&&artistDiscographyView){artistDiscographyView.sort=e.target.value==='name'?'name':'date';artistDiscographyView.expanded=null;paintArtistDiscography();}});
 $("#uplist").addEventListener("click", (e) => { const r = e.target.closest(".qrow"); if (r) play(r.dataset.id); });
 window.addEventListener("hashchange", () => {
+  pageObserver?.disconnect();
   richState=null;collectionView=null;
   // A route change must display the latest typed query without leaving an
   // old debounced render scheduled for a different page.
@@ -5263,7 +5430,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1g').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1h').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });
@@ -5643,7 +5810,17 @@ async function playlistRailShowTracks(id){
   playlistRailState.tracksOpen=true;playlistRailSyncLayout();
   $('#playlistTrackTitle').textContent=p.name;
   const container=$('#playlistRailSongs');container.innerHTML='<p class="muted">Loading playlist songs…</p>';
-  await playlistRailPeerFallback(p);
+  if(instantLibrary&&fastHomeActive){
+    try{
+      let offset=0,token='';
+      do{
+        const page=await collectionPage('mine',id,offset,token);
+        if(owner!==accountEpoch||playlistRailState.selected!==id||!playlistRailState.tracksOpen)return;
+        saveCollectionRows(page.items);
+        token=page.token;offset=page.hasMore?page.next:null;
+      }while(offset!==null);
+    }catch(error){if(owner===accountEpoch&&playlistRailState.selected===id)container.textContent=error.message;return;}
+  }else await playlistRailPeerFallback(p);
   if(owner!==accountEpoch)return;
   if(playlistRailState.selected!==id||!playlistRailState.open||!playlistRailState.tracksOpen)return;
   container.innerHTML=arr(p.tracks).map((raw,i)=>{
@@ -5655,6 +5832,7 @@ async function playlistRailShowTracks(id){
   }).join('')||'<p class="muted">No songs yet. Drag a song or album here, or use + on a track.</p>';
 }
 async function playlistRailPlay(p,id=null){
+  if(instantLibrary&&fastHomeActive)return playOnDemand('mine',p.id,id);
   await playlistRailPeerFallback(p);
   const ids=playlistRailTrackIds(p);if(!ids.length){popup('Nothing playable','This playlist has no available songs.');return;}
   startQueue(ids,id&&ids.includes(id)?id:ids[0],`Playlist “${p.name}”`,p.id);
@@ -5712,7 +5890,7 @@ playlistRailEl.addEventListener('click',e=>{
   if(Date.now()<playlistReorderSuppressUntil)return;
   const remove=e.target.closest('[data-rail-delete-playlist]');
   if(remove){e.stopPropagation();if(playlistRailState.deletePlaylists)void playlistRailRemovePlaylist(remove.dataset.railDeletePlaylist);return;}
-  const serverPlay=e.target.closest('[data-rail-server-play]');if(serverPlay){e.stopPropagation();const p=playlistRailState.serverPlaylists.find(p=>p.id===serverPlay.dataset.railServerPlay);if(p){const ids=playlistRailTrackIds(p);if(ids.length)startQueue(ids,ids[0],`Server playlist “${p.name}”`,p.id);else popup('Nothing playable','No available tracks in this playlist.');}return;}
+  const serverPlay=e.target.closest('[data-rail-server-play]');if(serverPlay){e.stopPropagation();const p=playlistRailState.serverPlaylists.find(p=>p.id===serverPlay.dataset.railServerPlay);if(p){if(instantLibrary&&fastHomeActive)return void playOnDemand("detail",p.id);const ids=playlistRailTrackIds(p);if(ids.length)startQueue(ids,ids[0],`Server playlist “${p.name}”`,p.id);else popup('Nothing playable','No available tracks in this playlist.');}return;}
   const server=e.target.closest('[data-rail-server]');if(server){closePlaylistRail();location.hash='#playlist/'+enc(server.dataset.railServer);return;}
   if(playlistRailState.deletePlaylists)return;
   const play=e.target.closest('[data-rail-play]');if(play){e.stopPropagation();const p=playlistRailState.playlists.find(p=>p.id===play.dataset.railPlay);if(p)void playlistRailPlay(p);return;}

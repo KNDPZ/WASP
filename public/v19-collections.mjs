@@ -9,8 +9,9 @@ export async function readCollection(params,timeout=8000){
   return data;
  }finally{clearTimeout(timer);}
 }
-export async function collectionPage(scope,id,offset,token,read=readCollection){
+export async function collectionPage(scope,id,offset,token,read=readCollection,term=""){
  const params=new URLSearchParams({scope});
+ if(term)params.set('q',term);
  if(id)params.set('id',id);
  if(offset){params.set('offset',offset);params.set('token',token);}
  const page=await read(params),limit=id?50:10;
@@ -21,7 +22,7 @@ export async function collectionPage(scope,id,offset,token,read=readCollection){
    throw Error('Playlist changed. Reload the list.');
  return page;
 }
-export async function collectPlaylist(scope,id,active,progress,read=readCollection){
+export async function collectPlaylist(scope,id,active,progress,read=readCollection,onPage=null){
  let offset=0,token='',unavailable=0,playlist;
  const items=[];
  do{
@@ -30,6 +31,10 @@ export async function collectPlaylist(scope,id,active,progress,read=readCollecti
   if(!active())throw Error('Cancelled');
   token=page.token;playlist=page.playlist;
   if(playlist.track_count>50000)throw Error('Use the full library for playlists over 50,000 songs.');
+  if(!Number.isSafeInteger(playlist.track_count)||playlist.track_count<0||
+     page.hasMore!==(playlist.track_count>offset+50))throw Error('Inconsistent playlist page.');
+  if(onPage)await onPage(page,offset);
+  if(!active())throw Error('Cancelled');
   items.push(...page.items);unavailable+=page.unavailable;
   progress(items.length+unavailable,playlist.track_count);
   offset=page.hasMore?page.next:null;

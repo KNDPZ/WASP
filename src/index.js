@@ -1,3 +1,4 @@
+import {libraryResponse} from './v19-library.mjs';
 import {peerHealth,registrationGuard,healthWrite,retryablePublication} from './v19-peer-recovery.mjs';
 import {richResponse} from './v19-rich.mjs';
 import {collectionResponse} from './v19-collections.mjs';
@@ -45,8 +46,8 @@ import {ensurePeerInteractionSchema,pullPeerInteractionSnapshot,peerStarRankingR
 // Storage: R2 (mp3 files + artwork, binding MUSIC) and D1 (library, playlists, reactions, admin hash, sessions, binding DB).
 
 // Salted PBKDF2 hash of the first-time admin password. Change it from the admin page after first login.
-const BUILD_VERSION = "19.3.1g";
-const BUILD_LABEL = "Final Hardening";
+const BUILD_VERSION = "19.3.1h";
+const BUILD_LABEL = "On-Demand Library";
 const DEFAULT_SALT = "9756e918a7545f9eec461ee48491018a";
 const DEFAULT_HASH = "539db4ea2054366abc97375b551b16c115622e1a89b8f9cf75cea28345c6ba26";
 
@@ -2855,13 +2856,18 @@ async function api(req, env, url, ctx) {
       return json({error:'Experimental v19 query APIs are disabled'},404,{'cache-control':'no-store'});
     try{
       const flags=v19Configuration(env).features;
+      if(path==='/api/v19/library'){
+        if(!flags.instantLibrary.enabled)return json({error:'Library disabled'},404,{'cache-control':'no-store'});
+        const [policy,revision]=await Promise.all([readDelists(DB),catalogueVersion(DB)]);
+        return await libraryResponse(url,DB,{policy,revision});
+      }
       if(path==='/api/v19/rich-detail'){
         if(!flags.richDetails.enabled)return json({error:'Rich details disabled'},404,{'cache-control':'no-store'});
         return await richResponse(url,DB,{policy:await readDelists(DB),revision:await catalogueVersion(DB),hive:flags.hiveSearch.enabled});
       }
       if(path==='/api/v19/collection'){
         if(!flags.collections.enabled)return json({error:'Collections disabled'},404,{'cache-control':'no-store'});
-        return await collectionResponse(url,DB,{policy:await readDelists(DB),session:await sessionInfo(req,env),hive:flags.hiveSearch.enabled,revision:await catalogueVersion(DB)});
+        return await collectionResponse(url,DB,{instant:flags.instantLibrary.enabled,policy:await readDelists(DB),session:await sessionInfo(req,env),hive:flags.hiveSearch.enabled,revision:await catalogueVersion(DB)});
       }
       const deltaEnabled=v19Configuration(env).features.browserDeltaCache.enabled;
       const result=await v19CatalogueResponse(url,DB,{readPolicy:readDelists,revision:catalogueVersion,deltaEnabled,collectionsEnabled:flags.collections.enabled,richEnabled:flags.richDetails.enabled,

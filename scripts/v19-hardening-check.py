@@ -1,4 +1,4 @@
-"""Read-only staging checks for WASP v19.3.1g. No credentials or writes."""
+"""Read-only staging checks for WASP v19.3.1h. No credentials or writes."""
 import argparse
 import json
 import subprocess
@@ -25,7 +25,7 @@ def get(path):
         return json.load(r)
 
 status=get('/api/v19/status')
-assert status['release']==get('/api/version')['version']=='19.3.1g'
+assert status['release']==get('/api/version')['version']=='19.3.1h'
 assert not status['forceLegacy'] and status['dockerCatalogueCacheBypass']
 assert status['features']['hardening']['enabled'] is (args.mode=='on')
 folder=Path(__file__).resolve().parent
@@ -36,4 +36,4 @@ if args.suite:
     check('rich','on','--base',base)
     check('collections','on','--base',base)
     check('delivery',base,'on')
-print('PASS 19.3.1g hardening',args.mode,flush=True)
+print('PASS 19.3.1h hardening',args.mode,flush=True)

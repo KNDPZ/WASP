@@ -12,9 +12,9 @@ try:
         def boot():
             page.goto(url)
             page.evaluate("""async()=>{
-              const d=await import('/v19-delta.mjs?v=19.3.1g');
+              const d=await import('/v19-delta.mjs?v=19.3.1h');
               d.configureDelta(true); window.delta=d;
-              const {fastJSON}=await import('/v19-fast-home.mjs?v=19.3.1g');
+              const {fastJSON}=await import('/v19-fast-home.mjs?v=19.3.1h');
               window.read=(u='/api/v19/bootstrap?limit=12')=>fastJSON(u);
               window.replies=[];
               const real=window.fetch;

@@ -66,7 +66,7 @@ function cover(p){
    p.cover_url='/art/user-playlist/'+encodeURIComponent(id)+'?v='+Number(p.cover_v);
  return p;
 }
-async function peerLists(db,sources,id,offset,kind=""){
+async function peerLists(db,sources,id,offset,kind="",term=""){
  const pairs=[...sources].map(([url,peer])=>({url,peer}));
  if(!pairs.length)return [];
  const results=await rows(db,`SELECT json_extract(j.value,'$.url') AS origin,c.kind,e.value AS body
@@ -75,8 +75,9 @@ async function peerLists(db,sources,id,offset,kind=""){
   AND (?='' OR c.kind=?) AND json_type(e.value,'$.tracks')='array' AND json_type(e.value,'$.id')='text'
   AND (c.kind='playlists' OR json_extract(e.value,'$.is_public')=1)
   AND (?='' OR json_extract(j.value,'$.url')||'|'||json_extract(e.value,'$.id')=?)
+  AND instr(lower(coalesce(json_extract(e.value,'$.name'),'')),lower(?))>0
   ORDER BY c.peer_id,c.kind,c.shard,CAST(e.key AS INTEGER) LIMIT ? OFFSET ?`,
-  JSON.stringify(pairs),kind,kind,id,id,id?2:11,id?0:offset);
+  JSON.stringify(pairs),kind,kind,id,id,term,id?2:11,id?0:offset);
  return results.map(({origin,kind,body})=>{
    const p=JSON.parse(body);
    if(!/^[-\w]{1,128}$/.test(p.id)||typeof p.name!=='string')throw Error('Malformed peer playlist');
@@ -91,11 +92,13 @@ async function peerLists(db,sources,id,offset,kind=""){
     })});
  });
 }
-export async function collectionResponse(url,db,{policy,session,hive,revision}){
+export async function collectionResponse(url,db,{policy,session,hive,revision,instant=false}){
  const q=url.searchParams,scope=q.get('scope'),id=q.get('id')||'',offset=Number(q.get('offset')||0);
+ const term=(q.get('q')||'').trim();
+ if(q.has('q')&&(!instant||term.length>200||id||!['users','server','peer'].includes(scope)))return bad();
  if(!['users','server','peer','mine','resolve','detail'].includes(scope)||
    !Number.isSafeInteger(offset)||offset<0||offset>50000||id&&!valid(id)||
-   [...q.keys()].some(k=>!['scope','id','offset','token','ref'].includes(k)||k!=='ref'&&q.getAll(k).length>1))return bad();
+   [...q.keys()].some(k=>!['scope','id','offset','token','ref','q'].includes(k)||k!=='ref'&&q.getAll(k).length>1))return bad();
  const owner=session?.role==='admin'?'__wasp_admin__':session?.role==='user'?session.user_id:null;
  if(scope==='mine'&&!owner)return denied();
  if((scope==='detail'||scope==='mine')!==!!id)return bad();
@@ -105,6 +108,7 @@ export async function collectionResponse(url,db,{policy,session,hive,revision}){
  const sources=new Map(state.peers.filter(p=>canonical(p.url)).map(p=>[p.url,p.id]));
  const primary=sources.size?(await db.prepare("SELECT value FROM settings WHERE key='primary_peer_id'").first())?.value:null;
  const seed=[primary,owner,revision,await policyFingerprint(policy),state.revision,[...sources],scope,id];
+ if(term)seed.push(term);
  if(scope==='resolve'){
    const results=await resolve(db,inputs,sources,policy,owner);
    return reply({items:inputs.map(ref=>results.get(ref)||null),token:await digest(seed)});
@@ -114,7 +118,7 @@ export async function collectionResponse(url,db,{policy,session,hive,revision}){
  if(scope==='peer'||remote){
    if(scope==='mine'||!hive)return denied();
    const registry=id?sources:new Map([...sources].filter(([,pid])=>pid!==primary));
-   list=await peerLists(db,registry,id,offset);
+   list=await peerLists(db,registry,id,offset,'',term);
    if(id&&list.length!==1)return denied();
  }else if(id){
    if(scope!=='mine')card=await db.prepare("SELECT id,name,created_at,cover_v,'server' AS kind FROM playlists WHERE id=?").bind(id).first();
@@ -128,16 +132,19 @@ export async function collectionResponse(url,db,{policy,session,hive,revision}){
    list=[cover({...card,refs:chunk.map(r=>r.track_id)})];
  }else{
    const user=scope==='users',table=user?'user_playlist_tracks':'playlist_tracks';
+   const source=(user?'user_playlists p JOIN user_accounts u ON p.user_id=u.id WHERE p.is_public=1':'playlists p WHERE 1')+
+    (term?' AND instr(lower(p.name),lower(?))>0':'');
+   const args=term?[term]:[];
    const data=await rows(db,`SELECT p.id,p.name,p.created_at,p.cover_v,${user?"p.user_id,u.username,p.cover_mode,'user'":"'server'"} AS kind,
     (SELECT count(*) FROM ${table} t WHERE t.playlist_id=p.id) AS track_count,
     (SELECT json_group_array(track_id) FROM (SELECT track_id FROM ${table} WHERE playlist_id=p.id ORDER BY added_at,rowid LIMIT 9)) AS preview
-    FROM ${user?'user_playlists p JOIN user_accounts u ON p.user_id=u.id WHERE p.is_public=1':'playlists p'}
-    ORDER BY p.created_at DESC,p.id DESC LIMIT 11 OFFSET ?`,offset);
+    FROM ${source}
+    ORDER BY p.created_at DESC,p.id DESC LIMIT 11 OFFSET ?`,...args,offset);
    list=data.map(({preview,...p})=>cover({...p,refs:JSON.parse(preview)}));
    if(primary&&list.length<11){
-    const localCount=(await db.prepare('SELECT count(*) n FROM '+(user?'user_playlists p JOIN user_accounts u ON p.user_id=u.id WHERE p.is_public=1':'playlists')).first()).n;
+    const localCount=(await rows(db,'SELECT count(*) n FROM '+source,...args))[0].n;
     const preferred=new Map([...sources].filter(([,pid])=>pid===primary));
-    list.push(...await peerLists(db,preferred,'',Math.max(0,offset-localCount),user?'users':'playlists'));
+    list.push(...await peerLists(db,preferred,'',Math.max(0,offset-localCount),user?'users':'playlists',term));
    }
  }
  if(id){
