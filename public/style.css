@@ -2452,4 +2452,20 @@ body.playlist-rail-open #nav a[href="#user"]{background:var(--panel);box-shadow:
 
 .wasp-guest-ads{margin:1rem auto;max-width:64rem}
 .wasp-guest-ads iframe{width:100%;height:90px;border:0}
-.wasp-ad-notice{position:fixed;right:1rem;bottom:calc(var(--ph,80px) + 1rem);z-index:24;background:var(--panel,#242424);color:var(--text,#fff);border:1px solid #777;border-radius:12px;padding:.75rem;max-width:min(30rem,92vw);display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.wasp-ad-notice{
+  position:fixed;right:1.25rem;bottom:calc(var(--ph,80px) + 1rem);z-index:24;
+  width:33rem;max-width:calc(100vw - 2.5rem);box-sizing:border-box;
+  background:var(--panel,#242424);color:var(--text,#fff);
+  border:2px solid #912338;border-radius:14px;padding:1rem;
+  display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;
+}
+.wasp-ad-notice>span{flex:0 0 100%;line-height:1.45;overflow-wrap:anywhere}
+.wasp-ad-notice>button[aria-label="Dismiss"]{
+  position:absolute;top:-.625rem;right:-.625rem;box-sizing:border-box;
+  width:34px;height:34px;padding:0;border:0;border-radius:50%;
+  background:#fa2732;color:#100608;cursor:pointer;display:grid;place-items:center;
+  font:700 28px/1 Arial,sans-serif;
+}
+.wasp-ad-notice>button[aria-label="Dismiss"]:hover{background:#ff525b}
+.wasp-ad-notice>button[aria-label="Dismiss"]:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:400px){.wasp-ad-notice{padding:.875rem}.wasp-ad-notice>.btn{padding-inline:.875rem}}

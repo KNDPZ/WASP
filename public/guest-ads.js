@@ -45,7 +45,7 @@
       let dismissed=false;try{dismissed=!!sessionStorage.getItem('wasp:ad-notice-dismissed');}catch{}
       if(cfg.guestNotice&&!dismissed){
         const notice=document.createElement('aside');notice.dataset.waspGuestAd='';notice.className='wasp-ad-notice';
-        notice.innerHTML='<span>Register or sign in for an ad-free WASP. Registration is free. No subscription.</span> <button type="button" class="btn">Register</button> <button type="button" class="btn ghost">Sign in</button> <button type="button" aria-label="Dismiss">×</button>';
+        notice.innerHTML='<span>Register or sign in for an ad-free WASP. Registration is free. No subscription.<br>After signing in, refresh the page to clear any remaining ads.</span> <button type="button" class="btn">Register</button> <button type="button" class="btn ghost">Sign in</button> <button type="button" aria-label="Dismiss">×</button>';
         const [register,login,dismiss]=notice.querySelectorAll('button');
         register.onclick=()=>document.querySelector('#registerDlg')?.showModal();
         login.onclick=()=>document.querySelector('#dlg')?.showModal();

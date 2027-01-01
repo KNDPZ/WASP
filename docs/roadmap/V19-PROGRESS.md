@@ -42,5 +42,7 @@ Each release includes source implementation status, regression evidence includin
 | --- | --- | --- |
 | 19.3.1h | Operator verified | On-demand library passed locally and through the bridge. Incognito Home ready at 2.714 seconds, 29.07 KB API and zero full tracks. Personal playlist reached 70 queued tracks and playback. Radio later triggered compatibility loading. |
 | 19.3.1h0 | Staging candidate | Guest advertising, contributor ranking and chronological public playlists. Confirm real provider behavior, login suppression and browsing after deployment. |
-| 19.3.1h1 | Staging candidate | Fix proxied ADS saves, provider file delivery, guest head placement and discover-only ranking. Live acceptance pending. |
-| 19.3.1i | Next after h1 acceptance | Resume remaining full-catalogue dependencies, beginning with Radio. |
+| 19.3.1h1 | Deployed baseline | Operator confirmed local and public guest endpoint checks. Signed-in popup report remains logged. |
+| 19.3.1h2 | Skipped by request | Fresh-document login candidate excluded from h3. |
+| 19.3.1h3 | Ready for staging | Guest notice styling only. Confirm desktop and mobile layout. |
+| 19.3.1i | Next after h3 acceptance | Resume remaining full-catalogue dependencies, beginning with Radio. |

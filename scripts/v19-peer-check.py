@@ -29,7 +29,7 @@ def get(path, **params):
 s = get('status')
 cap = get('capabilities')['resources']
 on = opt.mode == 'on'
-assert s['release'] == '19.3.1h1' and not s['forceLegacy']
+assert s['release'] == '19.3.1h3' and not s['forceLegacy']
 assert s['profileRoutePatch'] == 1 and s['dockerCatalogueCacheBypass']
 for name in ['fastHome','progressiveDetails','collections','hiveSearch','browserDeltaCache','frontendAssets','peerBackoff']:
     assert s['features'][name]['enabled'], name

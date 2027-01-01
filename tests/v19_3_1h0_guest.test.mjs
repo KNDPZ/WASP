@@ -73,8 +73,8 @@ test('top thirty uses only public counts and search still returns a ranked user'
   assert.equal(top[0].public_playlists,2);assert.ok(!top.some(u=>u.id==='u32'));
   assert.equal((await read('users?query=Member7')).users[0].id,'u7');
 });
-test('maintenance release sorting h, h0, h1, i',()=>{
- for(const [a,b] of [['19.3.1h','19.3.1h0'],['19.3.1h0','19.3.1h1'],['19.3.1h1','19.3.1i']])assert.equal(compareVersions(a,b),-1);
+test('maintenance release sorting h, h0, h1, h3, i',()=>{
+ for(const [a,b] of [['19.3.1h','19.3.1h0'],['19.3.1h0','19.3.1h1'],['19.3.1h1','19.3.1h3'],['19.3.1h3','19.3.1i']])assert.equal(compareVersions(a,b),-1);
 });
 import vm from 'node:vm';
 import {guardGuestPush} from '../src/guest-worker.mjs';
