@@ -23,7 +23,7 @@ function project(row,policy){
  const t={...row,artists:Array.isArray(artists)&&artists.length?artists:[row.artist||'Unknown Artist']};
  return hiddenByDelist(t,policy)?null:markDelisted(t,policy);
 }
-async function resolve(db,refs,sources,policy,owner){
+export async function resolve(db,refs,sources,policy,owner){
  const unique=[...new Set(refs.filter(valid))];
  const found=new Map();
  const local=unique.filter(x=>!x.includes('|')&&!x.startsWith('peer:'));

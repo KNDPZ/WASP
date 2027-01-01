@@ -1,4 +1,4 @@
-"""Read-only staging checks for WASP v19.3.1h3. No credentials or writes."""
+"""Read-only staging checks for WASP v19.3.1i. No credentials or writes."""
 import argparse
 import json
 from urllib.request import build_opener, HTTPRedirectHandler
@@ -21,7 +21,7 @@ def get(path):
         return json.load(r)
 
 status=get('/api/v19/status')
-assert status['release']==get('/api/version')['version']=='19.3.1h3'
+assert status['release']==get('/api/version')['version']=='19.3.1i'
 from urllib.error import HTTPError
 on=args.mode=='on'
 assert status['features']['instantLibrary']['enabled'] is on, status['features']['instantLibrary']
@@ -51,4 +51,4 @@ for kind in ['artists','albums','hive']:
         assert data['nextCursor']
         path='/api/v19/library?'+urlencode(dict(kind=kind,cursor=data['nextCursor']))
     print(kind,len(seen),'visible' if seen else 'EMPTY — verify source availability separately')
-print('PASS 19.3.1h3 library',args.mode)
+print('PASS 19.3.1i library',args.mode)

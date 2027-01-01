@@ -1,5 +1,5 @@
-import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1h3';
-import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1h3';
+import {collectionPage,collectPlaylist,resolveSavedQueue} from '/v19-collections.mjs?v=19.3.1i';
+import {startupRead,bootTrace,reuseLocal} from '/v19-resilience.mjs?v=19.3.1i';
 const startup=bootTrace();
 window.__waspStartupTrace=startup.read;
 let resilient=false,bootPending=true,accountEpoch=0,peerSeed=null;
@@ -9,7 +9,7 @@ function legacy(reason){
  bootPending=false;
  return load();
 }
-import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1h3';
+import {hardened,pollablePeer,configureNetwork,optimized,siteSettings,installArt,localRevision,deferArt,nextInterval} from '/v19-network.mjs?v=19.3.1i';
 function imageSource(src){
  if(!deferArt())return 'src="'+esc(src)+'"';
  return 'data-wasp-art="'+esc(localRevision(src,fastHomeData?.revision||catalogueRevision))+'"';
@@ -17,25 +17,25 @@ function imageSource(src){
 function readSite(fresh=false){
  return siteSettings(()=>fastJSON('/api/site',{timeout:6500}),fresh);
 }
-import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1h3';
-import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1h3';
-import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1h3';
+import {createStartupPerformance} from '/wasp-startup-performance.mjs?v=19.3.1i';
+import {configureDelta,resetDelta} from '/v19-delta.mjs?v=19.3.1i';
+import {canStartFastHome,fastQueueIds,normalizeFastTracks,fastJSON} from '/v19-fast-home.mjs?v=19.3.1i';
 // Opt-in developer diagnostics only. Does not send performance data anywhere.
 // The legacy app loader and all requests remain the sole production path.
 window.__waspV19Perf=createStartupPerformance({
   enabled:new URLSearchParams(location.search).get('wasp_perf')==='1',
   startAt:0 // performance.now() is relative to navigation start, not module import.
 });
-import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1h3";
+import { playlistRailOrder, playlistRailStatus, playlistDropTrackIds, moveRailItem, playlistClickWasWithin, playlistDragOutside } from "/playlist-rail.mjs?v=19.3.1i";
 import { BOOT_STAGE_ICONS, createBootStageTracker } from './boot-stages.mjs?v=18.9.2';
 import { fetchJsonBounded, cachedPeerTracks } from './hive-startup.mjs?v=18.9.2';
 import {mountHomeRSS} from './rss-home.mjs?v=18.3.0f';
 import { radioIds } from "/radio.js";
 import { albumReactionKey } from "/album-reactions.mjs";
 import { buildArtistIndex } from "/artist-index.mjs";
-import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1h3';
-import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1h3';
-import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1h3";
+import { sortArtistEntries } from '/artists-sort.mjs?v=19.3.1i';
+import {artistMergeLookup,mergedCreditNames,groupForArtist,artistAliasesForGroup,exactArtistKey} from '/artist-merges.mjs?v=19.3.1i';
+import { artistIdentity,artistKeyForTrack } from "/artist-name.mjs?v=19.3.1i";
 import { createCatalogueSearchIndex, selectMixedItems } from "/search-index.mjs?v=18.9.2";
 import { createListeningTrackIndex, findListeningTrack } from "/listening-index.mjs?v=18.9.2";
 import { buildArtistDiscography, artistDiscographyTracks, visibleArtistDiscography, artistPopularTracks, featuringArtistPlaylists } from "/artist-discography.mjs?v=18.4.0i";
@@ -543,7 +543,7 @@ let fastHomeActive=false, fastLegacyRequested=false, fastHomeData=null;
 let fastBrowseAllowed=false, fastGroupsAllowed=false, fastDetailsAllowed=false, fastPlaylistListState=null, fastPlaylistDetailState=null;
 let fastLocalDetailState=null,fastRecentSongsState=null;
 let fastLocalGroupStates={artists:null,albums:null};
-let instantLibrary=false;
+let instantLibrary=false,radioEnabled=false;
 let fastHiveAllowed=false,fastHivePeerCount=0;
 let fastSearchRows=[],fastSearchCursor=null,fastSearchTerm='',fastSearchBusy=false,fastSearchError='',fastSearchToken=0,fastSearchAbort=null;
 let recentRefreshBusy = false;
@@ -820,7 +820,7 @@ async function bootStart(){
         try{window.__waspArtworkStats=installArt();}catch{/* native lazy loading */}
       }
     },()=>{});
-    if(!['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile'].includes(entryRoute.a))return void legacy('entry-route');
+    if(!['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile','radio'].includes(entryRoute.a))return void legacy('entry-route');
     const status=await networkStatus;
     if(new URLSearchParams(location.search).get('wasp_fast')==='0')return void legacy('tab-bypass');
     if(status?.forceLegacy)return void legacy('force-legacy');
@@ -843,7 +843,8 @@ async function bootStart(){
     collectionEnabled=fastBrowseAllowed&&status.features.collections?.enabled===true&&capabilities.resources.collections===true&&new URLSearchParams(location.search).get('wasp_collections')!=='0';
     richEnabled=fastDetailsAllowed&&status.features.richDetails?.enabled===true&&capabilities.resources.richDetails===true&&new URLSearchParams(location.search).get('wasp_rich')!=='0';
     if(status.features.instantLibrary?.enabled)instantLibrary=fastHiveAllowed&&collectionEnabled&&richEnabled&&fastGroupsAllowed&&new URLSearchParams(location.search).get('wasp_instant')!=='0';
-    const fastDirectRoute=status.features.instantLibrary?.enabled&&instantLibrary&&entryRoute.a==='recent'&&entryRoute.arg==='hive'||richEnabled&&entryRoute.a==='artist'&&entryRoute.arg.endsWith('/discography')||collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
+    radioEnabled=instantLibrary&&status.features.radio?.enabled===true&&capabilities.resources.radio===true&&new URLSearchParams(location.search).get('wasp_radio')!=='0';
+    const fastDirectRoute=radioEnabled&&entryRoute.a==='radio'||status.features.instantLibrary?.enabled&&instantLibrary&&entryRoute.a==='recent'&&entryRoute.arg==='hive'||richEnabled&&entryRoute.a==='artist'&&entryRoute.arg.endsWith('/discography')||collectionEnabled&&(['user','userplaylist'].includes(entryRoute.a)||entryRoute.a==='playlists'&&['users','peer'].includes(entryRoute.arg))||entryRoute.a==='playlists'&&['','server'].includes(entryRoute.arg)||
       entryRoute.a==='playlist'||entryRoute.a==='artists'&&!entryRoute.arg||
       entryRoute.a==='recent'&&entryRoute.arg==='albums'||
       fastDetailsAllowed&&(entryRoute.a==='artist'&&!entryRoute.arg.endsWith('/discography')||
@@ -2176,6 +2177,10 @@ function render() {
     return;
   }
   if(fastHomeActive && parse().a!=='home'){
+    if(radioEnabled&&parse().a==='radio'&&!fastLegacyRequested){
+      startup.add('radio','bounded-builder');
+      renderPage();return;
+    }
     if(collectionEnabled&&renderCollection(parse()))return;
     if(fastBrowseAllowed && renderProgressiveServerPlaylists(parse()))return;
     if(fastGroupsAllowed && renderProgressiveLocalGroups(parse()))return;
@@ -3529,6 +3534,7 @@ async function similarPage(el, name) {
 
 // Radio: 30+ songs from the same genre (from your library), starting with a song by this artist
 async function startRadio(name) {
+  if(boundedRadio())return quickStation(name);
   let genres = {};
   try { genres = await (await fetch("/api/genres")).json(); } catch {}
   genres = { ...genres, ...genreCache };
@@ -3541,8 +3547,9 @@ async function startRadio(name) {
 // The exact currently playing track is first; other catalogue songs are
 // selected by artist/genre relevance (with a random fallback).
 async function startTrackRadio(track=cur()){
-  if(!track||!byId[track.id])return false;
+  if(!track||!byId[track.id]||track.delisted||track.peer_offline)return false;
   const artist=primaryArtist(track);
+  if(boundedRadio())return quickStation(artist,track);
   let genres={};
   try{const r=await fetch('/api/genres',{cache:'no-store'});if(r.ok)genres=await r.json();}catch{}
   genres={...genres,...genreCache};
@@ -3594,13 +3601,50 @@ window.addEventListener("message", (e) => { // the slider (a sandboxed frame) as
 let radioMode='artist',radioSession=null,radioKnownGenres={},radioGenresLoaded=false,radioGenresLoading=false;
 let radioCount='20',radioCustomCount='20',radioArtist='',radioDecade='1980',radioSelections=new Set(),radioGenrePage=0,radioGenreWheelAt=0;
 const RADIO_GENRE_PAGE_SIZE=24;
+function boundedRadio(){return radioEnabled&&fastHomeActive&&!fastLegacyRequested;}
+let stationGeneration=0,stationGenres=null;
+async function stationTracks(params,valid){
+  const data=await fastJSON('/api/v19/radio?'+new URLSearchParams(params),{timeout:15000});
+  if(!valid())return null;
+  const rows=await availableRows(data.items);
+  if(!valid())return null;
+  saveCollectionRows(rows);
+  return rows.map(t=>t.id).filter(id=>byId[id]&&!byId[id].delisted);
+}
+async function quickStation(name,track=null){
+  const serial=++stationGeneration,epoch=accountEpoch,hash=location.hash;
+  const valid=()=>serial===stationGeneration&&hash===location.hash&&epoch===accountEpoch&&boundedRadio();
+  try{
+    let ids=await stationTracks({mode:'artist',artist:name,count:30},valid);
+    if(!ids||!valid())return false;
+    if(track)ids=[track.id,...ids.filter(id=>id!==track.id)].slice(0,30);
+    if(ids.length<12){
+      const extra=await stationTracks({mode:'random',count:30},valid);
+      if(!extra)return false;
+      ids=[...new Set([...ids,...extra])].slice(0,30);
+    }
+    if(ids.length<(track?2:1))throw Error('No additional playable tracks.');
+    startQueue(ids,ids[0],track?'Track radio · '+track.title:'Radio · '+name,null,'radio');
+    return true;
+  }catch(e){if(valid())popup('Radio unavailable',e.message);return false;}
+}
 async function fetchRadioGenres(){
+  if(boundedRadio()){
+    if(radioMode!=='genre'||stationGenres||radioGenresLoading)return;
+    radioGenresLoading=true;
+    try{stationGenres=(await fastJSON('/api/v19/radio?mode=genres',{timeout:12000})).items;}
+    catch{if(parse().a==='radio'&&radioMode==='genre'){const box=$('#radioOptions');if(box)box.textContent='Genres unavailable. Select Genre to retry.';}}
+    finally{radioGenresLoading=false;}
+    if(stationGenres&&boundedRadio()&&parse().a==='radio'&&radioMode==='genre')radioPage($('#list'));
+    return;
+  }
   if(radioGenresLoaded||radioGenresLoading)return;
   radioGenresLoading=true;
   try{const r=await fetch('/api/genres');if(r.ok){const g=await r.json();if(g&&typeof g==='object')radioKnownGenres=g;}}
   catch{}finally{radioGenresLoaded=true;radioGenresLoading=false;if(parse().a==='radio')radioPage($('#list'));}
 }
 function radioGenreOptions(){
+  if(boundedRadio())return stationGenres||[];
   const genres=new Set();for(const t of tracks)trackGenres(t,radioKnownGenres).forEach(g=>genres.add(g));
   return [...genres].sort((a,b)=>a.localeCompare(b));
 }
@@ -3610,6 +3654,7 @@ function radioOptions(){
   }
   if(radioMode==='decade')return `<label class="radio-field">Decade<select id="radioDecade"><option value="pre" ${radioDecade==='pre'?'selected':''}>Pre-1960</option>${Array.from({length:Math.floor(new Date().getFullYear()/10)*10/10-1960/10+1},(_,i)=>1960+i*10).map(y=>`<option value="${y}" ${radioDecade===String(y)?'selected':''}>${y}s</option>`).join('')}</select></label><p class="muted radio-hint">Only songs with verified release years are eligible.</p>`;
   if(radioMode==='genre'){
+    if(boundedRadio()&&radioGenresLoading)return '<p role="status">Loading available genres…</p>';
     const options=radioGenreOptions();const pages=Math.max(1,Math.ceil(options.length/RADIO_GENRE_PAGE_SIZE));radioGenrePage=Math.min(radioGenrePage,pages-1);
     const visible=options.slice(radioGenrePage*RADIO_GENRE_PAGE_SIZE,(radioGenrePage+1)*RADIO_GENRE_PAGE_SIZE);
     return `<fieldset class="radio-genres"><legend>Choose one or more genres</legend><div class="radio-genre-page" role="group" aria-label="Genre page ${radioGenrePage+1} of ${pages}">${visible.length?visible.map(g=>`<label class="radio-genre-pill${radioSelections.has(g)?' selected':''}"><input type="checkbox" name="radioGenre" value="${esc(g)}" ${radioSelections.has(g)?'checked':''}><span>${esc(g)}</span></label>`).join(''):'<p class="muted">No tagged genres found. Try another mode or refresh the music catalogue.</p>'}</div><div class="radio-genre-pages" role="group" aria-label="Genre pages">${Array.from({length:pages},(_,i)=>`<button type="button" class="radio-genre-dot${i===radioGenrePage?' on':''}" aria-label="Genre page ${i+1}" aria-current="${i===radioGenrePage?'page':'false'}" data-radio-genre-page="${i}"></button>`).join('')}</div></fieldset>`;
@@ -3681,12 +3726,23 @@ function radioPage(el){
   // listbox anchored directly below the search field instead.
   const artistInput=el.querySelector('#radioArtist'),artistBox=el.querySelector('#radioArtistSuggestions');
   if(artistInput&&artistBox){
-    const names=[...new Set(tracks.flatMap(artistsOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    let timer,seq=0;
+    let names=boundedRadio()?[]:[...new Set(tracks.flatMap(artistsOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     let matches=[],selected=-1;
-    const close=()=>{artistBox.hidden=true;artistBox.innerHTML='';artistInput.setAttribute('aria-expanded','false');artistInput.removeAttribute('aria-activedescendant');selected=-1;};
-    const update=(open=true)=>{
+    const close=()=>{clearTimeout(timer);seq++;artistBox.hidden=true;artistBox.innerHTML='';artistInput.setAttribute('aria-expanded','false');artistInput.removeAttribute('aria-activedescendant');selected=-1;};
+    const update=(open=true,ready=false)=>{
       const query=artistInput.value.trim().toLocaleLowerCase();
       if(!open||!query){close();return;}
+      if(boundedRadio()&&!ready){
+        close();const ticket=seq;
+        timer=setTimeout(async()=>{
+          try{
+            const page=await fastJSON('/api/v19/library?kind=artists&q='+enc(query));
+            if(ticket!==seq||!artistBox.isConnected)return;
+            names=page.items.map(t=>t.name);update(true,true);
+          }catch{if(ticket===seq)close();}
+        },220);return;
+      }
       matches=names.filter(n=>n.toLocaleLowerCase().includes(query)).sort((a,b)=>{
         const aStart=a.toLocaleLowerCase().startsWith(query),bStart=b.toLocaleLowerCase().startsWith(query);
         return Number(bStart)-Number(aStart)||a.localeCompare(b);
@@ -3727,16 +3783,36 @@ function radioPage(el){
     radioDecade=el.querySelector('#radioDecade')?.value||radioDecade;
     /* radioSelections persists across genre pages */
     if(radioMode==='artist'&&!radioArtist){message.textContent='Choose an artist.';return;}
+    if(boundedRadio()&&radioMode==='genre'&&radioSelections.size>100){message.textContent='Choose up to 100 genres.';return;}
     if(radioMode==='genre'&&!radioSelections.size){message.textContent='Choose at least one genre.';return;}
     btn.disabled=true;message.textContent='Selecting eligible songs from HIVE…';
     try{
+      let selection;
+      if(boundedRadio()){
+        const serial=++stationGeneration,epoch=accountEpoch;
+        const valid=()=>btn.isConnected&&serial===stationGeneration&&epoch===accountEpoch&&parse().a==='radio'&&boundedRadio();
+        const params={mode:radioMode,count};
+        if(radioMode==='artist'){
+          params.artist=radioArtist;
+          const related=await Promise.race([fetchSimilarArtists(radioArtist).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),1200))]);
+          if(!valid())return;
+          params.similar=JSON.stringify(related.map(a=>a.name.trim()).filter(n=>n&&n.length<=200).slice(0,24));
+        }
+        if(radioMode==='genre')params.genres=JSON.stringify([...radioSelections]);
+        if(radioMode==='decade')params.decade=radioDecade;
+        const ids=await stationTracks(params,valid);
+        if(!ids||!valid())return;
+        selection={ids,available:ids.length,requested:count,limited:ids.length<count};
+        startup.add('radio','station-ready');
+      }else{
       let similar=[],top=[];
       if(radioMode==='artist')similar=(await fetchSimilarArtists(radioArtist)).map(x=>x.name);
       if(radioMode==='top'){
         const response=await fetch('/api/radio/top',{cache:'no-store'});
         if(!response.ok)throw Error('All-time HIVE telemetry is unavailable. Try again later.');top=arr(await response.json());
       }
-      const selection=createRadioSelection({tracks,mode:radioMode,artist:radioArtist,decade:radioDecade==='pre'?'pre':Number(radioDecade),selectedGenres:[...radioSelections],knownGenres:radioKnownGenres,similarArtists:similar,topTracks:top,count});
+      selection=createRadioSelection({tracks,mode:radioMode,artist:radioArtist,decade:radioDecade==='pre'?'pre':Number(radioDecade),selectedGenres:[...radioSelections],knownGenres:radioKnownGenres,similarArtists:similar,topTracks:top,count});
+      }
       const selected=radioMode==='artist'?radioArtist:radioMode==='decade'?(radioDecade==='pre'?'Pre-1960':radioDecade+'s'):radioMode==='genre'?[...radioSelections].join(' + '):'All-time top songs';
       radioSession={...selection,label:'HIVE Radio · '+selected,created:Date.now()};
       if(!selection.ids.length){radioPage(el);popup('No matching songs','No currently available HIVE tracks match this selection. Try a different artist, genre or decade.');return;}
@@ -3757,7 +3833,8 @@ function radioPage(el){
       const refs=await registerPlaylistTracks(p);
       const response=await postJSON('/api/user/playlists/copy',{name:p.name,tracks:refs});const data=await response.json().catch(()=>({}));
       if(!response.ok)throw Error(data.error||'Could not save your radio as a playlist.');
-      await load();location.hash='#userplaylist/'+enc(data.id);popup('Playlist saved',`Saved ${refs.length} radio songs to your account. Audio files have not been copied or deleted.`);
+      if(!boundedRadio())await load();
+      location.hash='#userplaylist/'+enc(data.id);popup('Playlist saved',`Saved ${refs.length} radio songs to your account. Audio files have not been copied or deleted.`);
     }catch(error){popup('Could not save radio',error.message||'Please retry.');}finally{save.disabled=false;save.textContent='+ Save as playlist';}
   };
 }
@@ -4414,6 +4491,7 @@ audio.addEventListener('timeupdate',()=>{const route=playbackRoute;if(route&&!ro
 audio.addEventListener('play',()=>{if(playbackRoute){routingIntent=true;if(!playbackRoute.exhausted&&!routeTimer&&audio.readyState<3)armRouteTimer(playbackRoute);}});
 audio.addEventListener('pause',()=>{if(playbackRoute&&!playbackRoute.switching&&!audio.error&&!audio.ended){routingIntent=false;clearRouteTimer();}});
 function play(id,opts={}) {
+  if(!opts.restored&&boundedRadio())stationGeneration++;
   const t = byId[id];
   if (!t) return;
   if(t.delisted){popup('Playback unavailable','This song or one of its artists is delisted on this WASP server.');return;}
@@ -5436,7 +5514,7 @@ window.addEventListener('online',()=>void pollServerAnnouncements(true));
 let socialProfileModulePromise = null;
 async function loadSocialProfileModule() {
   if (!socialProfileModulePromise) {
-    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1h3').catch(error => {
+    socialProfileModulePromise = import('/social-profile.mjs?v=19.3.1i').catch(error => {
       socialProfileModulePromise = null;
       throw new Error('The social-profile module could not be loaded. Verify public/social-profile.mjs was uploaded and hard-refresh the browser. (' + (error?.message || 'Asset unavailable') + ')');
     });

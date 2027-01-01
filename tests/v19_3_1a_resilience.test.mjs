@@ -25,7 +25,7 @@ function fixture({errors=[],query='',snapshot=null,route='home',hidden=false,rev
   startup:trace,startupRead:(...args)=>startupRead(...args,noop),reuseLocal,fastQueueIds,normalizeFastTracks,canStartFastHome,
   URLSearchParams,AbortController,AbortSignal,console,window:{},location:{search:query},optimized:false,
   configureNetwork:()=>false,configureDelta:noop,QUEUE_KEY:'fixture',sessionStorage:{getItem:noop},parseQueueSnapshot:()=>snapshot,
-  route,parse:()=>({a:context.route,arg:''}),fastHomeActive:false,fastLegacyRequested:false,bootPending:true,
+  route,parse:()=>({a:context.route,arg:''}),instantLibrary:false,radioEnabled:false,fastHomeActive:false,fastLegacyRequested:false,bootPending:true,
   accountEpoch:0,peerSeed:null,loadingCatalogue:false,initialCatalogueFinished:false,resilient:false,
   startupPeerRefreshQueued:false,localDelists:{},readSite:async()=>({name:'Test'}),store:{set:noop},applySite:noop,
   fastJSON:async(url,opts)=>{

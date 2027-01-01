@@ -23,7 +23,7 @@ export function v19Configuration(env = {}) {
   // separately tested releases. Do not advertise them as operational.
   return {
     schema: 1,
-    release: '19.3.1h3',
+    release: '19.3.1i',
     profileRoutePatch: 1,
     mode: !forceLegacy && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) ? 'fast-home-opt-in' : 'legacy',
     performanceHeaders: enabled(env.WASP_V19_PERF_ENABLED),
@@ -41,6 +41,7 @@ export function v19Configuration(env = {}) {
       hiveSearch: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) && enabled(env.WASP_V19_HIVE_SEARCH) },
       fastHomeResilience: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_FAST_HOME_RESILIENCE) && enabled(env.WASP_V19_FAST_HOME) && enabled(env.WASP_V19_QUERY_APIS) && enabled(env.WASP_V19_SEARCH_APIS) },
       instantLibrary: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_INSTANT_LIBRARY) && ['QUERY_APIS','SEARCH_APIS','FAST_HOME','PROGRESSIVE_BROWSE','PROGRESSIVE_GROUPS','PROGRESSIVE_DETAILS','RICH_DETAILS','COLLECTIONS','HIVE_SEARCH'].every(k=>enabled(env['WASP_V19_'+k])) },
+      radio: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_RADIO) && enabled(env.WASP_V19_INSTANT_LIBRARY) && ['QUERY_APIS','SEARCH_APIS','FAST_HOME','PROGRESSIVE_BROWSE','PROGRESSIVE_GROUPS','PROGRESSIVE_DETAILS','RICH_DETAILS','COLLECTIONS','HIVE_SEARCH'].every(k=>enabled(env['WASP_V19_'+k])) },
       hardening: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_HARDENING) },
       peerRecovery: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_PEER_BACKOFF) && enabled(env.WASP_V19_PEER_RECOVERY) },
       peerBackoff: { available: true, enabled: !forceLegacy && enabled(env.WASP_V19_PEER_BACKOFF) },

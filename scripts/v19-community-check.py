@@ -1,4 +1,4 @@
-"""Read-only guest acceptance probe for WASP 19.3.1h3."""
+"""Read-only guest acceptance probe for WASP 19.3.1i."""
 import argparse
 import hashlib
 import json
@@ -16,7 +16,7 @@ def get(path):
         return json.load(response)
 if not __debug__:
     raise RuntimeError('Run without -O')
-assert get('/api/version')['version'] == '19.3.1h3'
+assert get('/api/version')['version'] == '19.3.1i'
 ads = get('/api/ads/guest')
 print('Guest ad delivery enabled', ads['enabled'], 'placements', ads['slots'])
 with urlopen(base+'/sw.js',timeout=30) as r:
@@ -54,4 +54,4 @@ if page['hasMore']:
 dates = [int(row.get('created_at') or 0) for row in cards]
 assert dates == sorted(dates, reverse=True)
 print('Chronologically ordered cards',len(cards),'user cards',sum(p.get('kind')=='user' for p in cards))
-print('PASS 19.3.1h3 guest endpoints')
+print('PASS 19.3.1i guest endpoints')

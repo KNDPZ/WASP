@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/KNDPZ/WASP">GitHub repository</a> ·
     <a href="https://wasp.playy.online">WASP website</a> ·
-    <a href="docs/V19-3-1H3-COMMUNITY.md">Latest feature guide (v19.3.1h3)</a>
+    <a href="docs/V19-3-1I-RADIO.md">Latest feature guide (v19.3.1i)</a>
   </p>
 </div>
 
@@ -16,7 +16,7 @@ WASP is a **peer-to-peer music streaming web application** built around the idea
 
 WASP supports music uploaded through the web app, read-only indexing of an existing music folder on a Docker host, and Cloudflare Workers with D1 and R2 storage. Features include cross-peer playback, source failover, public and personal playlists, music requests, Spotify and Deezer public playlist reconstruction, hearts and five-star ratings, HIVE listening telemetry, artist/album metadata, and public **HIVE Radio**. The web player stays mounted while users browse other pages.
 
-**Current source release candidate v19.3.1h3 — Guest Notice Refresh.** Guest-only provider ads, ranked public playlist contributors and combined playlist browsing. See [deployment](docs/releases/v19.3.1h3/DEPLOYMENT-INSTRUCTIONS.md), [checklist](docs/releases/v19.3.1h3/RELEASE-CHECKLIST.md) and [roadmap](docs/roadmap/V19-PROGRESS.md).
+**Current source release candidate v19.3.1i — On-Demand HIVE Radio.** Opt-in server-side Radio selection for Fast Home and direct Radio links. See [deployment](docs/releases/v19.3.1i/DEPLOYMENT-INSTRUCTIONS.md), [checklist](docs/releases/v19.3.1i/RELEASE-CHECKLIST.md) and [roadmap](docs/roadmap/V19-PROGRESS.md).
 
 **Previous profile release: v18.10.3 — Seamless Profiles & Playback-Safe Accounts.** Regular users register/login into the in-page `/#profile` workspace without reloading the player; logging out preserves playback and the in-memory queue. The main sidebar now says **Profile**, with Bio, Find users, Account settings (including profile-picture uploads), Publish & connection, Playlist settings and Log Out. Playlist creator links open guest-accessible public member profiles under Find users. The 10-slide user-supplied featured presentation is the updated sample for administrators; existing saved custom slides are preserved. See [v18.10.3 release notes](docs/V18-10-3-SEAMLESS-PROFILES.md). Personal and public listening profiles now feature 13 artists and albums, compact scrollable top songs and recent listening lists (20 items each), and a circular 24-hour listening clock. Bio shows the owner's listening statistics automatically. Biography and privacy controls are under Account settings, and clicking a username on a public user's playlist opens a shareable, guest-accessible public profile. See [v18.10.2 release notes](docs/V18-10-2-LISTENING-PROFILE-LAYOUT.md). The last 30-day window and the privacy-first, per-section opt-in of v18.10.1 are unchanged.
 

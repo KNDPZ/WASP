@@ -91,7 +91,7 @@ test('client fetch has bounded no-store same-origin requests with fail-closed er
 });
 test('Fast Home never replaces mounted audio or silently switches legacy API globally',()=>{
   const app=source('public/app.js'),html=source('public/index.html');
-  assert.match(app,/async function bootStart\(/);assert.match(app,/if\(!\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile'\]\.includes\(entryRoute\.a\)\)return void legacy\('entry-route'\)/);
+  assert.match(app,/async function bootStart\(/);assert.match(app,/if\(!\['home','playlists','playlist','artists','recent','artist','album','user','userplaylist','profile','radio'\]\.includes\(entryRoute\.a\)\)return void legacy\('entry-route'\)/);
   assert.match(app,/const queueIds=fastQueueIds\(snapshot\)/);
   assert.match(app,/void bootStart\(\)/);assert.match(app,/async function enableFullLibrary\(/);
   assert.match(app,/await load\(\{background:true\}\)/);
@@ -101,10 +101,10 @@ test('Fast Home never replaces mounted audio or silently switches legacy API glo
 });
 test('docker, local Worker, release flag and revision are aligned',()=>{
   const docker=source('docker-compose.yml'),sh=source('docker/start.sh'),pkg=JSON.parse(source('package.json'));
-  assert.equal(pkg.version,'19.3.1h3');assert.equal(pkg.waspVersion,'19.3.1h3');
+  assert.equal(pkg.version,'19.3.1i');assert.equal(pkg.waspVersion,'19.3.1i');
   assert.match(docker,/WASP_V19_FAST_HOME: \$\{WASP_V19_FAST_HOME:-0\}/);
   assert.match(sh,/--var "WASP_V19_FAST_HOME:\$\{WASP_V19_FAST_HOME:-0\}"/);
-  assert.match(source('src/v19-performance.js'),/release: '19.3.1h3'/);
+  assert.match(source('src/v19-performance.js'),/release: '19.3.1i'/);
 });
 
 test('Worker entrypoint enforces server-side feature flags and read-only lookup',async()=>{

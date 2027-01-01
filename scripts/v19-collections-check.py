@@ -36,7 +36,7 @@ def denied(**params):
 
 status = get('status')
 cap = get('capabilities')['resources']
-assert status['release'] == '19.3.1h3' and status['forceLegacy'] is False
+assert status['release'] == '19.3.1i' and status['forceLegacy'] is False
 assert status.get('profileRoutePatch') == 1, 'Profile patch missing'
 print('Profile route patch 1')
 assert status['dockerCatalogueCacheBypass'] is True
@@ -77,4 +77,4 @@ else:
                 break
             assert data['next'] == offset+50
             offset,token = data['next'],data['token']
-print('PASS 19.3.1h3 collections',opt.mode)
+print('PASS 19.3.1i collections',opt.mode)

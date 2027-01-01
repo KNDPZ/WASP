@@ -45,4 +45,10 @@ Each release includes source implementation status, regression evidence includin
 | 19.3.1h1 | Deployed baseline | Operator confirmed local and public guest endpoint checks. Signed-in popup report remains logged. |
 | 19.3.1h2 | Skipped by request | Fresh-document login candidate excluded from h3. |
 | 19.3.1h3 | Ready for staging | Guest notice styling only. Confirm desktop and mobile layout. |
-| 19.3.1i | Next after h3 acceptance | Resume remaining full-catalogue dependencies, beginning with Radio. |
+| 19.3.1i | Opt-in staging candidate | On-demand HIVE Radio. Verify on both ZimaOS and the public bridge. |
+
+## 19.3 optimization queue after Radio
+
+1. Accept the Radio canary on both origins. Check cold and warm page loads, guest and member playback, artist, genre, decade, top songs, track radio, playlist saves and offline peers.
+2. Migrate Shuffle All and Artist Shuffle without reducing the library to a fixed sample. Audit Surprise Mix and the remaining routes that switch to full mode, including charts, history, requests and playlist editing. Keep queue order, identity and coverage.
+3. Recheck artwork errors, relay/backoff and bridge latency. Compare cold and returning client performance and confirm storage stability and rollback before leaving 19.3.
